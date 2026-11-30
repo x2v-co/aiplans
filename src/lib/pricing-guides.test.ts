@@ -156,7 +156,8 @@ test('every guide has reviewed sources, at least three FAQs and complete bilingu
     const reviewedAt = slug === 'codex-pro-200-quota-benchmark' ? '2026-10-30'
       : slug === 'claude-pro-opus-5-5-quota' ? '2026-11-04'
       : slug === 'claude-anthropic-pricing' ? '2026-10-18'
-      : slug === 'cursor-x-subscription-pricing' ? '2026-11-06' : '2026-10-13';
+      : slug === 'cursor-x-subscription-pricing' ? '2026-11-06'
+      : slug === 'deepseek-subscription' ? '2026-11-30' : '2026-10-13';
     assert.equal(guide.reviewedAt, reviewedAt);
     assert.ok(guide.reviewedAt && Number.isFinite(Date.parse(guide.reviewedAt)));
     assert.ok(guide.faqs && guide.faqs.length >= 3, `missing FAQs for ${slug}`);
@@ -426,4 +427,128 @@ test('guide page renders dates, TL;DR card and JSON-LD datePublished', () => {
   assert.match(page, /<GuideSummaryCard /);
   assert.match(page, /datePublished: guide\.publishedAt/);
   assert.match(page, /dateModified: latestGuideDate\(guide\.updatedAt/);
+  assert.match(page, /guide\.badge/);
+  assert.match(page, /section\.table/);
+  assert.match(page, /guide\.sourcesNote/);
+});
+
+test('DeepSeek subscription guide quotes official rate cards and does not export live channel prices', async () => {
+  const guide = PRICING_GUIDES['deepseek-subscription'];
+  assert.equal(guide.priceTable, false);
+  assert.deepEqual(guide.queryPatterns, []);
+  assert.deepEqual(guide.providerSlugs, ['deepseek']);
+  assert.equal(guide.planTable, undefined);
+  assert.equal(guide.publishedAt, '2026-11-30');
+  assert.equal(guide.updatedAt, '2026-11-30');
+  assert.equal(guide.reviewedAt, '2026-11-30');
+  assert.equal(guide.title.zh, 'DeepSeek订阅与套餐如何区分：官方对话免费、API 按量计费');
+  assert.equal(guide.description.zh, '说明 DeepSeek 官方网页/App 对话与开放平台 API 是不同产品。当前官方帮助中心写明暂无分级套餐，下载页写明官方助手可免费使用；文内按官方人民币与美元价目表核对模型版本、峰谷时段与计费条件。');
+  assert.doesNotMatch(`${guide.title.en} ${guide.title.zh} ${guide.description.en} ${guide.description.zh}`, /\| aiplans\.dev/);
+  assert.deepEqual(await getPricingGuideModels(guide), []);
+  assert.equal(guideForModelSlug('deepseek-v4-pro'), null);
+  assert.equal(guideForModelSlug('deepseek-v3'), null);
+  assert.equal(guideForProviderSlug('deepseek'), 'deepseek-subscription');
+
+  const serialized = JSON.stringify(guide);
+  assert.doesNotMatch(serialized, /最低价|lowest price|cheapest/i);
+  assert.doesNotMatch(serialized, /待发布|未发布稿|do_not_publish|尚未上线/);
+  assert.doesNotMatch(serialized, /\[[^\]]+\]\([^)]+\)/);
+  assert.doesNotMatch(serialized, /OpenCode|Qoder|opencode/i);
+  for (const needle of [
+    '2026-11-30 17:02 SGT',
+    'www.deepseek.com/platform/',
+    '请以 API 文档价格页为准',
+    '暂无分级套餐',
+    '0.02 元',
+    '0.04 元',
+    '1 元',
+    '2 元',
+    '4 元',
+    '8 元',
+    '0.15 元',
+    '0.30 元',
+    '4.5 元',
+    '9.0 元',
+    '13.5 元',
+    '27.0 元',
+    '2500',
+    '500',
+    '$0.003',
+    '$0.006',
+    '$0.15',
+    '$0.30',
+    '$0.60',
+    '$1.20',
+    '$0.022',
+    '$0.044',
+    '$0.66',
+    '$1.32',
+    '$1.98',
+    '$3.96',
+    '7.875 元',
+    '15.75 元',
+    '1.51 元',
+    'DeepSeek-V4.1-Flash-1017',
+    'DeepSeek-V4-Pro-0813',
+    '9:00–12:00、14:00–18:00',
+    '01:00–04:00 与 06:00–10:00 UTC',
+    '2026-11-18 12:00',
+    '$0.225',
+    '$0.058',
+    '0.39 元',
+    'chat.deepseek.com/pricing',
+  ]) assert.ok(serialized.includes(needle), needle);
+
+  const cny = guide.sections.find((section) => section.heading.zh.startsWith('官方 API 价格（人民币'));
+  const usd = guide.sections.find((section) => section.heading.zh.startsWith('官方 API 价格（美元'));
+  assert.ok(cny?.table && usd?.table);
+  assert.equal(cny!.table!.columns.length, 6);
+  assert.equal(usd!.table!.columns.length, 5);
+  assert.deepEqual(cny!.table!.rows.map((row) => row.map((cell) => cell.zh)), [
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '空闲', '0.02 元', '1 元', '4 元', '2500'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '高峰', '0.04 元', '2 元', '8 元', '2500'],
+    ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '空闲', '0.15 元', '4.5 元', '13.5 元', '500'],
+    ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '高峰', '0.30 元', '9.0 元', '27.0 元', '500'],
+  ]);
+  assert.deepEqual(usd!.table!.rows.map((row) => row.map((cell) => cell.zh)), [
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '空闲（off-peak）', '$0.003', '$0.15', '$0.60'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '高峰（peak）', '$0.006', '$0.30', '$1.20'],
+    ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '空闲（off-peak）', '$0.022', '$0.66', '$1.98'],
+    ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '高峰（peak）', '$0.044', '$1.32', '$3.96'],
+  ]);
+  for (const section of guide.sections) {
+    if (!section.table) continue;
+    for (const row of section.table.rows) assert.equal(row.length, section.table.columns.length);
+  }
+
+  const zhLinks = new Set(guide.relatedLinks?.map((link) => link.url.zh));
+  for (const path of [
+    '/zh/providers/deepseek',
+    '/zh/compare/plans/deepseek-v4-pro',
+    '/zh/compare/plans/deepseek-v4.1-flash',
+    '/zh/models/deepseek-v4-pro',
+    '/zh/models/deepseek-v4.1-flash',
+    '/zh/voice-models/deepseek-tts',
+    '/zh/voice-models/deepseek-asr',
+    '/zh/guides',
+  ]) assert.ok(zhLinks.has(path), path);
+  for (const link of guide.relatedLinks ?? []) {
+    assert.match(link.url.zh, /^\/zh\//);
+    assert.match(link.url.en, /^\/en\//);
+    assert.equal(link.url.en, link.url.zh.replace(/^\/zh\//, '/en/'));
+  }
+
+  for (const locale of ['en', 'zh'] as const) {
+    const metadata = buildMetadata({
+      locale,
+      path: `/guides/${guide.slug}`,
+      title: { en: `${guide.title.en} | aiplans.dev`, zh: `${guide.title.zh} | aiplans.dev` },
+      description: guide.description,
+    });
+    assert.equal(metadata.alternates?.canonical, `https://aiplans.dev/${locale}/guides/${guide.slug}`);
+    assert.equal(metadata.alternates?.languages?.['zh-CN'], `https://aiplans.dev/zh/guides/${guide.slug}`);
+    assert.equal(metadata.alternates?.languages?.en, `https://aiplans.dev/en/guides/${guide.slug}`);
+    assert.equal(typeof metadata.robots === 'object' && metadata.robots?.index, true);
+    assert.equal(typeof metadata.robots === 'object' && metadata.robots?.follow, true);
+  }
 });
