@@ -14,10 +14,50 @@ import {
   latestGuideDate,
   getPricingGuideModels,
   isPricingGuideSlug,
+  type GuideStaticTable,
 } from '@/lib/pricing-guides';
 import { breadcrumbList, buildMetadata, faqPage, jsonLd, SITE_NAME, SITE_URL, type Locale } from '@/lib/seo';
 
 export const revalidate = 21600;
+
+function GuideParagraphs({ text }: { text: string }) {
+  return text.split('\n\n').map((paragraph, index) => (
+    <p key={index} className="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">{paragraph}</p>
+  ));
+}
+
+function GuideStaticTableView({ table, locale }: { table: GuideStaticTable; locale: Locale }) {
+  const numeric = new Set(table.numericColumns ?? []);
+  return (
+    <div className="mt-6 overflow-x-auto rounded-md border bg-white dark:bg-zinc-900" data-testid="guide-static-table">
+      {table.caption && (
+        <p className="border-b px-4 py-3 text-sm leading-6 text-zinc-500">{table.caption[locale]}</p>
+      )}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {table.columns.map((column, index) => (
+              <TableHead key={`${column.en}-${index}`} className={numeric.has(index) ? 'text-right' : undefined}>
+                {column[locale]}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {table.rows.map((row, rowIndex) => (
+            <TableRow key={rowIndex}>
+              {row.map((cell, index) => (
+                <TableCell key={index} className={numeric.has(index) ? 'whitespace-nowrap text-right' : undefined}>
+                  {cell[locale]}
+                </TableCell>
+              ))}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
 
 function formatUsd(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
@@ -101,9 +141,11 @@ export default async function PricingGuidePage({
         <header className="mt-7 max-w-4xl border-b pb-9">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline">
-              {guide.priceTable === false
-                ? (locale === 'zh' ? '订阅套餐对比' : 'Subscription plan comparison')
-                : (locale === 'zh' ? '实时价格研究' : 'Live pricing research')}
+              {guide.badge
+                ? guide.badge[locale]
+                : guide.priceTable === false
+                  ? (locale === 'zh' ? '订阅套餐对比' : 'Subscription plan comparison')
+                  : (locale === 'zh' ? '实时价格研究' : 'Live pricing research')}
             </Badge>
             {updatedLabel && (
               <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
@@ -260,11 +302,17 @@ export default async function PricingGuidePage({
 
         <div className="divide-y border-y">
           {guide.sections.map((section) => (
-            <section key={section.heading.en} className="max-w-4xl py-8">
-              <h2 className="text-xl font-semibold">{section.heading[locale]}</h2>
-              {section.body[locale].split('\n\n').map((paragraph, index) => (
-                <p key={index} className="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">{paragraph}</p>
-              ))}
+            <section key={section.heading.en} className="py-8">
+              <div className="max-w-4xl">
+                <h2 className="text-xl font-semibold">{section.heading[locale]}</h2>
+                <GuideParagraphs text={section.body[locale]} />
+              </div>
+              {section.table && <GuideStaticTableView table={section.table} locale={locale} />}
+              {section.after && (
+                <div className="max-w-4xl">
+                  <GuideParagraphs text={section.after[locale]} />
+                </div>
+              )}
             </section>
           ))}
         </div>
@@ -306,6 +354,9 @@ export default async function PricingGuidePage({
         {guide.sources && (
           <section className="border-t py-9" aria-labelledby="guide-sources">
             <h2 id="guide-sources" className="text-xl font-semibold">{guide.sourcesTitle?.[locale] ?? (locale === 'zh' ? '官方来源与核对日期' : 'Official sources and review date')}</h2>
+            {guide.sourcesNote && (
+              <p className="mt-3 max-w-4xl leading-7 text-zinc-600 dark:text-zinc-400">{guide.sourcesNote[locale]}</p>
+            )}
             {guide.reviewedAt && (
               <p className="mt-3 text-sm text-zinc-500">
                 {locale === 'zh' ? '本文计费规则核对日期：' : 'Billing guidance reviewed: '}

@@ -41,6 +41,7 @@ export const FUNNEL_GUIDE_SLUGS = [
   'cursor-x-subscription-pricing',
   'codex-pro-200-quota-benchmark',
   'claude-pro-opus-5-5-quota',
+  'deepseek-subscription',
 ] as const;
 
 export type FunnelGuideSlug = (typeof FUNNEL_GUIDE_SLUGS)[number];

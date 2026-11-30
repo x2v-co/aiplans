@@ -21,6 +21,8 @@ const RESEARCH_PATHS = [
   '/zh/guides/codex-pro-200-quota-benchmark',
   '/en/guides/claude-pro-opus-5-5-quota',
   '/zh/guides/claude-pro-opus-5-5-quota',
+  '/en/guides/deepseek-subscription',
+  '/zh/guides/deepseek-subscription',
   '/en/reports/api-price-index',
   '/zh/reports/api-price-index',
   '/en/api-pricing',

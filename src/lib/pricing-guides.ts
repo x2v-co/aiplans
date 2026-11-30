@@ -4,6 +4,7 @@ import { convertToUSD } from '@/lib/currency-conversion';
 import type { CurrencyCode } from '@/lib/currency';
 import { formatModelName } from '@/lib/model-names';
 import type { Locale } from '@/lib/seo';
+import { deepseekSubscriptionGuide } from '@/lib/deepseek-subscription-guide';
 
 export type PricingGuideSlug =
   | 'glm-chatglm-api-pricing'
@@ -13,9 +14,19 @@ export type PricingGuideSlug =
   | 'openai-api-pricing'
   | 'cursor-x-subscription-pricing'
   | 'codex-pro-200-quota-benchmark'
-  | 'claude-pro-opus-5-5-quota';
+  | 'claude-pro-opus-5-5-quota'
+  | 'deepseek-subscription';
 
 type LocalizedText = Record<Locale, string>;
+
+/** Editorial table copied into a guide. Not a live channel snapshot. */
+export type GuideStaticTable = {
+  caption?: LocalizedText;
+  columns: LocalizedText[];
+  rows: LocalizedText[][];
+  /** Column indexes to right-align. */
+  numericColumns?: number[];
+};
 
 export type PricingGuide = {
   slug: PricingGuideSlug;
@@ -24,6 +35,8 @@ export type PricingGuide = {
   intro: LocalizedText;
   queryPatterns: string[];
   priceTable?: false;
+  /** Replaces the default badge derived from `priceTable`. */
+  badge?: LocalizedText;
   planTable?: Array<{
     plan: LocalizedText;
     monthlyPrice: LocalizedText;
@@ -31,10 +44,18 @@ export type PricingGuide = {
     thirdPartyModels: LocalizedText;
   }>;
   providerSlugs: string[];
-  sections: Array<{ heading: LocalizedText; body: LocalizedText }>;
+  sections: Array<{
+    heading: LocalizedText;
+    body: LocalizedText;
+    table?: GuideStaticTable;
+    /** Paragraphs after `table`. Blank lines split paragraphs, same as `body`. */
+    after?: LocalizedText;
+  }>;
   faqs?: Array<{ question: LocalizedText; answer: LocalizedText }>;
   sources?: Array<{ label: LocalizedText; url: string }>;
   sourcesTitle?: LocalizedText;
+  /** Extra note above the reviewedAt line. */
+  sourcesNote?: LocalizedText;
   relatedLinks?: Array<{ label: LocalizedText; url: LocalizedText }>;
   relatedModelsDescription?: LocalizedText;
   usageNotes?: LocalizedText[];
@@ -1139,6 +1160,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
       },
     ],
   },
+  'deepseek-subscription': deepseekSubscriptionGuide,
 };
 
 export const PRICING_GUIDE_SLUGS = Object.keys(PRICING_GUIDES) as PricingGuideSlug[];
