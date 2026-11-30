@@ -31,6 +31,7 @@ import {
 import type { ApiPricingStats, FaqItem } from "@/lib/api-pricing-copy";
 import { modelFreshnessTime } from "@/lib/model-freshness";
 import { getProviderVisitRel, getProviderVisitUrl } from "@/lib/provider-links";
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from "@/lib/affiliate-links";
 import { formatModelName } from '@/lib/model-names';
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -63,7 +64,8 @@ function ProviderVisitLink({
   coupons?: CouponOffer[];
   modelSlug?: string;
 }) {
-  const href = getProviderVisitUrl(provider, 'api');
+  const rawHref = getProviderVisitUrl(provider, 'api');
+  const outbound = resolveOutboundLink(rawHref, provider.slug);
   const badge = (
     <CouponBadge
       coupons={coupons ?? []}
@@ -76,7 +78,7 @@ function ProviderVisitLink({
       align="end"
     />
   );
-  if (!href) return (
+  if (!outbound) return (
     <div className="flex flex-col items-end gap-1">
       <span className="text-zinc-400">-</span>
       {badge}
@@ -87,9 +89,9 @@ function ProviderVisitLink({
     <div className="flex flex-col items-end gap-1">
       <Button asChild variant="outline" size="xs">
         <a
-          href={href}
+          href={outbound.href}
           target="_blank"
-          rel={getProviderVisitRel(provider, 'api')}
+          rel={outbound.affiliate ? AFFILIATE_LINK_REL : getProviderVisitRel(provider, 'api')}
           {...outboundChannelDataset({
             channelSlug: provider.slug,
             channelType: provider.type,
@@ -100,6 +102,11 @@ function ProviderVisitLink({
           <ExternalLink />
         </a>
       </Button>
+      {outbound.affiliate && (
+        <span className="max-w-[180px] text-right text-[10px] leading-tight text-zinc-500">
+          {affiliateDisclosureText(locale)}
+        </span>
+      )}
       {badge}
     </div>
   );

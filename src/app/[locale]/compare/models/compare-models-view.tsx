@@ -24,6 +24,11 @@ import type { FaqItem } from "./faqs";
 import { benchmarkKey, benchmarkValue, isArenaBenchmark, sortBenchmarks, type ModelBenchmarkScore } from '@/lib/benchmarks';
 
 import { comparisonPickerProducts, defaultComparisonSlugs } from '@/lib/compare-model-discovery';
+import {
+  canonicalComparePairSlug,
+  generateWhitelistModelPairs,
+  getRelatedPairsForModel,
+} from '@/lib/compare-model-pairs';
 
 const MAX_SELECT = 4;
 
@@ -189,6 +194,31 @@ export default function CompareModelsView({
       : comparisons.length === 3
         ? "sm:grid-cols-2 lg:grid-cols-3"
         : "sm:grid-cols-2";
+
+  const whitelistPairs = useMemo(
+    () => generateWhitelistModelPairs(products),
+    [products],
+  );
+
+  const popularPairs = useMemo(() => {
+    const related = selected.flatMap((slug) =>
+      getRelatedPairsForModel(slug, products, { limit: 4, whitelistPairs }),
+    );
+    const merged = [...related, ...whitelistPairs];
+    const seen = new Set<string>();
+    const unique = [];
+    for (const pair of merged) {
+      if (seen.has(pair.pairSlug)) continue;
+      seen.add(pair.pairSlug);
+      unique.push(pair);
+      if (unique.length >= 12) break;
+    }
+    return unique;
+  }, [selected, products, whitelistPairs]);
+
+  const activePairHref = selectedProducts.length === 2
+    ? `/${locale}/compare/models/${canonicalComparePairSlug(selectedProducts[0].slug, selectedProducts[1].slug)}`
+    : null;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
@@ -641,8 +671,21 @@ export default function CompareModelsView({
             {/* Recommendation */}
             <Card className="bg-gradient-to-r from-blue-600 to-indigo-600 border-0">
               <CardContent className="p-8 text-white">
-                <h2 className="text-xl font-bold mb-1">{t("recommendation.title")}</h2>
-                <p className="text-blue-100 mb-6 text-sm">{t("recommendation.subtitle")}</p>
+                <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
+                  <div>
+                    <h2 className="text-xl font-bold mb-1">{t("recommendation.title")}</h2>
+                    <p className="text-blue-100 text-sm">{t("recommendation.subtitle")}</p>
+                  </div>
+                  {activePairHref && (
+                    <Link
+                      href={activePairHref}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 transition-colors"
+                    >
+                      {isZh ? "打开完整双模型对比页" : "Open full head-to-head page"}
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  )}
+                </div>
                 <div className={`grid gap-4 grid-cols-1 ${gridCols}`}>
                   {comparisons.map(({ product, inputUsd }) => {
                     const logoSrc = getProviderLogoSrc(product.providers);
@@ -687,6 +730,36 @@ export default function CompareModelsView({
               </CardContent>
             </Card>
           </>
+        )}
+
+        {/* Popular programmatic A vs B model comparisons */}
+        {popularPairs.length > 0 && (
+          <section className="mt-12" aria-labelledby="popular-model-pairs-heading">
+            <h2 id="popular-model-pairs-heading" className="text-2xl font-bold mb-2">
+              {isZh ? "热门对比" : "Popular Comparisons"}
+            </h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400 mb-4">
+              {isZh
+                ? "直接查看热门旗舰与主流同级模型的官方/聚合价差、3 档月费估算、性能基准与国内直连可用性。"
+                : "Jump straight into dedicated head-to-head pages with official vs aggregator savings, 3-tier monthly cost estimates, benchmarks, and China access."}
+            </p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+              {popularPairs.map((pair) => (
+                <Link key={pair.pairSlug} href={`/${locale}/compare/models/${pair.pairSlug}`}>
+                  <Card className="h-full hover:border-blue-400 hover:shadow-sm transition-all">
+                    <CardContent className="p-4">
+                      <div className="font-semibold text-sm">
+                        {formatModelName(pair.modelA.name)} vs {formatModelName(pair.modelB.name)}
+                      </div>
+                      <div className="text-xs text-blue-600 mt-1 inline-flex items-center gap-1">
+                        {isZh ? "查看深度对比" : "View comparison"} <ArrowRight className="w-3 h-3" />
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+            </div>
+          </section>
         )}
 
         {/* FAQ — visible mirror of the FAQPage JSON-LD emitted by page.tsx. */}
