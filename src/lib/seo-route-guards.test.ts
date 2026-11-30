@@ -86,8 +86,11 @@ test('exact-model legacy repairs redirect comparison metadata and bodies without
   for (const url of [compareMetaUrl, compareUrl]) {
     const mod = loadRoute(url);
     const run = mod[url === compareMetaUrl ? 'generateMetadata' : 'default'] as Route;
+    for (const locale of ['en', 'zh']) {
+      await assert.rejects(run({ params: Promise.resolve({ locale, slug: 'kimi-k2-thinking', model: 'kimi-k2-thinking' }) }),
+        { digest: `NEXT_REDIRECT;replace;/${locale}/guides/kimi-api-pricing;308;` });
+    }
     for (const locale of ['en', 'zh']) for (const [slug, target] of [
-      ['kimi-k2-thinking', 'moonshotai-kimi-k2-thinking'],
       ['glm-4.6v', 'z-ai-glm-4-6v'], ['gpt-4.1-nano', 'gpt-4.1-nano'],
       ['kimi-k2', 'moonshotai-kimi-k2'], ['kimi-k2.5', 'moonshotai-kimi-k2-5'],
       ['glm-5', 'z-ai-glm-5'], ['glm-4.5', 'z-ai-glm-4-5'],

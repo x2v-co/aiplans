@@ -101,6 +101,14 @@ const PROVIDER_SEO_OVERRIDES: Record<string, Partial<Record<Locale, PricingCopy>
       description: '对照MiniMax国内站旧Token Plan与现行M Plan档位，以及官方API按量计价；订阅与按量费用分开看，核对日期见页内。',
     },
   },
+  // zh only. The shared template says 年付; this provider publishes monthly
+  // plans and has no annual price. English stays on the shared template.
+  'opencode-go': {
+    zh: {
+      title: 'OpenCode Go订阅与套餐怎么选',
+      description: '对照 OpenCode Go 的 Go、Go Plus、Go Teams 三种订阅，并区分按量 API 与免费额度；月付和限额在页内标明。',
+    },
+  },
 };
 
 export function buildProviderPricingCopy(
