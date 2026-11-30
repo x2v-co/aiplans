@@ -61,9 +61,29 @@ test('glued URLs reach the detail 404 gate without an inferred entity redirect',
   assert.equal(response.headers.get('location'), 'https://aiplans.dev/en/compare/plans/glm-5glm-5.1?utm=gsc');
 });
 
+test('kimi-k2-thinking compare URLs 301 to the pricing guide and leave the model alias alone', async () => {
+  for (const prefix of ['/en', '/zh', '']) {
+    const response = await proxy(new NextRequest(`https://aiplans.dev${prefix}/compare/plans/kimi-k2-thinking?utm=gsc`));
+    const locale = prefix || '/en';
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get('location'), `https://aiplans.dev${locale}/guides/kimi-api-pricing?utm=gsc`);
+    const destination = await proxy(new NextRequest(response.headers.get('location')!));
+    assert.equal(destination.status, 200);
+    assert.equal(destination.headers.get('location'), null);
+    const modelAlias = await proxy(new NextRequest(`https://aiplans.dev${prefix}/models/kimi-k2-thinking?utm=gsc`));
+    assert.equal(modelAlias.status, 301);
+    assert.equal(modelAlias.headers.get('location'), `https://aiplans.dev${locale}/models/moonshotai-kimi-k2-thinking?utm=gsc`);
+  }
+  const plain = await proxy(new NextRequest('https://aiplans.dev/en/compare/plans/kimi-k2'));
+  assert.equal(plain.status, 301);
+  assert.equal(plain.headers.get('location'), 'https://aiplans.dev/en/models/moonshotai-kimi-k2');
+  const zhPlain = await proxy(new NextRequest('https://aiplans.dev/zh/compare/plans/kimi-k2'));
+  assert.equal(zhPlain.status, 301);
+  assert.equal(zhPlain.headers.get('location'), 'https://aiplans.dev/zh/models/moonshotai-kimi-k2');
+});
+
 test('specific legacy comparison redirects keep model identity and preserve query parameters', async () => {
   for (const prefix of ['/en', '/zh', '']) for (const [slug, target] of [
-    ['kimi-k2-thinking', 'moonshotai-kimi-k2-thinking'],
     ['glm-4.6v', 'z-ai-glm-4-6v'], ['gpt-4.1-nano', 'gpt-4.1-nano'],
     ['kimi-k2', 'moonshotai-kimi-k2'], ['kimi-k2.5', 'moonshotai-kimi-k2-5'],
     ['glm-5', 'z-ai-glm-5'], ['glm-4.5', 'z-ai-glm-4-5'],

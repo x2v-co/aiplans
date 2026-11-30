@@ -27,7 +27,7 @@ test('every explicit comparison target preserves its mapped product identity', (
 
 const IMPRESSED_REDIRECTS: Array<[string, string]> = [
   ['/en/compare/plans/kimi-k2', '/en/models/moonshotai-kimi-k2'],
-  ['/en/compare/plans/kimi-k2-thinking', '/en/models/moonshotai-kimi-k2-thinking'],
+  ['/en/compare/plans/kimi-k2-thinking', '/en/guides/kimi-api-pricing'],
   ['/en/compare/plans/kimi-k2.5', '/en/models/moonshotai-kimi-k2-5'],
   ['/zh/compare/plans/kimi-k2', '/zh/models/moonshotai-kimi-k2'],
   ['/en/models/gpt-6.1-sol', '/en/models/openai-gpt-6-1-sol'],
@@ -172,6 +172,15 @@ test('the redirect table does not chain and every target is a different slug', (
     assert.equal(Object.hasOwn(LEGACY_MODEL_SLUGS, target.compare ?? ''), false, from);
     if (target.models) assert.notEqual(target.models, from);
     if (target.compare) assert.notEqual(target.compare, from);
+    if (target.compareGuide) {
+      assert.match(target.compareGuide, /^[a-z0-9-]+$/);
+      for (const locale of ['en', 'zh']) {
+        const guidePath: string = '/' + locale + '/guides/' + target.compareGuide;
+        assert.equal(legacySlugRedirect(guidePath), null);
+        assert.notEqual(guidePath, '/' + locale);
+        assert.equal(guidePath.includes('/models/'), false);
+      }
+    }
   }
 });
 
@@ -188,14 +197,13 @@ const SAME_MODEL_REPAIRS: Readonly<Record<string, string>> = {
   'glm-5v-turbo': 'z-ai-glm-5v-turbo',
   'gpt-5.1-codex-max': 'gpt-5.1-codex-max',
   'gpt-5.2-codex': 'gpt-5.2-codex',
-  'kimi-k2-thinking': 'moonshotai-kimi-k2-thinking',
   'glm-4.6v': 'z-ai-glm-4-6v',
   'gpt-4.1-nano': 'gpt-4.1-nano',
 };
 
 test('comparison fallbacks keep the configured model destination without a second redirect', () => {
   const fallbacks = [
-    ...Object.entries(LEGACY_MODEL_SLUGS).filter(([, t]) => !t.compare && t.models),
+    ...Object.entries(LEGACY_MODEL_SLUGS).filter(([, t]) => !t.compare && !t.compareGuide && t.models),
     ...Object.entries(LEGACY_COMPARE_ONLY_SLUGS).filter(([, t]) => !t.compare),
   ];
   assert.ok(fallbacks.length > 0);
@@ -219,7 +227,8 @@ test('compare-only backfills leave the existing /models page untouched', () => {
 test('legacy compare destinations and the specific identity repairs stay one hop', () => {
   const cases: Array<[string, string]> = [
     ['/en/compare/plans/kimi-k2', '/en/models/moonshotai-kimi-k2'],
-    ['/en/compare/plans/kimi-k2-thinking', '/en/models/moonshotai-kimi-k2-thinking'],
+    ['/en/compare/plans/kimi-k2-thinking', '/en/guides/kimi-api-pricing'],
+    ['/zh/compare/plans/kimi-k2-thinking', '/zh/guides/kimi-api-pricing'],
     ['/en/compare/plans/kimi-k2.5', '/en/models/moonshotai-kimi-k2-5'],
     ['/en/compare/plans/glm-5', '/en/models/z-ai-glm-5'],
     ['/zh/compare/plans/kimi-k2', '/zh/models/moonshotai-kimi-k2'],
@@ -258,6 +267,14 @@ test('/models redirects keep the exact successor (those pages are indexable)', (
   assert.equal(legacySlugRedirect('/en/models/kimi-k2'), '/en/models/moonshotai-kimi-k2');
   assert.equal(legacySlugRedirect('/zh/models/glm-5'), '/zh/models/z-ai-glm-5');
   assert.equal(legacySlugRedirect('/en/models/claude-opus-4.8'), '/en/models/anthropic-claude-opus-4-8');
+  for (const locale of ['en', 'zh']) {
+    assert.equal(legacySlugRedirect(`/${locale}/models/kimi-k2-thinking`), `/${locale}/models/moonshotai-kimi-k2-thinking`);
+    const compare = legacySlugRedirect(`/${locale}/compare/plans/kimi-k2-thinking`);
+    assert.equal(compare, `/${locale}/guides/kimi-api-pricing`);
+    assert.notEqual(compare, `/${locale}`);
+    assert.notEqual(compare, `/${locale}/models/moonshotai-kimi-k2-thinking`);
+    assert.equal(legacySlugRedirect(`/${locale}/compare/plans/kimi-k2`), `/${locale}/models/moonshotai-kimi-k2`);
+  }
 });
 
 test('both MiniMax Flash legacy slugs land on the canonical model through the proxy 301 table', () => {

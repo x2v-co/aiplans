@@ -113,6 +113,36 @@ test('moonshot china chinese copy targets API price and subscription queries', (
   assert.doesNotMatch(en.title, /月之暗面 API/);
 });
 
+test('opencode go chinese metadata is a page-only override and does not claim an annual price', () => {
+  const plans = [
+    plan({ name: 'Go', price: 10 }),
+    plan({ id: 2, name: 'Go Plus', price: 40 }),
+    plan({ id: 3, name: 'Go Teams', price: 20 }),
+  ];
+  const zh = buildProviderPricingCopy('OpenCode Go', plans, 'zh', 2026, 'opencode-go');
+  assert.equal(zh.title, 'OpenCode Go订阅与套餐怎么选');
+  assert.equal(zh.description, '对照 OpenCode Go 的 Go、Go Plus、Go Teams 三种订阅，并区分按量 API 与免费额度；月付和限额在页内标明。');
+  assert.doesNotMatch(`${zh.title} ${zh.description}`, /年付|\| aiplans\.dev/);
+  const en = buildProviderPricingCopy('OpenCode Go', plans, 'en', 2026, 'opencode-go');
+  assert.match(en.title, /^OpenCode Go Pricing: API Costs & Subscription Plans 2026/);
+  const shared = buildProviderPricingCopy('OpenCode Go', plans, 'zh', 2026);
+  assert.match(shared.title, /API 价格与订阅套餐 2026/);
+  assert.match(shared.description, /年付/);
+  const other = buildProviderPricingCopy('Anthropic', plans, 'zh', 2026, 'anthropic');
+  assert.match(other.title, /API 价格与订阅套餐 2026/);
+  assert.notEqual(other.title, zh.title);
+  const metadata = buildMetadata({
+    locale: 'zh', path: '/providers/opencode-go',
+    title: { en: en.title, zh: zh.title }, description: { en: en.description, zh: zh.description },
+  });
+  assert.equal(metadata.title, zh.title);
+  assert.equal(metadata.description, zh.description);
+  assert.equal(metadata.openGraph?.title, zh.title);
+  assert.equal(metadata.openGraph?.description, zh.description);
+  assert.equal(metadata.twitter?.title, zh.title);
+  assert.equal(metadata.twitter?.description, zh.description);
+});
+
 test('plans index copy takes provider names and counts from the returned catalog', () => {
   const providers = [{ name: 'OpenAI', planCount: 5 }, { name: 'Anthropic', planCount: 4 }];
   assert.equal(buildPlansIndexPricingCopy(providers, 'en', 2026).title,

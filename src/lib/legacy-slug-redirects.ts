@@ -11,6 +11,8 @@
  * not establish equivalence: use the exact model detail if no same-entity
  * comparison target is configured, even if lifecycle rules noindex that detail.
  * Do not substitute a newer generation for an exact model query.
+ * `compareGuide` is the only exception: it moves that compare URL to a guide
+ * and leaves `/models/<alias>` on the exact model. It cannot target `/`.
  * The dated catalog/sitemap checks in their comments are historical evidence,
  * not a guarantee of today's target availability or indexing status.
  *
@@ -24,6 +26,9 @@ export type LegacySlugTarget = {
   /** Brand-level slugs (`kimi`, `grok`) land on the provider page for both
    * sections. It is indexable and matches the brand pricing intent. */
   provider?: string;
+  /** Compare-only guide slug. The compare URL goes to /guides/this-slug.
+   * The /models alias is unchanged. */
+  compareGuide?: string;
 };
 
 export const LEGACY_MODEL_SLUGS: Record<string, LegacySlugTarget> = {
@@ -47,7 +52,11 @@ export const LEGACY_MODEL_SLUGS: Record<string, LegacySlugTarget> = {
   'claude-fable-5.1-batch': { models: 'anthropic-claude-fable-5-1-batch' },
   'kimi-k2': { models: 'moonshotai-kimi-k2' },
   // Same K2 Thinking identity: scripts/data/catalog-2026-10-29.ts KIMI_K2_SLUGS.
-  'kimi-k2-thinking': { models: 'moonshotai-kimi-k2-thinking' },
+  // /models stays on that exact model. The compare alias was a 301 into the
+  // noindex, unquoted thinking page (verified 2026-11-30). The impressed
+  // query is generic Kimi API pricing, so only the compare URL goes to the
+  // indexable guide. Do not retarget kimi-k2, and do not send this to /.
+  'kimi-k2-thinking': { models: 'moonshotai-kimi-k2-thinking', compareGuide: 'kimi-api-pricing' },
   'kimi-k2.5': { models: 'moonshotai-kimi-k2-5' },
   'glm-5': { models: 'z-ai-glm-5' },
   'glm-4.5': { models: 'z-ai-glm-4-5' },
@@ -196,6 +205,11 @@ export function legacySlugRedirect(pathname: string): string | null {
   if (targetSlug) {
     const destination = `/${locale}/${section}/${targetSlug}`;
     return destination === `/${locale}/${section}/${slug}` ? null : destination;
+  }
+  // Compare-only guide. A slug (not a path) so this cannot become `/` or a
+  // model URL, and it never rewrites the /models alias.
+  if (sectionKey === 'compare' && entry.compareGuide && /^[a-z0-9-]+$/.test(entry.compareGuide)) {
+    return `/${locale}/guides/${entry.compareGuide}`;
   }
   // No comparison destination is configured: use the mapped model detail.
   // Its lifecycle/indexing policy is independent of the redirect's identity.
