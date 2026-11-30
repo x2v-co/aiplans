@@ -74,6 +74,9 @@ import ModelPricingSummary from '@/components/model-pricing-summary';
 import { ModelUsagePriceHeadline } from '@/components/model-usage-prices';
 import { usagePriceNote, availableUsagePrices, officialUsageFallback, pricingSeoUsage, usagePriceHeadlineRange } from '@/lib/model-usage-prices';
 import { getModelUsagePrices } from '@/lib/model-usage-prices-query';
+import { getGroupedProducts } from '@/lib/grouped-products';
+import { getRelatedPairsForModel } from '@/lib/compare-model-pairs';
+import { formatModelName } from '@/lib/model-names';
 
 // Retain ISR300: the prior performance fix recorded 16 concurrent crawler
 // renders queuing for 8–28s on the 1.5-CPU server without this cache.
@@ -379,9 +382,10 @@ export default async function ModelPage({
   if (legacyTarget) permanentRedirect(legacyTarget);
   if (isGluedModelSlug(slug)) notFound();
   const now = new Date();
-  const [data, couponByProvider] = await Promise.all([
+  const [data, couponByProvider, groupedModels] = await Promise.all([
     getProductWithChannels(slug, now),
     getActiveCouponMap('api'),
+    getGroupedProducts('llm', undefined, now).catch(() => []),
   ]);
 
   if (!data) {
@@ -551,6 +555,7 @@ export default async function ModelPage({
     return savings > 0.1 ? savings.toFixed(1) : null;
   };
   const cheapestSavings = cheapestChannel ? calculateSavings(cheapestChannel) : null;
+  const popularComparisons = getRelatedPairsForModel(product.slug, groupedModels, { limit: 6 });
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
@@ -1186,6 +1191,37 @@ export default async function ModelPage({
             <Link href={`/${locale}/guides/${guideSlug}`} className="mt-3 inline-flex items-center text-sm font-medium text-blue-600 hover:underline">
               {isZh ? '阅读完整指南 →' : 'Read the full guide →'}
             </Link>
+          </section>
+        )}
+
+        {/* Popular A vs B comparisons involving this model — internal links to
+            canonical programmatic comparison pages. */}
+        {popularComparisons.length > 0 && (
+          <section className="mt-8" aria-labelledby="popular-comparisons-heading">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 id="popular-comparisons-heading" className="text-2xl font-bold">
+                {isZh ? '热门对比' : 'Popular Comparisons'}
+              </h2>
+              <Link href={`/${locale}/compare/models`} className="text-sm text-blue-600 hover:underline">
+                {isZh ? '查看全部模型对比 →' : 'Browse all model comparisons →'}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {popularComparisons.map((pair) => (
+                <Link key={pair.pairSlug} href={`/${locale}/compare/models/${pair.pairSlug}`}>
+                  <Card className="h-full hover:border-blue-400 hover:shadow-md transition-shadow">
+                    <CardContent className="pt-5">
+                      <div className="font-semibold">
+                        {formatModelName(pair.modelA.name)} vs {formatModelName(pair.modelB.name)}
+                      </div>
+                      <div className="text-sm text-blue-600 mt-1">
+                        {isZh ? '对比 API 价格、月费与基准 →' : 'Compare API pricing & benchmarks →'}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </Link>
+              ))}
+            </div>
           </section>
         )}
 

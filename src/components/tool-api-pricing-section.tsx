@@ -1,4 +1,5 @@
 import { TOOL_API_PRICES, formatToolPrice } from '@/lib/tool-api-pricing';
+import { ToolkitFunCallout } from '@/components/toolkit-fun-callout';
 
 /** Static, source-cited per-request prices for web search / fetch tools. */
 export function ToolApiPricingSection({ locale }: { locale: string }) {
@@ -35,6 +36,7 @@ export function ToolApiPricingSection({ locale }: { locale: string }) {
           </tbody>
         </table>
       </div>
+      <ToolkitFunCallout variant="tool-pricing" locale={l} className="mt-6" />
     </section>
   );
 }

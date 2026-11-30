@@ -2,8 +2,9 @@
 
 import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Calculator, Check, Clipboard, Info, Search, Share2, X } from 'lucide-react';
+import { Calculator, Check, Clipboard, ExternalLink, Info, Search, Share2, X } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
+import { ToolkitFunCallout } from '@/components/toolkit-fun-callout';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -11,10 +12,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from '@/lib/affiliate-links';
 import { estimateApiCost, type ApiUsage } from '@/lib/api-cost-calculator';
 import { formatPrice, type CurrencyCode } from '@/lib/currency';
+import { outboundChannelDataset } from '@/lib/funnel-analytics';
 import { formatModelName } from '@/lib/model-names';
 import type { GroupedProduct } from '@/lib/grouped-products';
+import { getProviderVisitRel, getProviderVisitUrl } from '@/lib/provider-links';
+import { buildToolkitFunUrl, monthlyInputCostUsdFromEstimate, toolkitFunDataset } from '@/lib/toolkit-fun';
 import { CodexModelMeasurements } from '@/components/codex-model-measurements';
 import { codexQuotaCopy } from '@/lib/codex-pro200';
 
@@ -99,6 +104,16 @@ export default function CalculatorView({
   const paid = estimates.filter((item) => !isFreeChannel(item))
     .sort((a, b) => a.estimate.monthlyCostUsd - b.estimate.monthlyCostUsd);
   const totals = estimates[0]?.estimate;
+  const lowestPaidInputCostUsd = paid[0]
+    ? monthlyInputCostUsdFromEstimate(paid[0].estimate, paid[0].channel.currency, batchRate)
+    : null;
+  const primaryModelSlug = selected[0] ?? null;
+  const paidWithOutbound = paid.map((item) => {
+    const rawHref = getProviderVisitUrl(item.channel.providers, 'api');
+    const outbound = resolveOutboundLink(rawHref, item.channel.providers.slug);
+    return { ...item, outbound };
+  });
+  const hasAffiliateLink = paidWithOutbound.some((item) => item.outbound?.affiliate);
 
   const toggleModel = (slug: string) => {
     setSelected((current) => current.includes(slug)
@@ -180,6 +195,18 @@ export default function CalculatorView({
                   <Input id="output-tokens" className="mt-2" type="number" min={0} value={outputTokens} onChange={(event) => setOutputTokens(Math.max(0, Number(event.target.value)))} />
                 </div>
               </div>
+              <p className="text-xs leading-5 text-zinc-500">
+                {isZh ? '传入 PDF / Word / 网页原文？先转成干净 Markdown 通常可省 35%–60% 输入 Token：' : 'Passing raw PDF, Word, or HTML? Converting to clean Markdown typically trims input tokens by 35%–60%: '}
+                <a
+                  href={buildToolkitFunUrl('calculator')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  {...toolkitFunDataset('calculator', primaryModelSlug)}
+                  className="font-medium text-sky-700 underline underline-offset-2 hover:text-sky-800 dark:text-sky-400"
+                >
+                  toolkit.fun/document-to-markdown
+                </a>
+              </p>
               <div>
                 <div className="mb-2 flex justify-between text-sm"><Label htmlFor="cache-rate">{isZh ? '缓存命中率' : 'Cache hit rate'}</Label><span>{cacheRate}%</span></div>
                 <input id="cache-rate" className="w-full accent-blue-600" type="range" min="0" max="100" step="5" value={cacheRate} onChange={(event) => setCacheRate(Number(event.target.value))} />
@@ -276,9 +303,10 @@ export default function CalculatorView({
                       <TableHead>{isZh ? '输出价' : 'Output price'}</TableHead>
                       <TableHead>{isZh ? '缓存' : 'Cache'}</TableHead>
                       <TableHead className="text-right">{isZh ? '预估月费' : 'Est. monthly'}</TableHead>
+                      <TableHead className="text-right">{isZh ? '前往渠道' : 'Visit'}</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
-                      {paid.map(({ product, channel, estimate }, index) => (
+                      {paidWithOutbound.map(({ product, channel, estimate, outbound }, index) => (
                         <TableRow key={`${product.id}-${channel.id}`}>
                           <TableCell><Link href={`/${locale}/models/${product.slug}`} className="font-medium text-blue-600 hover:underline">{formatModelName(product.name)}</Link></TableCell>
                           <TableCell><span className="font-medium">{channel.providers.name}</span><span className="block text-xs text-zinc-500">{channel.providers.region === 'china' ? (isZh ? '中国' : 'China') : (isZh ? '国际' : 'Global')}</span></TableCell>
@@ -291,13 +319,51 @@ export default function CalculatorView({
                             <span className="block text-xs text-zinc-500">{channel.currency !== 'USD' ? `${formatPrice(estimate.monthlyCost, channel.currency, locale)} ${isZh ? '原币' : 'native'}` : (isZh ? '折算 USD' : 'USD normalised')}</span>
                             {batchRate > 0 && <span className="block text-xs text-zinc-500">{isZh ? 'Batch 节省' : 'Batch saved'} {formatPrice(estimate.batchSavings, channel.currency, locale)}</span>}
                           </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            {outbound ? (
+                              <div className="flex flex-col items-end gap-1">
+                                <Button asChild variant="outline" size="xs">
+                                  <a
+                                    href={outbound.href}
+                                    target="_blank"
+                                    rel={outbound.affiliate ? AFFILIATE_LINK_REL : getProviderVisitRel(channel.providers, 'api')}
+                                    {...outboundChannelDataset({
+                                      channelSlug: channel.providers.slug,
+                                      channelType: channel.providers.type,
+                                      modelSlug: product.slug,
+                                    })}
+                                  >
+                                    {isZh ? '前往渠道' : 'Visit'}
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                </Button>
+                                {outbound.affiliate && (
+                                  <span className="max-w-[160px] whitespace-normal text-right text-[10px] leading-tight text-zinc-500">
+                                    {affiliateDisclosureText(locale)}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-zinc-400">—</span>
+                            )}
+                          </TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </CardContent>
               </Card>
+              {hasAffiliateLink && (
+                <p className="mt-2 text-xs text-zinc-500">{affiliateDisclosureText(locale)}</p>
+              )}
               {batchRate > 0 && <p className="mt-3 flex gap-2 text-xs leading-5 text-zinc-500"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{isZh ? 'Batch 折扣是场景假设，不代表所有渠道均支持；最终账单以渠道规则为准。' : 'The Batch discount is a scenario assumption, not a claim that every channel supports it. Confirm provider rules before purchasing.'}</p>}
+              <ToolkitFunCallout
+                variant="calculator"
+                locale={locale}
+                monthlyInputCostUsd={lowestPaidInputCostUsd}
+                modelSlug={primaryModelSlug}
+                className="mt-5"
+              />
             </>
           )}
         </section>

@@ -6,6 +6,7 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3 } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import { GuideDates, GuideSummaryCard } from '@/components/guide-summary-card';
+import { ToolkitFunCallout } from '@/components/toolkit-fun-callout';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatPrice, type CurrencyCode } from '@/lib/currency';
@@ -288,6 +289,15 @@ export default async function PricingGuidePage({
             ))}
           </ul>
         </section>
+
+        {guide.priceTable !== false && (
+          <ToolkitFunCallout
+            variant="guide"
+            locale={locale}
+            modelSlug={slug}
+            className="mb-9"
+          />
+        )}
 
         {faqs.length > 0 && (
           <section className="max-w-4xl border-t py-9" aria-labelledby="guide-faq">

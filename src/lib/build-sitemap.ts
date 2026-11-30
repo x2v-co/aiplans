@@ -11,6 +11,8 @@ import { getSeoIndexCatalog } from '@/lib/seo-index-data';
 import { STATIC_PATHS, resolveStaticLastmod, type ChangeFrequency } from '@/lib/sitemap-static-paths';
 import { getVerifiedQuotaEstimates } from '@/lib/quota/data';
 import { quotaChanges } from '@/lib/quota/estimates';
+import { getGroupedProducts, type GroupedProduct } from '@/lib/grouped-products';
+import { generateWhitelistModelPairs } from '@/lib/compare-model-pairs';
 
 const BASE_URL = 'https://aiplans.dev';
 const LOCALES = ['en', 'zh'] as const;
@@ -40,8 +42,32 @@ async function latestDataUpdate(): Promise<Date | string | null> {
   }
 }
 
+function latestPairLastModified(
+  slugA: string,
+  slugB: string,
+  updatedBySlug: ReadonlyMap<string, Date>,
+  fallbackA: string | null | undefined,
+  fallbackB: string | null | undefined,
+  defaultDate: Date,
+): Date {
+  const candidates = [
+    updatedBySlug.get(slugA),
+    updatedBySlug.get(slugB),
+    fallbackA ? new Date(fallbackA) : null,
+    fallbackB ? new Date(fallbackB) : null,
+  ].filter((d): d is Date => Boolean(d && Number.isFinite(d.getTime())));
+
+  if (candidates.length === 0) return defaultDate;
+  return candidates.reduce((latest, current) => (current.getTime() > latest.getTime() ? current : latest));
+}
+
 // The read-only report can reproduce the previous candidate set on the same data.
-export async function buildSitemap(applyIndexPolicy = true, catalogRows?: SeoIndexRow[], strict = false): Promise<MetadataRoute.Sitemap> {
+export async function buildSitemap(
+  applyIndexPolicy = true,
+  catalogRows?: SeoIndexRow[],
+  strict = false,
+  groupedProductsRows?: GroupedProduct[],
+): Promise<MetadataRoute.Sitemap> {
   const urls: UrlEntry[] = [];
   const now = new Date();
   const [quotaEstimates, dataUpdatedAt] = await Promise.all([getVerifiedQuotaEstimates(), latestDataUpdate()]);
@@ -96,8 +122,15 @@ export async function buildSitemap(applyIndexPolicy = true, catalogRows?: SeoInd
   }
 
   // Shared facts and pure policy also drive generateMetadata on detail pages.
+  const updatedBySlug = new Map<string, Date>();
   try {
     const catalog = catalogRows ?? await getSeoIndexCatalog();
+    for (const row of catalog) {
+      if (row.updated_at) {
+        const dt = new Date(row.updated_at);
+        if (Number.isFinite(dt.getTime())) updatedBySlug.set(row.slug, dt);
+      }
+    }
     for (const m of selectSeoModels(catalog, applyIndexPolicy)) {
       const lastMod = m.updated_at ? new Date(m.updated_at) : now;
       for (const locale of LOCALES) {
@@ -115,6 +148,34 @@ export async function buildSitemap(applyIndexPolicy = true, catalogRows?: SeoInd
   } catch (err) {
     if (strict) throw err;
     console.error('sitemap: failed to query SEO index catalog', err);
+  }
+
+  // Programmatic high-intent A vs B model comparison pages (canonical alphabetical pairs).
+  try {
+    const products = groupedProductsRows ?? await getGroupedProducts('llm', undefined, now);
+    const pairs = generateWhitelistModelPairs(products);
+    const fallbackDate = dataUpdatedAt ? new Date(dataUpdatedAt) : now;
+    for (const pair of pairs) {
+      const lastMod = latestPairLastModified(
+        pair.slugA,
+        pair.slugB,
+        updatedBySlug,
+        pair.modelA.released_at ?? pair.modelA.created_at,
+        pair.modelB.released_at ?? pair.modelB.created_at,
+        fallbackDate,
+      );
+      for (const locale of LOCALES) {
+        urls.push({
+          url: `${BASE_URL}/${locale}/compare/models/${pair.pairSlug}`,
+          lastModified: lastMod,
+          changeFrequency: 'weekly',
+          priority: 0.72,
+        });
+      }
+    }
+  } catch (err) {
+    if (strict) throw err;
+    console.error('sitemap: failed to build model comparison pair URLs', err);
   }
 
   // Keep active DB-only vertical detail URLs alongside the audited catalog.

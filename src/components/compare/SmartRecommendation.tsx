@@ -111,7 +111,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                     <ExternalLink className="w-4 h-4" />
                   </a>
                       {outbound.affiliate && (
-                        <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText('en')}</span>
+                        <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText(locale)}</span>
                       )}
                     </>
                   );
@@ -158,7 +158,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                       <ExternalLink className="w-4 h-4" />
                     </a>
                         {outbound.affiliate && (
-                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText('en')}</span>
+                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText(locale)}</span>
                         )}
                       </>
                     );
@@ -204,7 +204,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                       <ExternalLink className="w-4 h-4" />
                     </a>
                         {outbound.affiliate && (
-                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText('en')}</span>
+                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText(locale)}</span>
                         )}
                       </>
                     );
@@ -250,7 +250,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                       <ExternalLink className="w-4 h-4" />
                     </a>
                         {outbound.affiliate && (
-                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText('en')}</span>
+                          <span className="block text-[10px] text-zinc-500">{affiliateDisclosureText(locale)}</span>
                         )}
                       </>
                     );
