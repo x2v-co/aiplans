@@ -38,10 +38,20 @@ test('exact slug matching reports absent models; o4-mini -high/-batch follow o4-
     assert.equal(update?.to.deprecated_at, '2026-04-22', slug);
   }
   assert.equal(plan.updates.find(update => update.slug === 'gpt-5.1-codex-mini'), undefined);
-  const imageMini = planOpenAIShutdowns(rowsFor(['gpt-image-1-mini'])).updates[0];
-  assert.equal(imageMini?.to.shutdown_date, '2026-12-01');
-  assert.equal(imageMini?.to.replacement_model, 'gpt-image-2.5-sunburst or gpt-image-2.5-flare');
   assert.throws(() => planOpenAIShutdowns([...rows, {...rows[0], id: 99}]), /Ambiguous/);
+});
+
+test('Dec 1 Past image replacements use 2.6 while GPT Image 1 retains 2.5', () => {
+  const slugs = ['gpt-image-1.5', 'gpt-image-1.5-mini', 'gpt-image-1-mini'];
+  const plan = planOpenAIShutdowns(rowsFor([...slugs, 'gpt-image-1']));
+  for (const slug of slugs) {
+    const to = plan.updates.find(update => update.slug === slug)?.to;
+    assert.equal(to?.shutdown_date, '2026-12-01', slug);
+    assert.equal(to?.replacement_model, 'gpt-image-2.6-sunburst or gpt-image-2.6-flare', slug);
+  }
+  const image1 = plan.updates.find(update => update.slug === 'gpt-image-1')?.to;
+  assert.equal(image1?.shutdown_date, '2026-10-23');
+  assert.equal(image1?.replacement_model, 'gpt-image-2.5-sunburst or gpt-image-2.5-flare');
 });
 
 test('GPT-5 aliases and batch SKUs follow the 2026-06-11 batch (Intel 10-29 P0-1)', () => {
@@ -53,10 +63,28 @@ test('GPT-5 aliases and batch SKUs follow the 2026-06-11 batch (Intel 10-29 P0-1
     assert.equal(by(slug)?.deprecated_at, '2026-06-11', slug);
     assert.equal(by(slug)?.deprecation_source_url, 'https://platform.openai.com/docs/deprecations', slug);
   }
-  assert.equal(by('gpt-5')?.replacement_model, 'gpt-5.6-sol');
-  assert.equal(by('openai-gpt-5-mini-batch')?.replacement_model, 'gpt-5.6-terra');
-  assert.equal(by('gpt-5-nano')?.replacement_model, 'gpt-5.6-luna');
-  assert.equal(by('openai-gpt-5-pro-batch')?.replacement_model, 'gpt-5.6-sol (reasoning.mode: pro)');
+  for (const slug of ['gpt-5', 'openai-gpt-5-batch']) assert.equal(by(slug)?.replacement_model, 'gpt-6.2-sol', slug);
+  for (const slug of ['gpt-5-mini', 'openai-gpt-5-mini-batch']) assert.equal(by(slug)?.replacement_model, 'gpt-5.6-terra', slug);
+  for (const slug of ['gpt-5-nano', 'openai-gpt-5-nano-batch']) assert.equal(by(slug)?.replacement_model, 'gpt-5.6-luna', slug);
+  for (const slug of ['gpt-5-pro', 'openai-gpt-5-pro-batch']) {
+    assert.equal(by(slug)?.replacement_model, 'gpt-6.2-sol (reasoning.mode: pro) in the Responses API', slug);
+  }
+});
+
+test('Dec 1 Upcoming corrections distinguish o3 Pro and leave GPT-5.4 Nano without a replacement', () => {
+  const plan = planOpenAIShutdowns(rowsFor(['openai-o3', 'openai-o3-pro', 'gpt-5.1', 'gpt-5.3-codex', 'gpt-5.4-nano']));
+  const by = (slug: string) => plan.updates.find(update => update.slug === slug)?.to;
+  for (const slug of ['openai-o3', 'openai-o3-pro']) assert.equal(by(slug)?.shutdown_date, '2026-12-11', slug);
+  assert.equal(by('openai-o3')?.replacement_model, 'gpt-6.2-sol');
+  assert.equal(by('openai-o3-pro')?.replacement_model, 'gpt-6.2-sol (reasoning.mode: pro) in the Responses API');
+  for (const slug of ['gpt-5.1', 'gpt-5.3-codex']) {
+    assert.equal(by(slug)?.shutdown_date, '2027-04-01', slug);
+    assert.equal(by(slug)?.deprecated_at, '2026-10-01', slug);
+    assert.equal(by(slug)?.replacement_model, 'gpt-6.2-sol', slug);
+  }
+  assert.equal(by('gpt-5.4-nano')?.shutdown_date, '2027-04-01');
+  assert.equal(by('gpt-5.4-nano')?.deprecated_at, null);
+  assert.equal(by('gpt-5.4-nano')?.replacement_model, null);
 });
 
 test('production aliases verified on 2026-10-19 get their own rows', () => {
@@ -76,8 +104,8 @@ test('idempotent and preserves unknown announcements/replacements instead of mak
   assert.equal(plan.updates.length, ids.length);
   const seeded = rows.map(row => ({...row, ...plan.updates.find(update => update.id === row.id)?.to}));
   assert.deepEqual(planOpenAIShutdowns(seeded).updates, []);
-  assert.equal(plan.updates.find(update => update.slug === 'gpt-5.1')?.to.deprecated_at, null);
-  assert.equal(plan.updates.find(update => update.slug === 'gpt-5.1')?.to.replacement_model, null);
+  assert.equal(plan.updates.find(update => update.slug === 'gpt-5.4-nano')?.to.deprecated_at, null);
+  assert.equal(plan.updates.find(update => update.slug === 'gpt-5.4-nano')?.to.replacement_model, null);
   for (const slug of ['tts-1', 'tts-1-hd']) {
     const to = plan.updates.find(update => update.slug === slug)?.to;
     assert.equal(to?.shutdown_date, '2027-01-06', slug);

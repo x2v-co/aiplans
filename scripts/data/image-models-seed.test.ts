@@ -50,8 +50,12 @@ test('image catalog: every row is official-sourced, itemized and has a headline 
   assert.equal(lifecycle('gemini-2.5-flash-image').shutdownDate, '2027-03-15');
   assert.equal(lifecycle('gemini-2.5-flash-image').replacementModel, 'gemini-3.1-flash-lite-image');
   assert.equal(lifecycle('gpt-image-1').shutdownDate, '2026-10-23');
-  assert.equal(lifecycle('gpt-image-1.5').shutdownDate, '2026-12-01');
-  assert.equal(lifecycle('gpt-image-1-mini').shutdownDate, '2026-12-01');
+  assert.equal(lifecycle('gpt-image-1').replacementModel, 'gpt-image-2.5-sunburst or gpt-image-2.5-flare');
+  for (const slug of ['gpt-image-1.5', 'gpt-image-1-mini']) {
+    assert.equal(lifecycle(slug).status, 'deprecated', slug);
+    assert.equal(lifecycle(slug).shutdownDate, '2026-12-01', slug);
+    assert.equal(lifecycle(slug).replacementModel, 'gpt-image-2.6-sunburst or gpt-image-2.6-flare', slug);
+  }
   assert.equal(lifecycle('grok-imagine-image-quality').shutdownDate, '2026-11-02');
   assert.equal(lifecycle('grok-imagine-image-quality').pricePerUnit, 0.05);
 });
