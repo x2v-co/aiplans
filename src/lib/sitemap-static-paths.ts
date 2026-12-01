@@ -1,4 +1,5 @@
 import type { AiCatalogItem, AiCatalogKind } from '@/lib/ai-vertical-catalog';
+import { CALCULATOR_SCENARIO_SLUGS } from '@/lib/calculator-scenarios';
 import { PRICING_GUIDE_SLUGS } from '@/lib/pricing-guides';
 
 export type ChangeFrequency = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
@@ -36,6 +37,12 @@ export const STATIC_PATHS: StaticSitemapPath[] = [
   { path: '/models', priority: 0.9, changefreq: 'daily', lastmod: DATA },
   { path: '/api-pricing', priority: 0.9, changefreq: 'daily', lastmod: DATA },
   { path: '/calculator', priority: 0.9, changefreq: 'daily', lastmod: DATA },
+  ...CALCULATOR_SCENARIO_SLUGS.map((slug) => ({
+    path: `/calculator/${slug}`,
+    priority: 0.82,
+    changefreq: 'weekly' as const,
+    lastmod: DATA,
+  })),
   { path: '/compare/plans', priority: 0.9, changefreq: 'daily', lastmod: DATA },
   { path: '/quota-changes', priority: 0.6, changefreq: 'daily', lastmod: DATA },
   { path: '/compare/models', priority: 0.8, changefreq: 'daily', lastmod: DATA },

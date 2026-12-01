@@ -124,6 +124,7 @@ test('actual sitemap builder excludes qualifying prefixed glued rows and keeps d
     '@/lib/quota/data': { getVerifiedQuotaEstimates: async () => [] },
     '@/lib/quota/estimates': { quotaChanges: () => [] },
     '@/lib/grouped-products': { getGroupedProducts: async () => [] },
+    '@/lib/plans': { getPlans: async () => [] },
   });
   const urls = (await (mod.buildSitemap as () => Promise<Array<{ url: string }>>)()).map(row => row.url);
   for (const slug of malformed) assert.ok(urls.every(url => !url.endsWith(`/${slug}`)), slug);

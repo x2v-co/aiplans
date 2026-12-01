@@ -157,7 +157,10 @@ test('every guide has reviewed sources, at least three FAQs and complete bilingu
       : slug === 'claude-pro-opus-5-5-quota' ? '2026-11-04'
       : slug === 'claude-anthropic-pricing' ? '2026-10-18'
       : slug === 'cursor-x-subscription-pricing' ? '2026-11-06'
-      : slug === 'deepseek-subscription' ? '2026-11-30' : '2026-10-13';
+      : slug === 'deepseek-subscription' ? '2026-11-30'
+      : slug === 'llm-document-parsing-token-cost'
+        || slug === 'china-ai-api-providers-guide'
+        || slug === 'ai-coding-subscriptions-china' ? '2026-12-01' : '2026-10-13';
     assert.equal(guide.reviewedAt, reviewedAt);
     assert.ok(guide.reviewedAt && Number.isFinite(Date.parse(guide.reviewedAt)));
     assert.ok(guide.faqs && guide.faqs.length >= 3, `missing FAQs for ${slug}`);
@@ -551,4 +554,41 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
     assert.equal(typeof metadata.robots === 'object' && metadata.robots?.index, true);
     assert.equal(typeof metadata.robots === 'object' && metadata.robots?.follow, true);
   }
+});
+
+test('P1 high-intent guides follow schema, stay factual, and guides/[slug] uses 300s ISR', () => {
+  const newSlugs = [
+    'llm-document-parsing-token-cost',
+    'china-ai-api-providers-guide',
+    'ai-coding-subscriptions-china',
+  ] as const;
+
+  for (const slug of newSlugs) {
+    const guide = PRICING_GUIDES[slug];
+    assert.ok(guide, `missing guide ${slug}`);
+    assert.equal(guide.slug, slug);
+    assert.equal(guide.publishedAt, '2026-12-01');
+    assert.equal(guide.updatedAt, '2026-12-01');
+    assert.equal(guide.reviewedAt, '2026-12-01');
+    assert.ok(guide.sections.length >= 4, `${slug} sections`);
+    assert.ok((guide.faqs?.length ?? 0) >= 4, `${slug} faqs`);
+    assert.ok((guide.sources?.length ?? 0) >= 3, `${slug} sources`);
+    assert.ok((guide.relatedLinks?.length ?? 0) >= 4, `${slug} relatedLinks`);
+    assert.ok(STATIC_PATHS.some((entry) => entry.path === `/guides/${slug}`), `${slug} in sitemap`);
+    for (const link of guide.relatedLinks ?? []) {
+      assert.match(link.url.en, /^\/en\//);
+      assert.match(link.url.zh, /^\/zh\//);
+      assert.equal(link.url.en, link.url.zh.replace(/^\/zh\//, '/en/'));
+    }
+  }
+
+  assert.notEqual(PRICING_GUIDES['llm-document-parsing-token-cost'].priceTable, false);
+  assert.match(JSON.stringify(PRICING_GUIDES['llm-document-parsing-token-cost']), /toolkit\.fun\/document-to-markdown/);
+  assert.notEqual(PRICING_GUIDES['china-ai-api-providers-guide'].priceTable, false);
+  assert.equal(PRICING_GUIDES['ai-coding-subscriptions-china'].priceTable, false);
+
+  const guidePage = readFileSync(new URL('../app/[locale]/guides/[slug]/page.tsx', import.meta.url), 'utf8');
+  assert.match(guidePage, /export const revalidate = 300;/);
+  assert.match(guidePage, /export function generateStaticParams\(\)/);
+  assert.doesNotMatch(guidePage, /force-dynamic/);
 });

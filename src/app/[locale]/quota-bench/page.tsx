@@ -6,6 +6,8 @@ import { ClaudeProQuota } from '@/components/claude-pro-quota';
 import { claudeProQuotaFaq } from '@/lib/claude-pro-opus55';
 import { GuideDates } from '@/components/guide-summary-card';
 import { QuotaLeaderboard } from '@/components/quota-leaderboard';
+import { FeaturedSubscriptionPairs } from '@/components/featured-subscription-pairs';
+import { generateWhitelistPlanPairs } from '@/lib/compare-plan-pairs';
 import { QUOTA_LEADERBOARD_PUBLISHED_AT, QUOTA_LEADERBOARD_UPDATED_AT } from '@/lib/quota-leaderboard';
 
 const CONCLUSION = {
@@ -28,6 +30,10 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function QuotaBenchPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const faq = codexQuotaFaq(locale);
+  const listedPlans = process.env.DATABASE_URL
+    ? await import('@/lib/plans').then((mod) => mod.getPlans({ includeModels: false })).catch(() => [])
+    : [];
+  const featuredSubscriptionPairs = generateWhitelistPlanPairs(listedPlans, { maxPairs: 6 });
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqPage([faq, claudeProQuotaFaq(locale)]) }} /><SiteHeader locale={locale} /><main className="container mx-auto max-w-5xl px-4 py-10">
     <h1 className="text-3xl font-bold">{locale === 'zh' ? '订阅额度排行：月费能换多少 API 用量' : 'Subscription quota leaderboard: API value per dollar of fee'}</h1>
     <GuideDates publishedAt={QUOTA_LEADERBOARD_PUBLISHED_AT} updatedAt={QUOTA_LEADERBOARD_UPDATED_AT} locale={locale === 'zh' ? 'zh' : 'en'} />
@@ -49,5 +55,6 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
         ? '每批结束后复读额度，遇到重置分段计算。无法读取或变化不足时明确标注，不跨窗口推算。结果保留模型和输入、输出、缓存配比；舍入区间不代表整体准确率。数据、报告与套餐卡片同步更新。'
         : 'Recheck meters after each batch and split intervals at resets. Mark unavailable or insufficient signals explicitly; do not scale limits by elapsed time. Preserve the model and input, output and cache mix; rounding bounds do not express overall accuracy. Publish data, reports and plan-card results together.'}</p>
     </details>
+    <FeaturedSubscriptionPairs locale={locale} pairs={featuredSubscriptionPairs} />
   </main></>;
 }

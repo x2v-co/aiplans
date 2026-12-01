@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Calculator, Check, Clipboard, ExternalLink, Info, Search, Share2, X } from 'lucide-react';
+import { ArrowRight, Calculator, Check, Clipboard, ExternalLink, HelpCircle, Info, Search, Share2, Sparkles, X } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import { ToolkitFunCallout } from '@/components/toolkit-fun-callout';
 import { Badge } from '@/components/ui/badge';
@@ -14,11 +14,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink, type AffiliateConfig } from '@/lib/affiliate-links';
 import { estimateApiCost, type ApiUsage } from '@/lib/api-cost-calculator';
+import {
+  CALCULATOR_SCENARIOS,
+  CALCULATOR_SCENARIO_SLUGS,
+  type CalculatorScenario,
+} from '@/lib/calculator-scenarios';
 import { formatPrice, type CurrencyCode } from '@/lib/currency';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
 import { formatModelName } from '@/lib/model-names';
 import type { GroupedProduct } from '@/lib/grouped-products';
 import { getProviderVisitRel, getProviderVisitUrl } from '@/lib/provider-links';
+import type { Locale } from '@/lib/seo';
 import { buildToolkitFunUrl, monthlyInputCostUsdFromEstimate, toolkitFunDataset } from '@/lib/toolkit-fun';
 import { CodexModelMeasurements } from '@/components/codex-model-measurements';
 import { codexQuotaCopy } from '@/lib/codex-pro200';
@@ -47,13 +53,16 @@ export default function CalculatorView({
   products,
   initialState,
   affiliateConfig,
+  scenario,
 }: {
   locale: string;
   products: GroupedProduct[];
   initialState: CalculatorInitialState;
   affiliateConfig?: AffiliateConfig;
+  scenario?: CalculatorScenario | null;
 }) {
-  const isZh = locale === 'zh';
+  const loc: Locale = locale === 'zh' ? 'zh' : 'en';
+  const isZh = loc === 'zh';
   const [period, setPeriod] = useState(initialState.period);
   const [requests, setRequests] = useState(initialState.requests);
   const [inputTokens, setInputTokens] = useState(initialState.inputTokens);
@@ -156,17 +165,88 @@ export default function CalculatorView({
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
       <SiteHeader locale={locale} />
       <main className="container mx-auto px-4 py-8">
-        <div className="mb-8 max-w-3xl">
+        <div className="mb-6 max-w-3xl">
+          {scenario && (
+            <nav aria-label={isZh ? '面包屑导航' : 'Breadcrumb'} className="mb-2 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+              <Link href={`/${locale}`} className="hover:text-blue-600 hover:underline">
+                {isZh ? '首页' : 'Home'}
+              </Link>
+              <span aria-hidden="true">/</span>
+              <Link href={`/${locale}/calculator`} className="hover:text-blue-600 hover:underline">
+                {isZh ? 'API 成本计算器' : 'API cost calculator'}
+              </Link>
+              <span aria-hidden="true">/</span>
+              <span className="font-medium text-zinc-700 dark:text-zinc-300">{scenario.h1[loc]}</span>
+            </nav>
+          )}
           <h1 className="flex items-center gap-3 text-3xl font-bold">
-            <Calculator className="h-7 w-7 text-blue-600" />
-            {isZh ? 'AI API 月成本计算器' : 'AI API monthly cost calculator'}
+            <Calculator className="h-7 w-7 shrink-0 text-blue-600" />
+            {scenario ? scenario.h1[loc] : (isZh ? 'AI API 月成本计算器' : 'AI API monthly cost calculator')}
           </h1>
           <p className="mt-3 leading-7 text-zinc-600 dark:text-zinc-400">
-            {isZh
-              ? '按请求量、输入输出 token、缓存和批处理用量估算 AI 推理费用，同时比较最多 4 个模型及其渠道，排名统一折算美元。本页是预算计算器，不会读取你的实际账单。'
-              : 'Estimate AI inference and token costs from your request volume, input/output tokens, caching and batch usage. Compare up to four models and their channels in USD. This is a budget calculator, not a connected billing dashboard.'}
+            {scenario
+              ? scenario.intro[loc]
+              : isZh
+                ? '按请求量、输入输出 token、缓存和批处理用量估算 AI 推理费用，同时比较最多 4 个模型及其渠道，排名统一折算美元。本页是预算计算器，不会读取你的实际账单。'
+                : 'Estimate AI inference and token costs from your request volume, input/output tokens, caching and batch usage. Compare up to four models and their channels in USD. This is a budget calculator, not a connected billing dashboard.'}
           </p>
+          {scenario && (
+            <p className="mt-3 rounded-md border border-blue-200/80 bg-blue-50/70 px-3.5 py-2.5 text-xs leading-5 text-blue-900 dark:border-blue-900/70 dark:bg-blue-950/30 dark:text-blue-200">
+              {scenario.assumptionsNote[loc]}
+            </p>
+          )}
         </div>
+
+        <nav
+          aria-label={isZh ? '场景预设快捷入口' : 'Workload preset scenarios'}
+          className="mb-8 rounded-lg border bg-white/80 p-3.5 dark:bg-zinc-900/60"
+        >
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-zinc-500">
+            <Sparkles className="h-3.5 w-3.5 text-blue-600" aria-hidden="true" />
+            <span>{isZh ? '常见业务场景预设（一键填入真实负载）' : 'Workload presets (one-click typical token profiles)'}</span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/${locale}/calculator`}
+              aria-current={!scenario ? 'page' : undefined}
+              className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                !scenario
+                  ? 'border-blue-600 bg-blue-600 text-white'
+                  : 'border-zinc-200 bg-white text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
+              }`}
+            >
+              {isZh ? '自定义参数' : 'Custom'}
+            </Link>
+            {CALCULATOR_SCENARIO_SLUGS.map((slug) => {
+              const item = CALCULATOR_SCENARIOS[slug];
+              const active = scenario?.slug === slug;
+              return (
+                <Link
+                  key={slug}
+                  href={`/${locale}/calculator/${slug}`}
+                  aria-current={active ? 'page' : undefined}
+                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                    active
+                      ? 'border-blue-600 bg-blue-600 text-white'
+                      : 'border-zinc-200 bg-white text-zinc-700 hover:border-blue-400 hover:text-blue-600 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300'
+                  }`}
+                >
+                  {item.shortLabel[loc]}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+
+        {scenario?.strongToolkitFun && (
+          <ToolkitFunCallout
+            variant="calculator"
+            locale={locale}
+            monthlyInputCostUsd={lowestPaidInputCostUsd}
+            modelSlug={scenario.slug}
+            className="mb-6"
+          />
+        )}
 
         <section className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]" aria-label={isZh ? '成本参数' : 'Cost inputs'}>
           <Card>
@@ -359,16 +439,60 @@ export default function CalculatorView({
                 <p className="mt-2 text-xs text-zinc-500">{affiliateDisclosureText(locale)}</p>
               )}
               {batchRate > 0 && <p className="mt-3 flex gap-2 text-xs leading-5 text-zinc-500"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />{isZh ? 'Batch 折扣是场景假设，不代表所有渠道均支持；最终账单以渠道规则为准。' : 'The Batch discount is a scenario assumption, not a claim that every channel supports it. Confirm provider rules before purchasing.'}</p>}
-              <ToolkitFunCallout
-                variant="calculator"
-                locale={locale}
-                monthlyInputCostUsd={lowestPaidInputCostUsd}
-                modelSlug={primaryModelSlug}
-                className="mt-5"
-              />
+              {!scenario?.strongToolkitFun && (
+                <ToolkitFunCallout
+                  variant="calculator"
+                  locale={locale}
+                  monthlyInputCostUsd={lowestPaidInputCostUsd}
+                  modelSlug={scenario?.slug ?? primaryModelSlug}
+                  className="mt-5"
+                />
+              )}
             </>
           )}
         </section>
+
+        {scenario && scenario.faqs.length > 0 && (
+          <section className="mt-10 rounded-lg border bg-white p-6 dark:bg-zinc-900" aria-labelledby="scenario-faq-heading">
+            <h2 id="scenario-faq-heading" className="flex items-center gap-2 text-xl font-bold">
+              <HelpCircle className="h-5 w-5 text-blue-600" aria-hidden="true" />
+              {isZh ? '场景常见问题' : 'Scenario frequently asked questions'}
+            </h2>
+            <div className="mt-5 grid gap-5 md:grid-cols-2">
+              {scenario.faqs.map((faq, idx) => (
+                <div key={idx} className="space-y-1.5">
+                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                    {faq.question[loc]}
+                  </h3>
+                  <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">
+                    {faq.answer[loc]}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {scenario && scenario.relatedLinks.length > 0 && (
+          <section className="mt-6 rounded-lg border bg-zinc-50/80 p-5 dark:bg-zinc-900/50" aria-labelledby="scenario-links-heading">
+            <h2 id="scenario-links-heading" className="text-base font-semibold">
+              {isZh ? '延伸阅读与对比工具' : 'Related guides and tools'}
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {scenario.relatedLinks.map((item) => (
+                <Link
+                  key={item.path}
+                  href={`/${locale}${item.path}`}
+                  className="inline-flex items-center gap-1.5 rounded-md border bg-white px-3 py-1.5 text-xs font-medium text-blue-700 hover:border-blue-400 hover:underline dark:bg-zinc-950 dark:text-blue-400"
+                >
+                  <span>{item.label[loc]}</span>
+                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
         <aside className="mt-8 rounded-lg border p-4">
           <h2 className="mb-3 font-semibold">{codexQuotaCopy(locale).calculator}</h2>
           <CodexModelMeasurements locale={locale} />

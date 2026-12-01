@@ -471,6 +471,7 @@ test('buildSitemap includes whitelisted A vs B comparison pages with priority 0.
     '@/lib/quota/estimates': { quotaChanges: () => [] },
     '@/lib/grouped-products': { getGroupedProducts: async () => [modelA, modelB] },
     '@/lib/compare-model-pairs': comparePairs,
+    '@/lib/plans': { getPlans: async () => [] },
   });
 
   const entries = await (mod.buildSitemap as () => Promise<Array<{ url: string; priority?: number; lastModified?: Date }>>)();
