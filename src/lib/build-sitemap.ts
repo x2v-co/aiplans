@@ -13,6 +13,8 @@ import { getVerifiedQuotaEstimates } from '@/lib/quota/data';
 import { quotaChanges } from '@/lib/quota/estimates';
 import { getGroupedProducts, type GroupedProduct } from '@/lib/grouped-products';
 import { generateWhitelistModelPairs } from '@/lib/compare-model-pairs';
+import { getPlans, type ListedPlan } from '@/lib/plans';
+import { generateWhitelistPlanPairs } from '@/lib/compare-plan-pairs';
 
 const BASE_URL = 'https://aiplans.dev';
 const LOCALES = ['en', 'zh'] as const;
@@ -67,6 +69,7 @@ export async function buildSitemap(
   catalogRows?: SeoIndexRow[],
   strict = false,
   groupedProductsRows?: GroupedProduct[],
+  plansRows?: ListedPlan[],
 ): Promise<MetadataRoute.Sitemap> {
   const urls: UrlEntry[] = [];
   const now = new Date();
@@ -176,6 +179,38 @@ export async function buildSitemap(
   } catch (err) {
     if (strict) throw err;
     console.error('sitemap: failed to build model comparison pair URLs', err);
+  }
+
+  // Programmatic high-intent subscription plan A vs B comparison pages.
+  try {
+    const plans = plansRows ?? await getPlans({ includeModels: true });
+    const planPairs = generateWhitelistPlanPairs(plans);
+    const fallbackDate = dataUpdatedAt ? new Date(dataUpdatedAt) : now;
+    for (const pair of planPairs) {
+      const updatedA = typeof pair.planA.updated_at === 'string' || pair.planA.updated_at instanceof Date
+        ? new Date(pair.planA.updated_at)
+        : null;
+      const updatedB = typeof pair.planB.updated_at === 'string' || pair.planB.updated_at instanceof Date
+        ? new Date(pair.planB.updated_at)
+        : null;
+      const validDates = [updatedA, updatedB].filter(
+        (d): d is Date => Boolean(d && Number.isFinite(d.getTime())),
+      );
+      const lastMod = validDates.length > 0
+        ? validDates.reduce((latest, cur) => (cur.getTime() > latest.getTime() ? cur : latest))
+        : fallbackDate;
+      for (const locale of LOCALES) {
+        urls.push({
+          url: `${BASE_URL}/${locale}/compare/subscriptions/${pair.pairSlug}`,
+          lastModified: lastMod,
+          changeFrequency: 'weekly',
+          priority: 0.74,
+        });
+      }
+    }
+  } catch (err) {
+    if (strict) throw err;
+    console.error('sitemap: failed to build subscription comparison pair URLs', err);
   }
 
   // Keep active DB-only vertical detail URLs alongside the audited catalog.

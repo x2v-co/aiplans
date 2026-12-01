@@ -19,7 +19,13 @@ import {
 } from '@/lib/pricing-guides';
 import { breadcrumbList, buildMetadata, faqPage, jsonLd, SITE_NAME, SITE_URL, type Locale } from '@/lib/seo';
 
-export const revalidate = 21600;
+// Guides read no per-request headers/cookies; 5-minute ISR cuts TTFB while
+// refreshing live API price snapshots and scheduled promos within one window.
+export const revalidate = 300;
+
+export function generateStaticParams() {
+  return [];
+}
 
 function GuideParagraphs({ text }: { text: string }) {
   return text.split('\n\n').map((paragraph, index) => (
@@ -417,6 +423,3 @@ export default async function PricingGuidePage({
     </div>
   );
 }
-
-// Scheduled API prices are resolved on each request.
-export const dynamic = 'force-dynamic';

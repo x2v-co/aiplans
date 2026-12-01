@@ -5,6 +5,11 @@ import type { CurrencyCode } from '@/lib/currency';
 import { formatModelName } from '@/lib/model-names';
 import type { Locale } from '@/lib/seo';
 import { deepseekSubscriptionGuide } from '@/lib/deepseek-subscription-guide';
+import {
+  aiCodingSubscriptionsChinaGuide,
+  chinaAiApiProvidersGuide,
+  llmDocumentParsingTokenCostGuide,
+} from '@/lib/p1-pricing-guides';
 
 export type PricingGuideSlug =
   | 'glm-chatglm-api-pricing'
@@ -15,7 +20,10 @@ export type PricingGuideSlug =
   | 'cursor-x-subscription-pricing'
   | 'codex-pro-200-quota-benchmark'
   | 'claude-pro-opus-5-5-quota'
-  | 'deepseek-subscription';
+  | 'deepseek-subscription'
+  | 'llm-document-parsing-token-cost'
+  | 'china-ai-api-providers-guide'
+  | 'ai-coding-subscriptions-china';
 
 type LocalizedText = Record<Locale, string>;
 
@@ -1161,6 +1169,9 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
     ],
   },
   'deepseek-subscription': deepseekSubscriptionGuide,
+  'llm-document-parsing-token-cost': llmDocumentParsingTokenCostGuide,
+  'china-ai-api-providers-guide': chinaAiApiProvidersGuide,
+  'ai-coding-subscriptions-china': aiCodingSubscriptionsChinaGuide,
 };
 
 export const PRICING_GUIDE_SLUGS = Object.keys(PRICING_GUIDES) as PricingGuideSlug[];

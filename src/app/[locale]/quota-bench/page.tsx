@@ -6,7 +6,15 @@ import { ClaudeProQuota } from '@/components/claude-pro-quota';
 import { claudeProQuotaFaq } from '@/lib/claude-pro-opus55';
 import { GuideDates } from '@/components/guide-summary-card';
 import { QuotaLeaderboard } from '@/components/quota-leaderboard';
+import { FeaturedSubscriptionPairs } from '@/components/featured-subscription-pairs';
+import { getCachedWhitelistPlanPairs } from '@/lib/compare-plan-pairs-cache';
 import { QUOTA_LEADERBOARD_PUBLISHED_AT, QUOTA_LEADERBOARD_UPDATED_AT } from '@/lib/quota-leaderboard';
+
+export const revalidate = 300;
+
+export function generateStaticParams() {
+  return [];
+}
 
 const CONCLUSION = {
   zh: '结论：按月费倍数（API 折合 ÷ 月费）全表排名，Claude Pro（$20）约 42–70×（≈ $800–1,390/月，输出与 Agent 各一行）；X Ultra（$200）约 33×（≈ $6,500/月）；Codex Pro 200（$200）约 27×（≈ $5,300/月，实测 ≈ $1,222/周）。火山方舟 Pro（¥200）约 22×（≈ $640/月，月窗口独立测量，粗估）。前三者都只有周额度实测，月额度 = 周额度 × 4.35（52.14 周 ÷ 12 月）推算，属粗估。旧套餐 Cursor Ultra 约 15×：分子是池① Cursor Models 的 composer-2.5 条件估算（≈ $3,022，区间 $3,001–$3,042；非旗舰，可能按 Fast 计费，粗估）÷ 官网月费 $200。周榜用同一倍数（周费 = $200÷4.35，周金额 = 月池÷4.35，不是实测周窗口）。池② Other Models 官方曾公开 ≈ $400（=月费×2）；池③ Grok Bot 切换前约 10 亿 token/周（估算，未折美元）。后两池不计入该倍数。均为 x2v 有条件实测，按公开 API 标价折算，不是官方额度。',
@@ -28,6 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 export default async function QuotaBenchPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   const faq = codexQuotaFaq(locale);
+  const featuredSubscriptionPairs = await getCachedWhitelistPlanPairs(6);
   return <><script type="application/ld+json" dangerouslySetInnerHTML={{ __html: faqPage([faq, claudeProQuotaFaq(locale)]) }} /><SiteHeader locale={locale} /><main className="container mx-auto max-w-5xl px-4 py-10">
     <h1 className="text-3xl font-bold">{locale === 'zh' ? '订阅额度排行：月费能换多少 API 用量' : 'Subscription quota leaderboard: API value per dollar of fee'}</h1>
     <GuideDates publishedAt={QUOTA_LEADERBOARD_PUBLISHED_AT} updatedAt={QUOTA_LEADERBOARD_UPDATED_AT} locale={locale === 'zh' ? 'zh' : 'en'} />
@@ -49,5 +58,6 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
         ? '每批结束后复读额度，遇到重置分段计算。无法读取或变化不足时明确标注，不跨窗口推算。结果保留模型和输入、输出、缓存配比；舍入区间不代表整体准确率。数据、报告与套餐卡片同步更新。'
         : 'Recheck meters after each batch and split intervals at resets. Mark unavailable or insufficient signals explicitly; do not scale limits by elapsed time. Preserve the model and input, output and cache mix; rounding bounds do not express overall accuracy. Publish data, reports and plan-card results together.'}</p>
     </details>
+    <FeaturedSubscriptionPairs locale={locale} pairs={featuredSubscriptionPairs} />
   </main></>;
 }
