@@ -71,9 +71,13 @@ test('official monthly list prices and included Credits stay distinct from condi
   assert.match(notes[2], /first month USD 60, 6,000 included \+ 6,000 bonus = 12,000/);
   assert.match(notes[2], /only to the first month of the first monthly subscription/);
   assert.match(notes[3], /ineligible for the first-purchase discount or bonus/);
+  for (const [index, price] of [10, 20, 60, 200].entries()) {
+    assert.ok(notes[index].includes(`regular list price USD ${price}/month`));
+  }
   for (const note of notes) {
     for (const phrase of [
-      'International qoder.com only', 'ended 2026-12-01 09:59 UTC+8',
+      'International qoder.com only', 'Stored price is the regular monthly list price',
+      'Previous newbogo (double Credits on first subscription) ended 2026-12-01 09:59 UTC+8',
       'have started at 2026-12-01 10:00 UTC+8', 'End time: TBA', 'announced on each official page in advance',
       'Orders paid before 2026-12-01 10:00 UTC+8 follow the previous event rules',
       'never made a successful payment', 'regardless of registration date', 'once per account',
@@ -82,11 +86,43 @@ test('official monthly list prices and included Credits stay distinct from condi
       'Ultra Personal, Teams, Enterprise Standard, Enterprise Dedicated and membership cards are ineligible',
       'Lite 500 / Pro 1,000 / Pro+ 2,000 / Ultra 3,000', 'based on the plan upgraded TO, regardless of previous plan',
       'Pro 1,000 / Pro+ 2,000 / Ultra 3,000', 'after expiry is a renewal, not a first-purchase',
+      'covers monthly Personal Lite, Pro, Pro+ and Ultra renewals, upgrades and resubscriptions after expiration',
       'Teams and Enterprise are ineligible', 'automatically after successful payment',
       '30 calendar days from issuance (UTC+8)', 'do not roll over',
       `Verified ${VERIFIED}`, FIRST_PURCHASE_SOURCE, RENEWAL_SOURCE, PREVIOUS_EVENT_SOURCE,
     ]) assert.ok(note.includes(phrase), phrase);
     assert.doesNotMatch(note, /qoder\.cn|2026-12-31|First Lite purchase double credits/);
+  }
+});
+
+test('every Personal plan records the automatic Step 5 model discount with its own timing, coverage and billing', () => {
+  for (const plan of QODER_PLANS) {
+    const note = qoderNotes(plan);
+    for (const phrase of [
+      'Provider-wide model billing offer; Personal plan list prices are unchanged',
+      'Step 5 limited-time discount starts at 00:00 on December 1, 2026, Singapore Time (UTC+8)',
+      'The end date has yet to be determined (TBA); it will be announced in advance through official channels',
+      'The Step 5 billing multiplier drops from 0.3× to 0.18× during the promotion (40% off)',
+      'The discount applies automatically. No registration or redemption is required',
+      'Step 5 discount eligibility: all Qoder International users, including individual users (Free, Pro Trial, Lite, Pro, Pro+, and Ultra), Teams users, and Enterprise users',
+      'Eligible model: Step 5, provided by StepFun and listed as Step 5 in the model picker',
+      'The discount applies only to calls handled by Step 5',
+      'Calls to other models follow those models’ billing rules and do not receive this discount',
+      'Step 5 calls are billed in Credits and require an available Credits balance',
+      'After the promotion, the standard 0.3× billing multiplier will apply. Source: https://docs.qoder.com/events/step-5-discount',
+    ]) assert.ok(note.includes(phrase), `${plan.slug}: ${phrase}`);
+  }
+});
+
+test('every Personal plan sources HungerG offline status to Step 5 and distinguishes the ended title from the retained body', () => {
+  for (const plan of QODER_PLANS) {
+    const note = qoderNotes(plan);
+    for (const phrase of [
+      'HungerG was an early version of Step 5. It was taken offline at 24:00 on November 30, 2026, Singapore Time (UTC+8). Select Step 5 in the model picker. Source: https://docs.qoder.com/events/step-5-discount',
+      'The HungerG event page title is marked [Ended]: "[Ended] HungerG: Try the Stealth Model Free for a Limited Time"',
+      'Its body still describes the free promotion from November 23, 2026 at 24:00 to November 30, 2026 at 24:00, Singapore Time (UTC+8)',
+      'still says HungerG is a stealth model whose identity has yet to be disclosed. Source: https://docs.qoder.com/events/hungerg-free',
+    ]) assert.ok(note.includes(phrase), `${plan.slug}: ${phrase}`);
   }
 });
 

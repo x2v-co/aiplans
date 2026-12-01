@@ -4,12 +4,15 @@ import { seedChanges } from './gemini-4-argon';
 /** Manual, exact-identity seed. Caller owns a serializable transaction.
  * Build and validate every operation before writing. No deletes or production registration.
  * Official facts supplied in OFFICIAL-FACTS-qoder.md, verified after the event started.
+ * HungerG / Step 5 supplement: OFFICIAL-FACTS-qoder-hungerg-step5.md.
  */
 export const VERIFIED = '2026-12-01';
 export const VERIFIED_AT = new Date(`${VERIFIED}T00:00:00Z`);
 export const FIRST_PURCHASE_SOURCE = 'https://docs.qoder.com/events/december-first-purchase';
 export const RENEWAL_SOURCE = 'https://docs.qoder.com/events/december-renewal';
 export const PREVIOUS_EVENT_SOURCE = 'https://docs.qoder.com/events/newbogo';
+export const STEP5_SOURCE = 'https://docs.qoder.com/events/step-5-discount';
+export const HUNGERG_SOURCE = 'https://docs.qoder.com/events/hungerg-free';
 export const EVENT_START = '2026-12-01 10:00 UTC+8';
 export const PREVIOUS_EVENT_END = '2026-12-01 09:59 UTC+8';
 export const QODER_PLANS = [
@@ -63,6 +66,12 @@ export function qoderNotes(plan: typeof QODER_PLANS[number]) {
     `Renewal/resubscription bonus for this plan: ${plan.renewal.toLocaleString('en-US')} Credits. Renewal bonuses: Lite 500 / Pro 1,000 / Pro+ 2,000 / Ultra 3,000 Credits.`,
     'Upgrade bonus is based on the plan upgraded TO, regardless of previous plan: Pro 1,000 / Pro+ 2,000 / Ultra 3,000 Credits. Resubscribing after expiry is a renewal, not a first-purchase or first subscription. The renewal/upgrade event covers monthly Personal Lite, Pro, Pro+ and Ultra renewals, upgrades and resubscriptions after expiration; Teams and Enterprise are ineligible.',
     'Renewal/upgrade bonus Credits are issued automatically after successful payment. Bonus Credits (including the Pro+ first-purchase bonus) are valid for 30 calendar days from issuance (UTC+8); unused Credits expire and do not roll over.',
+    'Provider-wide model billing offer; Personal plan list prices are unchanged. Step 5 limited-time discount starts at 00:00 on December 1, 2026, Singapore Time (UTC+8). The end date has yet to be determined (TBA); it will be announced in advance through official channels.',
+    'The Step 5 billing multiplier drops from 0.3× to 0.18× during the promotion (40% off). The discount applies automatically. No registration or redemption is required.',
+    'Step 5 discount eligibility: all Qoder International users, including individual users (Free, Pro Trial, Lite, Pro, Pro+, and Ultra), Teams users, and Enterprise users. Eligible model: Step 5, provided by StepFun and listed as Step 5 in the model picker.',
+    `The discount applies only to calls handled by Step 5. Calls to other models follow those models’ billing rules and do not receive this discount. Step 5 calls are billed in Credits and require an available Credits balance. After the promotion, the standard 0.3× billing multiplier will apply. Source: ${STEP5_SOURCE}`,
+    `HungerG was an early version of Step 5. It was taken offline at 24:00 on November 30, 2026, Singapore Time (UTC+8). Select Step 5 in the model picker. Source: ${STEP5_SOURCE}`,
+    `The HungerG event page title is marked [Ended]: "[Ended] HungerG: Try the Stealth Model Free for a Limited Time". Its body still describes the free promotion from November 23, 2026 at 24:00 to November 30, 2026 at 24:00, Singapore Time (UTC+8), and still says HungerG is a stealth model whose identity has yet to be disclosed. Source: ${HUNGERG_SOURCE}`,
     `Verified ${VERIFIED}. Sources: ${FIRST_PURCHASE_SOURCE} ; ${RENEWAL_SOURCE} ; ${PREVIOUS_EVENT_SOURCE}`,
   ].join(' ');
 }
