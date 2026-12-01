@@ -78,6 +78,8 @@
     "seed:catalog-2026-11-26-voyage:apply": "tsx scripts/seed-catalog-2026-11-26-voyage.ts --apply",
     "seed:catalog-2026-11-26-voyage-copy": "tsx scripts/seed-catalog-2026-11-26-voyage-copy.ts",
     "seed:catalog-2026-11-26-voyage-copy:apply": "tsx scripts/seed-catalog-2026-11-26-voyage-copy.ts --apply",
+    "seed:catalog-2026-12-01-sonnet-4-5-retired": "tsx scripts/seed-catalog-2026-12-01-sonnet-4-5-retired.ts",
+    "seed:catalog-2026-12-01-sonnet-4-5-retired:apply": "tsx scripts/seed-catalog-2026-12-01-sonnet-4-5-retired.ts --apply",
     "seed:catalog-2026-11-06-embeddings": "tsx scripts/seed-catalog-2026-11-06-embeddings.ts",
     "seed:catalog-2026-11-06-embeddings:apply": "tsx scripts/seed-catalog-2026-11-06-embeddings.ts --apply",
     "seed:catalog-2026-11-06-workers-ai-deprecations": "tsx scripts/seed-catalog-2026-11-06-workers-ai-deprecations.ts",
