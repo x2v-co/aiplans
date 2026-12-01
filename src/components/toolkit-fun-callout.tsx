@@ -1,5 +1,3 @@
-'use client';
-
 import { ArrowUpRight, FileCode2 } from 'lucide-react';
 import {
   buildToolkitFunUrl,

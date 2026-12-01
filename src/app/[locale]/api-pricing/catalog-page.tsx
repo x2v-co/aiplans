@@ -8,6 +8,7 @@ import { computeApiPricingStats } from "@/lib/api-pricing-copy";
 import ApiPricingView from "./api-pricing-view";
 import { ToolApiPricingSection } from "@/components/tool-api-pricing-section";
 import { buildApiPricingPayload } from "@/lib/api-pricing-payload";
+import { getServerAffiliateConfig } from "@/lib/affiliate-links";
 
 /**
  * Server component. The whole page used to be a client component that fetched
@@ -120,6 +121,7 @@ export default async function ApiPricingPage({
         couponByProvider={couponByProvider}
         promoOnly={promoOnly}
         requestedAt={now.toISOString()}
+        affiliateConfig={getServerAffiliateConfig()}
       />
       <ToolApiPricingSection locale={locale} />
     </>

@@ -1,7 +1,8 @@
-import { estimateApiCost, type ApiUsage } from './api-cost-calculator';
+import { estimateApiCost, pricePerMillion, type ApiUsage } from './api-cost-calculator';
 import { benchmarkKey, isArenaBenchmark, sortBenchmarks, type ModelBenchmarkScore } from './benchmarks';
-import { getCheapestChannel, getCheapestOfficialChannel, usd } from './channel-price-utils';
-import { formatPrice, type CurrencyCode } from './currency';
+import { usd } from './channel-price-utils';
+import { formatPrice, type CurrencyCode, type PriceUnit } from './currency';
+import { isDuplicateModelSlug, JUNK_MODEL_SLUGS } from './duplicate-model-slugs';
 import { selectLatestVendorModels, selectVendorLeaders } from './flagship-models';
 import { isGluedModelSlug } from './glued-model-slug';
 import type { ChannelPrice, GroupedProduct } from './grouped-products';
@@ -13,6 +14,7 @@ import { deriveProviderRegions, sourcedChinaAccess } from './supported-regions';
 export const COMPARE_PAIR_SEPARATOR = '-vs-';
 export const DEFAULT_WHITELIST_MAX_PAIRS = 50;
 export const DEFAULT_WHITELIST_POOL_SIZE = 12;
+const FRESHNESS_EPOCH_MS = Date.UTC(2024, 0, 1);
 
 export interface ParsedComparePair {
   left: string;
@@ -36,6 +38,8 @@ export interface ModelComparisonPair {
 export interface ChinaAccessSummary {
   sourcedChinaChannels: ChannelPrice[];
   chinaRegionChannels: ChannelPrice[];
+  /** Deduplicated union of sourced CN channels and China-region standard channels. */
+  directChannels: ChannelPrice[];
   hasDirectAccess: boolean;
   hasOfficialChinaAccess: boolean;
   supportsCnyBilling: boolean;
@@ -48,8 +52,11 @@ export interface ModelComparisonSide {
   displayName: string;
   vendorName: string;
   officialChannel: ChannelPrice | null;
+  /** Lowest-priced standard PAID channel (falls back to a free channel only if zero paid channels exist). */
   cheapestChannel: ChannelPrice | null;
   cheapestAggregatorChannel: ChannelPrice | null;
+  freeChannels: ChannelPrice[];
+  freeChannelCount: number;
   officialInputUsd: number | null;
   officialOutputUsd: number | null;
   cheapestInputUsd: number | null;
@@ -158,6 +165,51 @@ function isValidSlugPart(slug: string): boolean {
   return true;
 }
 
+/** Standard non-variant channel rows only (excludes mini / nano / batch merged into a card). */
+export function standardChannels(product: GroupedProduct): ChannelPrice[] {
+  return product.versions.filter((cp) => !cp.variant?.length);
+}
+
+/** Only token-metered units (`per_1m_tokens` / `per_1k_tokens` / omitted) are valid for per-1M token comparisons. */
+export function isTokenPriceUnit(unit: string | null | undefined): boolean {
+  return unit == null || unit === 'per_1m_tokens' || unit === 'per_1k_tokens';
+}
+
+/** Normalise a channel token rate to per-1M tokens in its native currency (multiplying `per_1k_tokens` by 1000). */
+export function normalizedPricePer1M(
+  price: number | null | undefined,
+  unit: string | null | undefined,
+): number | null {
+  if (price == null || !isTokenPriceUnit(unit)) return null;
+  const numeric = Number(price);
+  if (!Number.isFinite(numeric) || numeric < 0) return null;
+  return pricePerMillion(numeric, (unit || 'per_1m_tokens') as PriceUnit);
+}
+
+export function channelInputPer1M(channel: ChannelPrice): number | null {
+  return normalizedPricePer1M(channel.input_price_per_1m, channel.price_unit);
+}
+
+export function channelOutputPer1M(channel: ChannelPrice): number | null {
+  return normalizedPricePer1M(channel.output_price_per_1m, channel.price_unit);
+}
+
+export function channelInputUsdPer1M(channel: ChannelPrice): number | null {
+  const per1m = channelInputPer1M(channel);
+  return per1m == null ? null : usd(per1m, channel.currency || 'USD');
+}
+
+export function channelOutputUsdPer1M(channel: ChannelPrice): number | null {
+  const per1m = channelOutputPer1M(channel);
+  return per1m == null ? null : usd(per1m, channel.currency || 'USD');
+}
+
+export function isZeroPricedChannel(channel: ChannelPrice): boolean {
+  const input = channelInputPer1M(channel);
+  const output = channelOutputPer1M(channel);
+  return input === 0 && output === 0;
+}
+
 /** Deterministic alphabetical pair slug: `<slugA>-vs-<slugB>` where slugA < slugB. */
 export function canonicalComparePairSlug(slugA: string, slugB: string): string {
   const a = slugA.trim();
@@ -167,10 +219,8 @@ export function canonicalComparePairSlug(slugA: string, slugB: string): string {
 }
 
 /**
- * Parse `<left>-vs-<right>` into two model slugs and report whether the order
- * is already canonical. When `knownSlugs` is provided, every `-vs-` boundary
- * is checked against known catalog slugs so even hypothetical slugs containing
- * `-vs-` resolve unambiguously.
+ * Parse `<left>-vs-<right>` into two model slugs and report whether the raw input
+ * is already in exact canonical order (including no extraneous whitespace).
  */
 export function parseComparePairSlug(
   rawPair: string,
@@ -220,30 +270,27 @@ export function parseComparePairSlug(
     right,
     ordered,
     canonicalPair,
-    isCanonicalOrder: left === ordered[0] && right === ordered[1],
+    isCanonicalOrder: rawPair === canonicalPair,
   };
 }
 
-function hasUsableTokenPrice(channel: ChannelPrice): boolean {
-  return (
-    channel.input_price_per_1m != null
-    && Number.isFinite(Number(channel.input_price_per_1m))
-    && Number(channel.input_price_per_1m) >= 0
-    && channel.output_price_per_1m != null
-    && Number.isFinite(Number(channel.output_price_per_1m))
-    && Number(channel.output_price_per_1m) >= 0
-  );
+export function hasUsableTokenPrice(channel: ChannelPrice): boolean {
+  return channelInputPer1M(channel) != null && channelOutputPer1M(channel) != null;
 }
 
-/** True when a model has enough factual pricing data to support a non-thin comparison page. */
+/**
+ * True when a model is a canonical, non-duplicate, non-junk primary text LLM
+ * with at least one standard PAID token-priced channel (prevents thin/duplicate pages).
+ */
 export function isEligibleComparisonModel(product: GroupedProduct): boolean {
   const slug = product.slug.toLowerCase();
   if (!isPrimaryModelVariant(slug) || slug.startsWith('~')) return false;
+  if (isDuplicateModelSlug(product.slug) || JUNK_MODEL_SLUGS.has(product.slug)) return false;
   if (product.modelCategory && product.modelCategory !== 'text') return false;
   if (/(?:^|-)(?:audio|image|realtime|transcribe|tts|embedding|rerank|ocr|search|latest|er|rosalind)(?:-|$)/.test(slug)) {
     return false;
   }
-  return product.versions.some(hasUsableTokenPrice);
+  return standardChannels(product).some((cp) => hasUsableTokenPrice(cp) && !isZeroPricedChannel(cp));
 }
 
 function vendorKeyOf(product: GroupedProduct): string {
@@ -255,33 +302,43 @@ function vendorKeyOf(product: GroupedProduct): string {
   if (/google|gemini/.test(raw)) return 'google';
   if (/xai|x\.ai|grok/.test(raw)) return 'xai';
   if (/deepseek/.test(raw)) return 'deepseek';
-  if (/zhipu|chatglm|glm|bigmodel|智谱/.test(raw)) return 'zhipu';
+  if (/zhipu|chatglm|glm|bigmodel|智谱|\bz-?ai\b/.test(raw)) return 'zhipu';
   if (/moonshot|kimi|月之暗面/.test(raw)) return 'moonshot';
   if (/qwen|aliyun|dashscope|阿里/.test(raw)) return 'qwen';
   if (/minimax/.test(raw)) return 'minimax';
   return raw;
 }
 
+function isOfficialChannel(cp: ChannelPrice): boolean {
+  const type = cp.providers?.type;
+  return type === 'official' || type === 'producer';
+}
+
 function hasChinaFriendlyChannel(product: GroupedProduct): boolean {
-  return product.versions.some((cp) => {
+  return standardChannels(product).some((cp) => {
     const evidence = deriveProviderRegions(cp.providers);
     return sourcedChinaAccess(evidence) === true || cp.providers.region === 'china';
   });
 }
 
 function modelQualityRank(product: GroupedProduct): number {
+  const std = standardChannels(product).filter(hasUsableTokenPrice);
   const arena = product.benchmark_arena_elo != null ? product.benchmark_arena_elo * 2 : 0;
-  const channels = Math.min(product.versionCounts, 12) * 3;
-  const hasOfficial = getCheapestOfficialChannel(product) ? 15 : 0;
-  const freshnessDays = modelFreshnessTime(product) / 86_400_000;
-  const freshnessBonus = Number.isFinite(freshnessDays) && freshnessDays > 0 ? Math.min(20, freshnessDays / 1000) : 0;
+  const channels = Math.min(std.length, 12) * 3;
+  const hasOfficial = std.some(isOfficialChannel) ? 15 : 0;
+  const freshnessMs = modelFreshnessTime(product);
+  const daysSinceEpoch = freshnessMs > FRESHNESS_EPOCH_MS
+    ? (freshnessMs - FRESHNESS_EPOCH_MS) / 86_400_000
+    : 0;
+  // Linearly scales across 2024–2027 (0 to 20 pts, ~0.5 pt per month) so newer releases rank meaningfully higher.
+  const freshnessBonus = Math.min(20, Math.max(0, daysSinceEpoch / 60));
   return arena + channels + hasOfficial + freshnessBonus;
 }
 
 /**
  * Generate a curated, deterministic whitelist of ~40–60 high-intent model pairs
  * (default maxPairs = 50 => 100 bilingual pages) from flagship and peer mainstream
- * models with full pricing data, preventing thin content.
+ * models with standard paid pricing data, preventing thin content.
  */
 export function generateWhitelistModelPairs(
   products: GroupedProduct[],
@@ -356,7 +413,8 @@ export function generateWhitelistModelPairs(
         intentScore += 8;
       }
 
-      intentScore += Math.min(20, modelA.versionCounts + modelB.versionCounts);
+      const stdCount = standardChannels(modelA).length + standardChannels(modelB).length;
+      intentScore += Math.min(20, stdCount);
       if (hasChinaFriendlyChannel(modelA) || hasChinaFriendlyChannel(modelB)) {
         intentScore += 10;
       }
@@ -381,18 +439,21 @@ export function generateWhitelistModelPairs(
 
 /**
  * Find related canonical comparison pairs for a given model slug.
- * Prioritizes whitelisted pairs; if the model has fewer than `limit` whitelist
- * pairs, fills with canonical pairs against top vendor leaders.
+ * Defaults to `whitelistOnly = true` so internal links only point crawlers at
+ * indexed whitelisted comparison pages instead of fabricating non-whitelisted pairs.
  */
 export function getRelatedPairsForModel(
   modelSlug: string,
   products: GroupedProduct[],
-  options?: { limit?: number; whitelistPairs?: ModelComparisonPair[] },
+  options?: { limit?: number; whitelistPairs?: ModelComparisonPair[]; whitelistOnly?: boolean },
 ): ModelComparisonPair[] {
   const limit = Math.max(1, options?.limit ?? 6);
+  const whitelistOnly = options?.whitelistOnly ?? true;
   const whitelist = options?.whitelistPairs ?? generateWhitelistModelPairs(products);
   const direct = whitelist.filter((pair) => pair.slugA === modelSlug || pair.slugB === modelSlug);
-  if (direct.length >= limit) return direct.slice(0, limit);
+  if (whitelistOnly || direct.length >= limit) {
+    return direct.slice(0, limit);
+  }
 
   const current = products.find((p) => p.slug === modelSlug);
   if (!current || !isEligibleComparisonModel(current)) {
@@ -428,18 +489,18 @@ export function getRelatedPairsForModel(
   return results;
 }
 
-function isOfficialChannel(cp: ChannelPrice): boolean {
-  const type = cp.providers?.type;
-  return type === 'official' || type === 'producer';
-}
-
-function cheapestPricedChannel(channels: ChannelPrice[], officialOnly = false): ChannelPrice | null {
+function cheapestPricedChannel(
+  channels: ChannelPrice[],
+  options: { officialOnly?: boolean; nonOfficialOnly?: boolean; paidOnly?: boolean } = {},
+): ChannelPrice | null {
   let best: ChannelPrice | null = null;
   let bestUsd = Infinity;
   for (const cp of channels) {
-    if (officialOnly && !isOfficialChannel(cp)) continue;
+    if (options.officialOnly && !isOfficialChannel(cp)) continue;
+    if (options.nonOfficialOnly && isOfficialChannel(cp)) continue;
     if (!hasUsableTokenPrice(cp)) continue;
-    const inUsd = usd(cp.input_price_per_1m, cp.currency || 'USD');
+    if (options.paidOnly && isZeroPricedChannel(cp)) continue;
+    const inUsd = channelInputUsdPer1M(cp);
     if (inUsd != null && inUsd < bestUsd) {
       bestUsd = inUsd;
       best = cp;
@@ -448,25 +509,14 @@ function cheapestPricedChannel(channels: ChannelPrice[], officialOnly = false): 
   return best;
 }
 
-function cheapestNonOfficialChannel(channels: ChannelPrice[]): ChannelPrice | null {
-  let best: ChannelPrice | null = null;
-  let bestUsd = Infinity;
-  for (const cp of channels) {
-    if (isOfficialChannel(cp)) continue;
-    if (!hasUsableTokenPrice(cp)) continue;
-    const inUsd = usd(cp.input_price_per_1m, cp.currency || 'USD');
-    if (inUsd != null && inUsd < bestUsd) {
-      bestUsd = inUsd;
-      best = cp;
-    }
-  }
-  return best;
-}
-
-function sortChannelsByUsdInput(channels: ChannelPrice[]): ChannelPrice[] {
+function sortStandardChannels(channels: ChannelPrice[]): ChannelPrice[] {
   return [...channels].sort((a, b) => {
-    const aUsd = a.input_price_per_1m == null ? Infinity : (usd(a.input_price_per_1m, a.currency || 'USD') ?? Infinity);
-    const bUsd = b.input_price_per_1m == null ? Infinity : (usd(b.input_price_per_1m, b.currency || 'USD') ?? Infinity);
+    const aFree = hasUsableTokenPrice(a) && isZeroPricedChannel(a);
+    const bFree = hasUsableTokenPrice(b) && isZeroPricedChannel(b);
+    // Keep paid channels ahead of zero-priced rate-limited free tiers for clean price ranking
+    if (aFree !== bFree) return aFree ? 1 : -1;
+    const aUsd = channelInputUsdPer1M(a) ?? Infinity;
+    const bUsd = channelInputUsdPer1M(b) ?? Infinity;
     return aUsd - bUsd || (a.providers?.name || '').localeCompare(b.providers?.name || '');
   });
 }
@@ -477,19 +527,20 @@ function computeSavingsPct(cheaperUsd: number | null, higherUsd: number | null):
   return Math.round(((higherUsd - cheaperUsd) / higherUsd) * 1000) / 10;
 }
 
-function buildChinaAccess(product: GroupedProduct, locale: Locale): ChinaAccessSummary {
+function buildChinaAccess(channels: ChannelPrice[], locale: Locale): ChinaAccessSummary {
   const isZh = locale === 'zh';
-  const sourcedChinaChannels = product.versions.filter(
+  const sourcedChinaChannels = channels.filter(
     (cp) => sourcedChinaAccess(deriveProviderRegions(cp.providers)) === true,
   );
-  const chinaRegionChannels = product.versions.filter((cp) => cp.providers?.region === 'china');
-  const directChannels = new Map<number, ChannelPrice>();
+  const chinaRegionChannels = channels.filter((cp) => cp.providers?.region === 'china');
+  const directById = new Map<number, ChannelPrice>();
   for (const cp of [...sourcedChinaChannels, ...chinaRegionChannels]) {
-    directChannels.set(cp.id, cp);
+    directById.set(cp.id, cp);
   }
-  const hasDirectAccess = directChannels.size > 0;
-  const hasOfficialChinaAccess = Array.from(directChannels.values()).some(isOfficialChannel);
-  const supportsCnyBilling = product.versions.some(
+  const directChannels = Array.from(directById.values());
+  const hasDirectAccess = directChannels.length > 0;
+  const hasOfficialChinaAccess = directChannels.some(isOfficialChannel);
+  const supportsCnyBilling = channels.some(
     (cp) => cp.currency === 'CNY' || cp.providers?.region === 'china',
   );
 
@@ -498,8 +549,8 @@ function buildChinaAccess(product: GroupedProduct, locale: Locale): ChinaAccessS
 
   if (hasDirectAccess) {
     label = isZh
-      ? `可用（${directChannels.size} 个直连/国内渠道）`
-      : `Available (${directChannels.size} CN/direct channels)`;
+      ? `可用（${directChannels.length} 个直连/国内渠道）`
+      : `Available (${directChannels.length} CN/direct channels)`;
     if (isZh) {
       const parts = [
         hasOfficialChinaAccess ? '官方渠道支持中国大陆直连' : '可通过国内或支持 CN 的聚合渠道直连',
@@ -525,6 +576,7 @@ function buildChinaAccess(product: GroupedProduct, locale: Locale): ChinaAccessS
   return {
     sourcedChinaChannels,
     chinaRegionChannels,
+    directChannels,
     hasDirectAccess,
     hasOfficialChinaAccess,
     supportsCnyBilling,
@@ -534,20 +586,33 @@ function buildChinaAccess(product: GroupedProduct, locale: Locale): ChinaAccessS
 }
 
 function buildSide(product: GroupedProduct, locale: Locale): ModelComparisonSide {
-  const sortedChannels = sortChannelsByUsdInput(product.versions);
-  const officialChannel = cheapestPricedChannel(sortedChannels, true) ?? getCheapestOfficialChannel(product);
-  const cheapestChannel = cheapestPricedChannel(sortedChannels, false) ?? getCheapestChannel(product);
-  const cheapestAggregatorChannel = cheapestNonOfficialChannel(sortedChannels);
+  const std = standardChannels(product).filter(hasUsableTokenPrice);
+  const sortedChannels = sortStandardChannels(std);
+  const freeChannels = sortedChannels.filter(isZeroPricedChannel);
 
-  const officialInputUsd = officialChannel ? usd(officialChannel.input_price_per_1m, officialChannel.currency || 'USD') : null;
-  const officialOutputUsd = officialChannel ? usd(officialChannel.output_price_per_1m, officialChannel.currency || 'USD') : null;
-  const cheapestInputUsd = cheapestChannel ? usd(cheapestChannel.input_price_per_1m, cheapestChannel.currency || 'USD') : null;
-  const cheapestOutputUsd = cheapestChannel ? usd(cheapestChannel.output_price_per_1m, cheapestChannel.currency || 'USD') : null;
+  const officialChannel =
+    cheapestPricedChannel(sortedChannels, { officialOnly: true, paidOnly: true })
+    ?? cheapestPricedChannel(sortedChannels, { officialOnly: true });
+  const cheapestChannel =
+    cheapestPricedChannel(sortedChannels, { paidOnly: true })
+    ?? freeChannels[0]
+    ?? null;
+  const cheapestAggregatorChannel = cheapestPricedChannel(sortedChannels, {
+    nonOfficialOnly: true,
+    paidOnly: true,
+  });
 
+  const officialInputUsd = officialChannel ? channelInputUsdPer1M(officialChannel) : null;
+  const officialOutputUsd = officialChannel ? channelOutputUsdPer1M(officialChannel) : null;
+  const cheapestInputUsd = cheapestChannel ? channelInputUsdPer1M(cheapestChannel) : null;
+  const cheapestOutputUsd = cheapestChannel ? channelOutputUsdPer1M(cheapestChannel) : null;
+
+  // Never report "-100% vs official" from a zero-priced rate-limited free tier.
+  const cheapestIsFree = cheapestChannel ? isZeroPricedChannel(cheapestChannel) : false;
   const officialVsCheapestSavingsPct =
-    officialChannel && cheapestChannel && officialChannel.id !== cheapestChannel.id
+    !cheapestIsFree && officialChannel && cheapestChannel && officialChannel.id !== cheapestChannel.id
       ? computeSavingsPct(cheapestInputUsd, officialInputUsd)
-      : officialChannel
+      : officialChannel && !cheapestIsFree
         ? 0
         : null;
 
@@ -558,6 +623,8 @@ function buildSide(product: GroupedProduct, locale: Locale): ModelComparisonSide
     officialChannel,
     cheapestChannel,
     cheapestAggregatorChannel,
+    freeChannels,
+    freeChannelCount: freeChannels.length,
     officialInputUsd,
     officialOutputUsd,
     cheapestInputUsd,
@@ -565,7 +632,7 @@ function buildSide(product: GroupedProduct, locale: Locale): ModelComparisonSide
     officialVsCheapestSavingsPct,
     channelCount: sortedChannels.length,
     sortedChannels,
-    chinaAccess: buildChinaAccess(product, locale),
+    chinaAccess: buildChinaAccess(sortedChannels, locale),
     arenaScore: product.benchmark_arena_elo ?? null,
     contextWindow: product.context_window && product.context_window > 0 ? product.context_window : null,
   };
@@ -599,7 +666,7 @@ function tierMonthlyCostUsd(channel: ChannelPrice | null, tier: UsageTierSpec): 
     output_price_per_1m: Number(channel.output_price_per_1m),
     cached_input_price_per_1m: channel.cached_input_price_per_1m,
     currency: channel.currency || 'USD',
-    price_unit: channel.price_unit || 'per_1m_tokens',
+    price_unit: (channel.price_unit || 'per_1m_tokens') as PriceUnit,
   }).monthlyCostUsd;
 }
 
@@ -620,9 +687,9 @@ function formatContextShort(ctx: number | null, locale: Locale): string {
 }
 
 /**
- * Build the complete factual comparison payload for two models (prices, savings,
- * 3-tier monthly cost estimates, shared benchmarks, China access, TL;DR verdict,
- * and 4 data-driven FAQs in en/zh).
+ * Build the complete factual comparison payload for two models (standard paid
+ * prices, savings, 3-tier monthly cost estimates, shared benchmarks, China
+ * access, TL;DR verdict, and 4 data-driven FAQs in en/zh).
  */
 export function buildModelPairComparison(
   modelA: GroupedProduct,
@@ -697,13 +764,24 @@ export function buildModelPairComparison(
     };
   });
 
-  // Shared non-arena benchmarks with identical version/task/metric
-  const mapB = new Map((modelB.benchmarks || []).map((score) => [benchmarkKey(score), score]));
+  // Shared non-arena benchmarks with identical version/task/metric (deduplicating both sides by key)
+  const mapB = new Map<string, ModelBenchmarkScore>();
+  for (const score of modelB.benchmarks || []) {
+    const key = benchmarkKey(score);
+    const existing = mapB.get(key);
+    if (!existing || (score.higher_better ? score.value > existing.value : score.value < existing.value)) {
+      mapB.set(key, score);
+    }
+  }
+  const seenKeys = new Set<string>();
   const sharedRaw: SharedBenchmarkComparison[] = [];
   for (const scoreA of modelA.benchmarks || []) {
     if (isArenaBenchmark(scoreA)) continue;
-    const scoreB = mapB.get(benchmarkKey(scoreA));
+    const key = benchmarkKey(scoreA);
+    if (seenKeys.has(key)) continue;
+    const scoreB = mapB.get(key);
     if (!scoreB) continue;
+    seenKeys.add(key);
     let winner: 'a' | 'b' | 'tie' = 'tie';
     if (Math.abs(scoreA.value - scoreB.value) >= 1e-6) {
       const aWins = scoreA.higher_better ? scoreA.value > scoreB.value : scoreA.value < scoreB.value;
@@ -718,18 +796,21 @@ export function buildModelPairComparison(
     (left, right) => (orderedKeys.get(benchmarkKey(left.benchmark)) ?? 999) - (orderedKeys.get(benchmarkKey(right.benchmark)) ?? 999),
   );
 
-  // Verdict labels & summary
+  // Verdict labels & summary (preserve tie at 10M instead of contradicting with input-only diff)
   const tier10m = usageTiers[1];
   const priceWinnerSide =
     tier10m.cheapestWinner === 'a'
       ? sideA
       : tier10m.cheapestWinner === 'b'
         ? sideB
-        : cheapestInputDiff.cheaper === 'a'
-          ? sideA
-          : cheapestInputDiff.cheaper === 'b'
-            ? sideB
-            : null;
+        : tier10m.cheapestWinner === 'tie'
+          ? null
+          : cheapestInputDiff.cheaper === 'a'
+            ? sideA
+            : cheapestInputDiff.cheaper === 'b'
+              ? sideB
+              : null;
+
   const priceWinnerLabel = priceWinnerSide
     ? isZh
       ? `${priceWinnerSide.displayName}${tier10m.cheapestDiffPct ? `（低 ${tier10m.cheapestDiffPct}%）` : ''}`
@@ -774,15 +855,15 @@ export function buildModelPairComparison(
       ? `${priceWinnerSide.displayName} 综合 API 成本更低${tier10m.cheapestDiffPct ? `（10M tokens 月费低 ${tier10m.cheapestDiffPct}%）` : ''}`
       : `${priceWinnerSide.displayName} costs less per 10M tokens${tier10m.cheapestDiffPct ? ` (${tier10m.cheapestDiffPct}% lower)` : ''}`
     : isZh
-      ? `${sideA.displayName} 与 ${sideB.displayName} 同档用量成本接近`
-      : `${sideA.displayName} and ${sideB.displayName} are similarly priced`;
+      ? `${sideA.displayName} 与 ${sideB.displayName} 同档用量成本持平`
+      : `${sideA.displayName} and ${sideB.displayName} cost the same at 10M tokens/mo`;
 
   const summaryParts: string[] = [];
   if (tier10m.modelACheapestUsd != null && tier10m.modelBCheapestUsd != null) {
     summaryParts.push(
       isZh
-        ? `按 10M tokens/月（8M 输入 + 2M 输出）最低渠道估算，${sideA.displayName} 约 ${formatUsdShort(tier10m.modelACheapestUsd, locale)}/月，${sideB.displayName} 约 ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}/月，月差 ${formatUsdShort(tier10m.cheapestDiffUsd, locale)}。`
-        : `At 10M tokens/mo (8M input + 2M output) on the lowest-priced channel, ${sideA.displayName} costs ${formatUsdShort(tier10m.modelACheapestUsd, locale)}/mo vs ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}/mo for ${sideB.displayName} (${formatUsdShort(tier10m.cheapestDiffUsd, locale)}/mo difference).`,
+        ? `按 10M tokens/月（8M 输入 + 2M 输出）最低付费渠道估算，${sideA.displayName} 约 ${formatUsdShort(tier10m.modelACheapestUsd, locale)}/月，${sideB.displayName} 约 ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}/月，月差 ${formatUsdShort(tier10m.cheapestDiffUsd, locale)}。`
+        : `At 10M tokens/mo (8M input + 2M output) on the lowest paid channel, ${sideA.displayName} costs ${formatUsdShort(tier10m.modelACheapestUsd, locale)}/mo vs ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}/mo for ${sideB.displayName} (${formatUsdShort(tier10m.cheapestDiffUsd, locale)}/mo difference).`,
     );
   }
   if (arenaDiff.winner === 'a' || arenaDiff.winner === 'b') {
@@ -803,7 +884,6 @@ export function buildModelPairComparison(
     );
   }
 
-  // 4 Data-driven bilingual FAQs (strictly sourced from computed fields)
   const faqs = buildPairFaqs(sideA, sideB, cheapestInputDiff, arenaDiff, usageTiers, locale);
 
   return {
@@ -841,7 +921,6 @@ function buildPairFaqs(
   const bName = sideB.displayName;
   const tier10m = usageTiers[1];
 
-  // FAQ 1: Which is cheaper?
   const faq1Question = isZh
     ? `${aName} 和 ${bName} 哪个 API 更便宜？`
     : `Which API is cheaper: ${aName} or ${bName}?`;
@@ -851,38 +930,36 @@ function buildPairFaqs(
   if (tier10m.cheapestWinner === 'a' || tier10m.cheapestWinner === 'b') {
     const winner = tier10m.cheapestWinner === 'a' ? sideA : sideB;
     faq1Answer = isZh
-      ? `按当前收录最低渠道折算美元对比，${winner.displayName} 更便宜。${aName} 最低输入/输出价为 ${aCheapestStr}（每百万 tokens），${bName} 为 ${bCheapestStr}。在 10M tokens/月（8M 输入 + 2M 输出）典型用量下，两者月费分别为 ${formatUsdShort(tier10m.modelACheapestUsd, locale)} 与 ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}，相差 ${formatUsdShort(tier10m.cheapestDiffUsd, locale)}（约 ${tier10m.cheapestDiffPct ?? 0}%）。`
-      : `Based on the lowest USD-normalised channel prices, ${winner.displayName} is cheaper. ${aName} starts at ${aCheapestStr} per 1M input/output tokens, compared to ${bCheapestStr} for ${bName}. At 10M tokens/month (8M input + 2M output), estimated monthly spend is ${formatUsdShort(tier10m.modelACheapestUsd, locale)} vs ${formatUsdShort(tier10m.modelBCheapestUsd, locale)} — a ${formatUsdShort(tier10m.cheapestDiffUsd, locale)} (${tier10m.cheapestDiffPct ?? 0}%) difference.`;
+      ? `按当前收录最低付费渠道折算美元对比，${winner.displayName} 更便宜。${aName} 最低输入/输出价为 ${aCheapestStr}（每百万 tokens），${bName} 为 ${bCheapestStr}。在 10M tokens/月（8M 输入 + 2M 输出）典型用量下，两者月费分别为 ${formatUsdShort(tier10m.modelACheapestUsd, locale)} 与 ${formatUsdShort(tier10m.modelBCheapestUsd, locale)}，相差 ${formatUsdShort(tier10m.cheapestDiffUsd, locale)}（约 ${tier10m.cheapestDiffPct ?? 0}%）。`
+      : `Based on the lowest USD-normalised paid channel prices, ${winner.displayName} is cheaper. ${aName} starts at ${aCheapestStr} per 1M input/output tokens, compared to ${bCheapestStr} for ${bName}. At 10M tokens/month (8M input + 2M output), estimated monthly spend is ${formatUsdShort(tier10m.modelACheapestUsd, locale)} vs ${formatUsdShort(tier10m.modelBCheapestUsd, locale)} — a ${formatUsdShort(tier10m.cheapestDiffUsd, locale)} (${tier10m.cheapestDiffPct ?? 0}%) difference.`;
   } else {
     faq1Answer = isZh
-      ? `${aName} 当前最低输入/输出价为 ${aCheapestStr}（每百万 tokens），${bName} 为 ${bCheapestStr}，在同档用量下整体费用接近${cheapestInputDiff.savingsPct ? `（输入单价差 ${cheapestInputDiff.savingsPct}%）` : ''}。`
-      : `${aName} starts at ${aCheapestStr} per 1M input/output tokens and ${bName} starts at ${bCheapestStr}, placing both at a similar price point for standard workloads.`;
+      ? `${aName} 当前最低输入/输出价为 ${aCheapestStr}（每百万 tokens），${bName} 为 ${bCheapestStr}，在 10M tokens/月典型用量下月费持平${cheapestInputDiff.savingsPct ? `（输入单价差 ${cheapestInputDiff.savingsPct}%）` : ''}。`
+      : `${aName} starts at ${aCheapestStr} per 1M input/output tokens and ${bName} starts at ${bCheapestStr}, costing the same at 10M tokens/month.`;
   }
 
-  // FAQ 2: Official vs third-party aggregator savings
   const faq2Question = isZh
     ? `通过第三方或聚合渠道调用 ${aName} 与 ${bName}，比官方能省多少？`
     : `How much can you save using third-party channels vs official APIs for ${aName} and ${bName}?`;
   const formatChannelSavings = (side: ModelComparisonSide) => {
     if (side.officialVsCheapestSavingsPct != null && side.officialVsCheapestSavingsPct > 0 && side.cheapestChannel) {
       return isZh
-        ? `${side.displayName} 共有 ${side.channelCount} 个渠道，最低渠道（${side.cheapestChannel.providers.name}）输入单价比官方低 ${side.officialVsCheapestSavingsPct}%`
-        : `${side.displayName} is tracked across ${side.channelCount} channels, with ${side.cheapestChannel.providers.name} priced ${side.officialVsCheapestSavingsPct}% below official input rates`;
+        ? `${side.displayName} 共有 ${side.channelCount} 个标准渠道，最低付费渠道（${side.cheapestChannel.providers.name}）输入单价比官方低 ${side.officialVsCheapestSavingsPct}%`
+        : `${side.displayName} is tracked across ${side.channelCount} standard channels, with ${side.cheapestChannel.providers.name} priced ${side.officialVsCheapestSavingsPct}% below official input rates`;
     }
     if (side.officialChannel) {
       return isZh
-        ? `${side.displayName} 收录 ${side.channelCount} 个渠道，目前官方渠道（${side.officialChannel.providers.name}）本身就是最低价基准`
-        : `${side.displayName} is tracked across ${side.channelCount} channels, and the official channel (${side.officialChannel.providers.name}) currently matches or sets the lowest input rate`;
+        ? `${side.displayName} 收录 ${side.channelCount} 个标准渠道，目前官方渠道（${side.officialChannel.providers.name}）本身就是最低付费基准`
+        : `${side.displayName} is tracked across ${side.channelCount} standard channels, and the official channel (${side.officialChannel.providers.name}) currently matches or sets the lowest paid input rate`;
     }
     return isZh
-      ? `${side.displayName} 当前收录 ${side.channelCount} 个渠道报价（暂未收录官方直连价作为基准）`
-      : `${side.displayName} is tracked across ${side.channelCount} channels (no official baseline price is currently recorded)`;
+      ? `${side.displayName} 当前收录 ${side.channelCount} 个标准渠道报价（暂未收录官方直连价作为基准）`
+      : `${side.displayName} is tracked across ${side.channelCount} standard channels (no official baseline price is currently recorded)`;
   };
   const faq2Answer = isZh
     ? `${formatChannelSavings(sideA)}；${formatChannelSavings(sideB)}。实际采购前建议同时核对速率限制、缓存折扣与数据隐私条款。`
     : `${formatChannelSavings(sideA)}; ${formatChannelSavings(sideB)}. Always verify rate limits, prompt-caching terms, and data retention policies before switching channels.`;
 
-  // FAQ 3: Benchmarks & context window
   const faq3Question = isZh
     ? `${aName} 和 ${bName} 的性能基准与上下文窗口怎么对比？`
     : `How do ${aName} and ${bName} compare on benchmarks and context window?`;
@@ -908,7 +985,6 @@ function buildPairFaqs(
     ? `${arenaSentence} 上下文窗口方面，${aName} 支持 ${aCtx} tokens，${bName} 支持 ${bCtx} tokens。`
     : `${arenaSentence} For context length, ${aName} supports ${aCtx} tokens while ${bName} supports ${bCtx} tokens.`;
 
-  // FAQ 4: China accessibility & payment
   const faq4Question = isZh
     ? `中国大陆开发者能否直连调用 ${aName} 和 ${bName}？`
     : `Can developers in Mainland China access ${aName} and ${bName} directly?`;

@@ -2,7 +2,7 @@
 import { shouldShowChinaBadge, type RegionEvidence } from '@/lib/supported-regions';
 import { useLocale } from 'next-intl';
 
-import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from '@/lib/affiliate-links';
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink, type AffiliateConfig } from '@/lib/affiliate-links';
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ExternalLink } from "lucide-react";
@@ -15,6 +15,7 @@ interface PlanComparison {
   };
   channel: {
     name: string;
+    slug?: string | null;
     website: string | null;
     inviteUrl: string | null;
     accessFromChina: boolean | null;
@@ -37,9 +38,10 @@ interface PlanComparison {
 interface SmartRecommendationProps {
   plans: PlanComparison[];
   region: string;
+  affiliateConfig?: AffiliateConfig;
 }
 
-export function SmartRecommendation({ plans, region }: SmartRecommendationProps) {
+export function SmartRecommendation({ plans, region, affiliateConfig }: SmartRecommendationProps) {
   const locale = useLocale();
   if (plans.length === 0) return null;
 
@@ -98,7 +100,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
               <div className="flex items-center gap-1">
                 <p className="font-semibold text-lg">{cheapestPlan.channel.name}</p>
                 {(() => {
-                  const outbound = resolveOutboundLink(cheapestPlan.channel.inviteUrl || cheapestPlan.channel.website);
+                  const outbound = resolveOutboundLink(cheapestPlan.channel.inviteUrl || cheapestPlan.channel.website, cheapestPlan.channel.slug, affiliateConfig);
                   if (!outbound) return null;
                   return (
                     <>
@@ -145,7 +147,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                 <div className="flex items-center gap-1">
                   <p className="font-semibold text-lg">{officialPlan.channel.name}</p>
                   {(() => {
-                    const outbound = resolveOutboundLink(officialPlan.channel.inviteUrl || officialPlan.channel.website);
+                    const outbound = resolveOutboundLink(officialPlan.channel.inviteUrl || officialPlan.channel.website, officialPlan.channel.slug, affiliateConfig);
                     if (!outbound) return null;
                     return (
                       <>
@@ -191,7 +193,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                 <div className="flex items-center gap-1">
                   <p className="font-semibold text-lg">{bestChinaPlan.channel.name}</p>
                   {(() => {
-                    const outbound = resolveOutboundLink(bestChinaPlan.channel.inviteUrl || bestChinaPlan.channel.website);
+                    const outbound = resolveOutboundLink(bestChinaPlan.channel.inviteUrl || bestChinaPlan.channel.website, bestChinaPlan.channel.slug, affiliateConfig);
                     if (!outbound) return null;
                     return (
                       <>
@@ -237,7 +239,7 @@ export function SmartRecommendation({ plans, region }: SmartRecommendationProps)
                 <div className="flex items-center gap-1">
                   <p className="font-semibold text-lg">{bestValuePlan.channel.name}</p>
                   {(() => {
-                    const outbound = resolveOutboundLink(bestValuePlan.channel.inviteUrl || bestValuePlan.channel.website);
+                    const outbound = resolveOutboundLink(bestValuePlan.channel.inviteUrl || bestValuePlan.channel.website, bestValuePlan.channel.slug, affiliateConfig);
                     if (!outbound) return null;
                     return (
                       <>

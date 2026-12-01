@@ -1,8 +1,8 @@
+import { cache } from 'react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import {
-  ArrowLeft,
   ArrowRight,
   Calculator,
   CheckCircle2,
@@ -21,14 +21,22 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from '@/lib/affiliate-links';
+import {
+  AFFILIATE_LINK_REL,
+  affiliateDisclosureText,
+  getServerAffiliateConfig,
+  resolveOutboundLink,
+  type AffiliateConfig,
+} from '@/lib/affiliate-links';
 import { benchmarkKey, benchmarkValue } from '@/lib/benchmarks';
 import { normalizeChannelType } from '@/lib/channel-price-utils';
 import {
   buildModelPairComparison,
+  channelInputPer1M,
+  channelOutputPer1M,
   generateWhitelistModelPairs,
   getRelatedPairsForModel,
-  isEligibleComparisonModel,
+  isZeroPricedChannel,
   parseComparePairSlug,
   type ModelComparisonSide,
 } from '@/lib/compare-model-pairs';
@@ -70,7 +78,11 @@ function channelTypeLabel(type: string | null | undefined, locale: Locale): stri
   return { official: 'Official', cloud: 'Cloud', aggregator: 'Aggregator', reseller: 'Reseller' }[normalized];
 }
 
-async function resolvePairRequest(rawLocale: string, rawPair: string) {
+/**
+ * Request-deduplicated pair loader shared between `generateMetadata` and the
+ * page component so a single render queries Postgres only once.
+ */
+const resolvePairRequest = cache(async (rawLocale: string, rawPair: string) => {
   const locale: Locale = rawLocale === 'zh' ? 'zh' : 'en';
   const decoded = decodeSlugParam(rawPair);
   const products = await getGroupedProducts('llm');
@@ -86,8 +98,11 @@ async function resolvePairRequest(rawLocale: string, rawPair: string) {
     permanentRedirect(`/${locale}/compare/models/${encodeURIComponent(parsed.canonicalPair)}`);
   }
 
-  return { locale, products, parsed, modelA, modelB };
-}
+  const whitelistPairs = generateWhitelistModelPairs(products);
+  const isWhitelisted = whitelistPairs.some((pair) => pair.pairSlug === parsed.canonicalPair);
+
+  return { locale, products, parsed, modelA, modelB, whitelistPairs, isWhitelisted };
+});
 
 export async function generateMetadata({
   params,
@@ -95,17 +110,17 @@ export async function generateMetadata({
   params: Promise<{ locale: string; pair: string }>;
 }): Promise<Metadata> {
   const { locale: rawLocale, pair: rawPair } = await params;
-  const { locale, parsed, modelA, modelB } = await resolvePairRequest(rawLocale, rawPair);
+  const { locale, parsed, modelA, modelB, isWhitelisted } = await resolvePairRequest(rawLocale, rawPair);
   const comparison = buildModelPairComparison(modelA, modelB, locale);
   const nameA = comparison.sideA.displayName;
   const nameB = comparison.sideB.displayName;
   const tier10m = comparison.usageTiers[1];
-  const indexable = isEligibleComparisonModel(modelA) && isEligibleComparisonModel(modelB);
 
   return buildMetadata({
     locale,
     path: `/compare/models/${parsed.canonicalPair}`,
-    noindex: !indexable,
+    // Only curated whitelist pairs are indexable; arbitrary valid pairs stay reachable (200) as noindex, follow.
+    noindex: !isWhitelisted,
     title: {
       en: `${nameA} vs ${nameB}: API Pricing, Monthly Cost & Benchmarks | ${SITE_NAME}`,
       zh: `${nameA} vs ${nameB}：API 价格、月费估算与性能对比 | ${SITE_NAME}`,
@@ -120,15 +135,17 @@ export async function generateMetadata({
 function ChannelPriceTable({
   side,
   locale,
+  affiliateConfig,
 }: {
   side: ModelComparisonSide;
   locale: Locale;
+  affiliateConfig: AffiliateConfig;
 }) {
   const isZh = locale === 'zh';
   const channels = side.sortedChannels.slice(0, 8);
   const rows = channels.map((channel) => {
     const rawHref = getProviderVisitUrl(channel.providers, 'api');
-    const outbound = resolveOutboundLink(rawHref, channel.providers.slug);
+    const outbound = resolveOutboundLink(rawHref, channel.providers.slug, affiliateConfig);
     return { channel, outbound };
   });
   const hasAffiliate = rows.some((row) => row.outbound?.affiliate);
@@ -156,10 +173,10 @@ function ChannelPriceTable({
                 </Link>
               </CardTitle>
               <CardDescription>
-                {side.vendorName} · {side.channelCount} {isZh ? '个渠道' : 'channels'}
+                {side.vendorName} · {side.channelCount} {isZh ? '个标准渠道' : 'standard channels'}
                 {side.officialVsCheapestSavingsPct != null && side.officialVsCheapestSavingsPct > 0 && (
                   <span className="ml-2 font-medium text-emerald-600">
-                    {isZh ? `最低渠道比官方省 ${side.officialVsCheapestSavingsPct}%` : `Up to ${side.officialVsCheapestSavingsPct}% off official`}
+                    {isZh ? `最低付费渠道比官方省 ${side.officialVsCheapestSavingsPct}%` : `Up to ${side.officialVsCheapestSavingsPct}% off official`}
                   </span>
                 )}
               </CardDescription>
@@ -189,16 +206,24 @@ function ChannelPriceTable({
             <TableBody>
               {rows.map(({ channel, outbound }) => {
                 const isOfficial = channel.providers.type === 'official' || channel.providers.type === 'producer';
-                const isCheapest = side.cheapestChannel?.id === channel.id;
+                const isFree = isZeroPricedChannel(channel);
+                const isCheapestPaid = !isFree && side.cheapestChannel?.id === channel.id;
                 const currency = (channel.currency || 'USD') as CurrencyCode;
+                const inputPer1M = channelInputPer1M(channel);
+                const outputPer1M = channelOutputPer1M(channel);
                 return (
-                  <TableRow key={channel.id} className={isCheapest ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : undefined}>
+                  <TableRow key={channel.id} className={isCheapestPaid ? 'bg-emerald-50/50 dark:bg-emerald-950/20' : undefined}>
                     <TableCell className="font-medium">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span>{channel.providers.name}</span>
-                        {isCheapest && (
+                        {isFree && (
+                          <Badge variant="secondary" className="text-[10px]">
+                            {isZh ? '免费限流' : 'Free tier'}
+                          </Badge>
+                        )}
+                        {isCheapestPaid && (
                           <Badge className="bg-emerald-600 text-[10px]">
-                            {isZh ? '最低价' : 'Lowest'}
+                            {isZh ? '最低付费' : 'Lowest paid'}
                           </Badge>
                         )}
                         {isOfficial && (
@@ -212,10 +237,10 @@ function ChannelPriceTable({
                       {channelTypeLabel(channel.providers.type, locale)}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm whitespace-nowrap">
-                      {formatPrice(channel.input_price_per_1m, currency, locale)}
+                      {formatPrice(inputPer1M, currency, locale)}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm whitespace-nowrap">
-                      {formatPrice(channel.output_price_per_1m, currency, locale)}
+                      {formatPrice(outputPer1M, currency, locale)}
                     </TableCell>
                     {isZh && (
                       <TableCell className="text-center text-sm">
@@ -256,6 +281,13 @@ function ChannelPriceTable({
             </TableBody>
           </Table>
         </div>
+        {side.freeChannelCount > 0 && (
+          <p className="border-t px-4 py-2 text-xs text-zinc-500">
+            {isZh
+              ? `注：标价为零的免费渠道（${side.freeChannelCount} 个）通常含速率或配额限制，不参与最低付费价与省钱比例对比。`
+              : `Note: ${side.freeChannelCount} zero-priced free-tier channel(s) typically enforce strict rate/quota limits and are excluded from lowest-paid and savings comparisons.`}
+          </p>
+        )}
         {hasAffiliate && (
           <p className="border-t px-4 py-2.5 text-xs text-zinc-500">
             {affiliateDisclosureText(locale)}
@@ -268,17 +300,19 @@ function ChannelPriceTable({
 
 function ChinaChannelPills({ channels, locale }: { channels: ChannelPrice[]; locale: Locale }) {
   if (channels.length === 0) return null;
-  const uniqueNames = [...new Set(channels.map((cp) => cp.providers.name))].slice(0, 6);
+  const allUniqueNames = [...new Set(channels.map((cp) => cp.providers.name))];
+  const shown = allUniqueNames.slice(0, 6);
+  const remaining = allUniqueNames.length - shown.length;
   return (
     <div className="mt-3 flex flex-wrap gap-1.5">
-      {uniqueNames.map((name) => (
+      {shown.map((name) => (
         <Badge key={name} variant="secondary" className="text-xs">
           {name}
         </Badge>
       ))}
-      {channels.length > uniqueNames.length && (
+      {remaining > 0 && (
         <Badge variant="outline" className="text-xs">
-          +{channels.length - uniqueNames.length} {locale === 'zh' ? '个渠道' : 'more'}
+          +{remaining} {locale === 'zh' ? '个渠道' : 'more'}
         </Badge>
       )}
     </div>
@@ -291,15 +325,15 @@ export default async function CompareModelPairPage({
   params: Promise<{ locale: string; pair: string }>;
 }) {
   const { locale: rawLocale, pair: rawPair } = await params;
-  const { locale, products, parsed, modelA, modelB } = await resolvePairRequest(rawLocale, rawPair);
+  const { locale, products, parsed, modelA, modelB, whitelistPairs } = await resolvePairRequest(rawLocale, rawPair);
   const isZh = locale === 'zh';
+  const affiliateConfig = getServerAffiliateConfig();
 
   const comparison = buildModelPairComparison(modelA, modelB, locale);
   const { sideA, sideB, usageTiers, sharedBenchmarks, verdict, faqs } = comparison;
 
-  const whitelistPairs = generateWhitelistModelPairs(products);
-  const relatedA = getRelatedPairsForModel(modelA.slug, products, { limit: 6, whitelistPairs });
-  const relatedB = getRelatedPairsForModel(modelB.slug, products, { limit: 6, whitelistPairs });
+  const relatedA = getRelatedPairsForModel(modelA.slug, products, { limit: 6, whitelistPairs, whitelistOnly: true });
+  const relatedB = getRelatedPairsForModel(modelB.slug, products, { limit: 6, whitelistPairs, whitelistOnly: true });
   const relatedMerged = [...relatedA, ...relatedB].filter(
     (item, idx, arr) =>
       item.pairSlug !== parsed.canonicalPair
@@ -322,13 +356,16 @@ export default async function CompareModelPairPage({
       <SiteHeader locale={locale} />
 
       <main className="container mx-auto max-w-6xl px-4 py-8">
-        {/* Breadcrumb */}
+        {/* Visible Breadcrumb — 1:1 mirror of BreadcrumbList JSON-LD */}
         <nav aria-label="Breadcrumb" className="mb-6 flex flex-wrap items-center gap-2 text-sm text-zinc-500">
-          <Link href={`/${locale}/compare/models`} className="inline-flex items-center gap-1 hover:text-blue-600">
-            <ArrowLeft className="h-4 w-4" />
-            {isZh ? '返回模型横向对比' : 'Back to model comparison'}
+          <Link href={`/${locale}`} className="hover:text-blue-600">
+            {isZh ? '首页' : 'Home'}
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
+          <Link href={`/${locale}/compare/models`} className="hover:text-blue-600">
+            {isZh ? '模型对比' : 'Compare Models'}
+          </Link>
+          <span aria-hidden="true">/</span>
           <span className="text-zinc-900 dark:text-zinc-100 font-medium">
             {sideA.displayName} vs {sideB.displayName}
           </span>
@@ -388,7 +425,7 @@ export default async function CompareModelPairPage({
           <CardContent>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border bg-white/90 p-3.5 dark:bg-zinc-900/90">
-                <div className="text-xs text-zinc-500">{isZh ? '最低价胜出' : 'Lower API cost'}</div>
+                <div className="text-xs text-zinc-500">{isZh ? '最低付费胜出' : 'Lower paid API cost'}</div>
                 <div className="mt-1 font-semibold text-emerald-700 dark:text-emerald-400">
                   {verdict.priceWinnerLabel}
                 </div>
@@ -412,7 +449,7 @@ export default async function CompareModelPairPage({
         {/* Quick Side-by-Side Pricing Summary */}
         <section className="mb-8" aria-labelledby="pricing-summary-heading">
           <h2 id="pricing-summary-heading" className="text-2xl font-bold mb-4">
-            {isZh ? '官方价与多渠道最低价对比' : 'Official vs lowest multi-channel pricing'}
+            {isZh ? '官方价与多渠道最低付费价对比' : 'Official vs lowest multi-channel paid pricing'}
           </h2>
 
           <Card className="mb-6">
@@ -430,17 +467,17 @@ export default async function CompareModelPairPage({
                     <TableCell className="font-medium">{isZh ? '官方价（输入 / 输出 per 1M）' : 'Official rate (in / out per 1M)'}</TableCell>
                     <TableCell className="text-right font-mono">
                       {sideA.officialChannel
-                        ? `${formatPrice(sideA.officialChannel.input_price_per_1m, (sideA.officialChannel.currency || 'USD') as CurrencyCode, locale)} / ${formatPrice(sideA.officialChannel.output_price_per_1m, (sideA.officialChannel.currency || 'USD') as CurrencyCode, locale)}`
+                        ? `${formatPrice(channelInputPer1M(sideA.officialChannel), (sideA.officialChannel.currency || 'USD') as CurrencyCode, locale)} / ${formatPrice(channelOutputPer1M(sideA.officialChannel), (sideA.officialChannel.currency || 'USD') as CurrencyCode, locale)}`
                         : '—'}
                     </TableCell>
                     <TableCell className="text-right font-mono">
                       {sideB.officialChannel
-                        ? `${formatPrice(sideB.officialChannel.input_price_per_1m, (sideB.officialChannel.currency || 'USD') as CurrencyCode, locale)} / ${formatPrice(sideB.officialChannel.output_price_per_1m, (sideB.officialChannel.currency || 'USD') as CurrencyCode, locale)}`
+                        ? `${formatPrice(channelInputPer1M(sideB.officialChannel), (sideB.officialChannel.currency || 'USD') as CurrencyCode, locale)} / ${formatPrice(channelOutputPer1M(sideB.officialChannel), (sideB.officialChannel.currency || 'USD') as CurrencyCode, locale)}`
                         : '—'}
                     </TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">{isZh ? '全网最低渠道（折算 USD / 1M）' : 'Cheapest channel (USD-normalised / 1M)'}</TableCell>
+                    <TableCell className="font-medium">{isZh ? '全网最低付费渠道（折算 USD / 1M）' : 'Cheapest paid channel (USD-normalised / 1M)'}</TableCell>
                     <TableCell className="text-right font-mono font-semibold">
                       {formatUsdCell(sideA.cheapestInputUsd, locale)} / {formatUsdCell(sideA.cheapestOutputUsd, locale)}
                       {comparison.cheapestInputDiff.cheaper === 'a' && (
@@ -469,7 +506,7 @@ export default async function CompareModelPairPage({
                     </TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">{isZh ? '聚合/第三方渠道相对官方最高省' : 'Savings vs official via cheapest channel'}</TableCell>
+                    <TableCell className="font-medium">{isZh ? '聚合/第三方渠道相对官方最高省' : 'Savings vs official via cheapest paid channel'}</TableCell>
                     <TableCell className="text-right">
                       {sideA.officialVsCheapestSavingsPct != null && sideA.officialVsCheapestSavingsPct > 0 ? (
                         <span className="font-semibold text-emerald-600">-{sideA.officialVsCheapestSavingsPct}%</span>
@@ -495,8 +532,8 @@ export default async function CompareModelPairPage({
           </Card>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <ChannelPriceTable side={sideA} locale={locale} />
-            <ChannelPriceTable side={sideB} locale={locale} />
+            <ChannelPriceTable side={sideA} locale={locale} affiliateConfig={affiliateConfig} />
+            <ChannelPriceTable side={sideB} locale={locale} affiliateConfig={affiliateConfig} />
           </div>
         </section>
 
@@ -527,8 +564,8 @@ export default async function CompareModelPairPage({
                 <TableHeader>
                   <TableRow>
                     <TableHead>{isZh ? '月用量档位' : 'Monthly tier'}</TableHead>
-                    <TableHead className="text-right">{sideA.displayName} ({isZh ? '最低渠道' : 'lowest'})</TableHead>
-                    <TableHead className="text-right">{sideB.displayName} ({isZh ? '最低渠道' : 'lowest'})</TableHead>
+                    <TableHead className="text-right">{sideA.displayName} ({isZh ? '最低付费' : 'lowest paid'})</TableHead>
+                    <TableHead className="text-right">{sideB.displayName} ({isZh ? '最低付费' : 'lowest paid'})</TableHead>
                     <TableHead className="text-right">{isZh ? '月费差额' : 'Monthly diff'}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -713,7 +750,7 @@ export default async function CompareModelPairPage({
                     {side.chinaAccess.detail}
                   </p>
                   <ChinaChannelPills
-                    channels={[...side.chinaAccess.sourcedChinaChannels, ...side.chinaAccess.chinaRegionChannels]}
+                    channels={side.chinaAccess.directChannels}
                     locale={locale}
                   />
                 </CardContent>

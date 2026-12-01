@@ -7,6 +7,10 @@
  * - Every rendered affiliate link must use AFFILIATE_LINK_REL and show the
  *   commission disclosure next to it (see AffiliateDisclosure).
  * - Do not use partner brand terms in SEO titles, slugs or domains.
+ * - Server components read runtime env via `getServerAffiliateConfig()` and
+ *   pass `affiliateConfig` to client components as a prop so SSR and client
+ *   hydration stay 100% identical and Docker env changes take effect without
+ *   rebuilding the image.
  */
 export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 
@@ -21,7 +25,7 @@ export type AffiliatePartnerKey =
 
 export interface AffiliatePartnerConfig {
   key: AffiliatePartnerKey;
-  envVar: string;
+  envVars: readonly string[];
   slugs: readonly string[];
   hosts: readonly string[];
   defaultUrl?: string;
@@ -30,46 +34,46 @@ export interface AffiliatePartnerConfig {
 export const AFFILIATE_PARTNER_CONFIGS: readonly AffiliatePartnerConfig[] = [
   {
     key: 'elevenlabs',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_ELEVENLABS_URL',
+    envVars: ['AFFILIATE_ELEVENLABS_URL', 'NEXT_PUBLIC_AFFILIATE_ELEVENLABS_URL'],
     slugs: ['elevenlabs'],
     hosts: ['elevenlabs.io'],
     defaultUrl: 'https://try.elevenlabs.io/te0zrkmvym3j',
   },
   {
     key: 'openrouter',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL',
+    envVars: ['AFFILIATE_OPENROUTER_URL', 'NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL'],
     slugs: ['openrouter'],
     hosts: ['openrouter.ai'],
   },
   {
     key: 'siliconflow',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL',
+    envVars: ['AFFILIATE_SILICONFLOW_URL', 'NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL'],
     slugs: ['siliconflow', 'siliconflow-cn', 'siliconflow-global'],
     hosts: ['siliconflow.cn', 'siliconflow.com'],
   },
   {
     key: 'volcengine',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_VOLCENGINE_URL',
-    slugs: ['volcengine', 'volcengine-ark', 'doubao', 'ark'],
+    envVars: ['AFFILIATE_VOLCENGINE_URL', 'NEXT_PUBLIC_AFFILIATE_VOLCENGINE_URL'],
+    slugs: ['volcengine', 'volcengine-ark', 'doubao', 'ark', 'seed'],
     hosts: ['volcengine.com', 'volces.com'],
   },
   {
     key: 'aliyun',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_ALIYUN_URL',
+    envVars: ['AFFILIATE_ALIYUN_URL', 'NEXT_PUBLIC_AFFILIATE_ALIYUN_URL'],
     slugs: ['aliyun', 'aliyun-bailian', 'dashscope', 'qwen'],
     hosts: ['aliyun.com', 'alibabacloud.com'],
   },
   {
     key: 'deepseek',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL',
+    envVars: ['AFFILIATE_DEEPSEEK_URL', 'NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL'],
     slugs: ['deepseek'],
     hosts: ['deepseek.com'],
   },
   {
     key: 'zhipu',
-    envVar: 'NEXT_PUBLIC_AFFILIATE_ZHIPU_URL',
-    slugs: ['zhipu', 'zhipuai', 'bigmodel', 'chatglm'],
-    hosts: ['bigmodel.cn', 'zhipuai.cn'],
+    envVars: ['AFFILIATE_ZHIPU_URL', 'NEXT_PUBLIC_AFFILIATE_ZHIPU_URL'],
+    slugs: ['zhipu', 'zhipuai', 'zhipu-china', 'zhipu-global', 'bigmodel', 'chatglm', 'zai', 'z-ai'],
+    hosts: ['bigmodel.cn', 'zhipuai.cn', 'z.ai'],
   },
 ] as const;
 
@@ -79,6 +83,9 @@ export interface ResolvedAffiliateEntry {
   slugs: readonly string[];
   hosts: readonly string[];
 }
+
+/** Serializable map of partner key -> validated affiliate URL passed from server to client. */
+export type AffiliateConfig = Partial<Record<AffiliatePartnerKey, string>>;
 
 export type AffiliateEnvOverrides = Partial<Record<string, string | undefined>>;
 
@@ -93,44 +100,77 @@ function safeHttpUrl(value: string | undefined | null): string | null {
   }
 }
 
+function safeOutboundUrl(value: string | undefined | null): { href: string; protocol: string } | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:' || parsed.protocol === 'mailto:') {
+      return { href: parsed.toString(), protocol: parsed.protocol };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/** Static built-in defaults only (safe for deterministic SSR/client fallback when no prop is passed). */
+export const DEFAULT_AFFILIATE_CONFIG: Readonly<AffiliateConfig> = Object.freeze(
+  AFFILIATE_PARTNER_CONFIGS.reduce<AffiliateConfig>((acc, config) => {
+    const url = safeHttpUrl(config.defaultUrl);
+    if (url) acc[config.key] = url;
+    return acc;
+  }, {}),
+);
+
 /**
- * Static NEXT_PUBLIC_* accesses so Next.js can inline configured partner URLs
- * into client bundles while still reading runtime values in Node/server tests.
+ * Read runtime affiliate URLs on the server.
+ * Supports both `AFFILIATE_<PARTNER>_URL` (preferred for runtime Docker env)
+ * and `NEXT_PUBLIC_AFFILIATE_<PARTNER>_URL` (backward-compatible fallback).
+ * Pass the returned object to client views via props to guarantee hydration parity.
  */
-function readRuntimeAffiliateEnv(): AffiliateEnvOverrides {
-  return {
-    NEXT_PUBLIC_AFFILIATE_ELEVENLABS_URL: process.env.NEXT_PUBLIC_AFFILIATE_ELEVENLABS_URL,
-    NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL: process.env.NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL,
-    NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL: process.env.NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL,
-    NEXT_PUBLIC_AFFILIATE_VOLCENGINE_URL: process.env.NEXT_PUBLIC_AFFILIATE_VOLCENGINE_URL,
-    NEXT_PUBLIC_AFFILIATE_ALIYUN_URL: process.env.NEXT_PUBLIC_AFFILIATE_ALIYUN_URL,
-    NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL: process.env.NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL,
-    NEXT_PUBLIC_AFFILIATE_ZHIPU_URL: process.env.NEXT_PUBLIC_AFFILIATE_ZHIPU_URL,
-  };
+export function getServerAffiliateConfig(
+  env: AffiliateEnvOverrides = typeof process !== 'undefined' ? process.env : {},
+): AffiliateConfig {
+  const resolved: AffiliateConfig = {};
+
+  for (const config of AFFILIATE_PARTNER_CONFIGS) {
+    let url: string | null = null;
+    for (const envVar of config.envVars) {
+      url = safeHttpUrl(env[envVar]);
+      if (url) break;
+    }
+    if (!url) {
+      url = safeHttpUrl(config.defaultUrl);
+    }
+    if (url) {
+      resolved[config.key] = url;
+    }
+  }
+
+  return resolved;
 }
 
 export function buildAffiliateRegistry(
-  envOverrides?: AffiliateEnvOverrides,
+  config: AffiliateConfig = DEFAULT_AFFILIATE_CONFIG,
 ): ResolvedAffiliateEntry[] {
-  const env = envOverrides ?? readRuntimeAffiliateEnv();
   const entries: ResolvedAffiliateEntry[] = [];
 
-  for (const config of AFFILIATE_PARTNER_CONFIGS) {
-    const url = safeHttpUrl(env[config.envVar]) ?? safeHttpUrl(config.defaultUrl);
+  for (const partner of AFFILIATE_PARTNER_CONFIGS) {
+    const url = safeHttpUrl(config[partner.key]);
     if (!url) continue;
     entries.push({
-      key: config.key,
+      key: partner.key,
       url,
-      slugs: config.slugs,
-      hosts: config.hosts,
+      slugs: partner.slugs,
+      hosts: partner.hosts,
     });
   }
 
   return entries;
 }
 
-function hostOf(url: string | undefined | null): string | null {
-  if (!url) return null;
+function hostOf(url: string): string | null {
   try {
     return new URL(url).hostname.toLowerCase();
   } catch {
@@ -152,37 +192,44 @@ function matchesEntry(
   return false;
 }
 
-/** Affiliate URL for a provider slug, if we have a configured partnership. */
+/** Affiliate URL for a provider slug, if configured in `affiliateConfig`. */
 export function getAffiliateUrl(
   providerSlug: string | undefined | null,
-  envOverrides?: AffiliateEnvOverrides,
+  affiliateConfig: AffiliateConfig = DEFAULT_AFFILIATE_CONFIG,
 ): string | undefined {
   const normalized = providerSlug?.trim().toLowerCase();
   if (!normalized) return undefined;
-  const entry = buildAffiliateRegistry(envOverrides).find((item) => item.slugs.includes(normalized));
+  const entry = buildAffiliateRegistry(affiliateConfig).find((item) => item.slugs.includes(normalized));
   return entry?.url;
 }
 
 /**
- * Resolve a user-facing outbound link: any link that points at a configured
- * partner's domain, or belongs to a configured partner provider (by slug),
- * is swapped for the affiliate URL. Do NOT use for data-source citations.
+ * Resolve a user-facing outbound link:
+ * - Returns `null` when `url` is null/empty or uses an unsafe protocol (e.g. `javascript:`, `data:`).
+ * - Swaps valid `http:` / `https:` links matching a configured partner domain or slug for the affiliate URL.
+ * - Preserves `mailto:` and non-partner `http:` / `https:` URLs with `affiliate: false`.
+ * Do NOT use for data-source citations.
  */
 export function resolveOutboundLink(
   url: string | undefined | null,
   providerSlug?: string | null,
-  envOverrides?: AffiliateEnvOverrides,
+  affiliateConfig: AffiliateConfig = DEFAULT_AFFILIATE_CONFIG,
 ): { href: string; affiliate: boolean } | null {
-  const host = hostOf(url);
-  const normalizedSlug = providerSlug?.trim().toLowerCase() || null;
+  const safe = safeOutboundUrl(url);
+  if (!safe) return null;
 
-  for (const entry of buildAffiliateRegistry(envOverrides)) {
-    if (matchesEntry(entry, host, normalizedSlug)) {
-      return { href: entry.url, affiliate: true };
+  if (safe.protocol === 'http:' || safe.protocol === 'https:') {
+    const host = hostOf(safe.href);
+    const normalizedSlug = providerSlug?.trim().toLowerCase() || null;
+
+    for (const entry of buildAffiliateRegistry(affiliateConfig)) {
+      if (matchesEntry(entry, host, normalizedSlug)) {
+        return { href: entry.url, affiliate: true };
+      }
     }
   }
 
-  return url ? { href: url, affiliate: false } : null;
+  return { href: safe.href, affiliate: false };
 }
 
 export function affiliateDisclosureText(locale: string): string {
