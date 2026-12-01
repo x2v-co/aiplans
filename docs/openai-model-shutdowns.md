@@ -49,6 +49,20 @@ dry-run with `--slug`:
 npm run seed:openai-shutdowns -- --dry-run --slug tts-1,tts-1-hd,gpt-4o-transcribe,gpt-4o-mini-transcribe
 ```
 
+2026-12-01: the [official deprecations page](https://developers.openai.com/api/docs/deprecations)
+lists `gpt-image-1-mini` and `gpt-image-1.5` in Past deprecations with Shutdown
+date Dec 1, 2026 and listed replacement `gpt-image-2.6-sunburst or gpt-image-2.6-flare`.
+The Past table has no Status column. Both catalogs now carry that replacement;
+the existing grouped shutdown row also covers `gpt-image-1.5-mini`.
+
+The Upcoming rows remain Deprecated with unchanged shutdown dates: `gpt-5`
+(including its Batch SKU) and `openai-o3` list `gpt-6.2-sol` for 2026-12-11;
+`gpt-5-pro` (including its Batch SKU) and `openai-o3-pro` list
+`gpt-6.2-sol (reasoning.mode: pro) in the Responses API`. `gpt-5.1` and
+`gpt-5.3-codex` list `gpt-6.2-sol` for 2027-04-01, with notice date 2026-10-01.
+This update changes no prices or inventory. GPT Image 1 retains its 2.5
+replacement; GPT-5 Mini/Nano and GPT-5.4 Nano replacements are unchanged.
+
 The seed defaults to a serializable READ ONLY transaction and prints model field
 diffs plus channel/variant rows to disable. `--apply` writes all changes in one
 transaction. It disables every channel and variant whose model's shutdown day
