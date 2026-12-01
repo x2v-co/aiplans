@@ -328,7 +328,7 @@ export default async function CompareSubscriptionPairPage({
     quotaEstimates,
   });
   const { sideA, sideB } = comparison;
-  const relatedPairs = getRelatedPlanPairs(planA.slug, plans, {
+  const relatedPairs = getRelatedPlanPairs([planA.slug, planB.slug], plans, {
     excludePairSlug: parsed.canonicalPair,
     limit: 6,
     whitelistPairs,

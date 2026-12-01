@@ -128,6 +128,11 @@ test('canonicalSubscriptionPairSlug and parseSubscriptionPairSlug enforce determ
     isCanonicalOrder: false,
   });
 
+  const padded = parseSubscriptionPairSlug(' chatgpt-plus-vs-claude-pro ');
+  assert.ok(padded);
+  assert.equal(padded.canonicalPair, 'chatgpt-plus-vs-claude-pro');
+  assert.equal(padded.isCanonicalOrder, false);
+
   assert.equal(parseSubscriptionPairSlug('claude-pro-vs-claude-pro'), null);
   assert.equal(parseSubscriptionPairSlug('only-one-plan'), null);
   assert.equal(parseSubscriptionPairSlug('-vs-claude-pro'), null);
@@ -193,6 +198,74 @@ test('matchQuotaBenchForPlan matches verified measured tiers only and never extr
   assert.equal(matchQuotaBenchForPlan(bySlug.get('claude-max-20x')!), null);
   assert.equal(matchQuotaBenchForPlan(bySlug.get('x-subscription-premium')!), null);
   assert.equal(matchQuotaBenchForPlan(bySlug.get('chatgpt-plus')!), null);
+
+  // Production Volcengine Ark slugs (`seed-pro` / provider `seed`) match quota-bench; `seed-lite` stays unmeasured
+  const seedPro = makePlan({
+    id: 201,
+    slug: 'seed-pro',
+    name: 'Volcengine Coding Plan Pro',
+    price: 200,
+    currency: 'CNY',
+    plan_kind: 'coding',
+    providerName: 'Volcengine Seed',
+    providerSlug: 'seed',
+    providerRegion: 'china',
+  });
+  const seedLite = makePlan({
+    id: 202,
+    slug: 'seed-lite',
+    name: 'Volcengine Coding Plan Lite',
+    price: 40,
+    currency: 'CNY',
+    plan_kind: 'coding',
+    providerName: 'Volcengine Seed',
+    providerSlug: 'seed',
+    providerRegion: 'china',
+  });
+  const seedProBench = matchQuotaBenchForPlan(seedPro);
+  assert.ok(seedProBench, 'seed-pro must match Volcengine Pro quota-bench');
+  assert.ok(seedProBench.monthlyMultipleMid >= 18 && seedProBench.monthlyMultipleMid <= 28);
+  assert.equal(matchQuotaBenchForPlan(seedLite), null, 'seed-lite must not inherit Pro quota-bench');
+});
+
+test('production slugs seed-pro and google-ai-ultra-20x resolve into curated whitelist and getRelatedPlanPairs merges both sides', () => {
+  const prodCatalog: ListedPlan[] = [
+    ...buildRealisticPlanCatalog().filter((p) => p.slug !== 'volcengine-coding-pro' && p.slug !== 'google-ai-ultra'),
+    makePlan({
+      id: 301,
+      slug: 'seed-pro',
+      name: 'Volcengine Coding Plan Pro',
+      price: 200,
+      currency: 'CNY',
+      plan_kind: 'coding',
+      providerName: 'Volcengine Seed',
+      providerSlug: 'seed',
+      providerRegion: 'china',
+    }),
+    makePlan({
+      id: 302,
+      slug: 'google-ai-ultra-20x',
+      name: 'Google AI Ultra',
+      price: 249.99,
+      providerName: 'Google',
+      providerSlug: 'google',
+    }),
+  ];
+
+  const pairs = generateWhitelistPlanPairs(prodCatalog);
+  const slugs = new Set(pairs.map((p) => p.pairSlug));
+  assert.ok(slugs.has('claude-pro-vs-seed-pro'), 'seed-pro should pair with claude-pro');
+  assert.ok(slugs.has('glm-coding-pro-vs-seed-pro'), 'seed-pro should pair with glm-coding-pro');
+  assert.ok(slugs.has('chatgpt-pro-200-vs-google-ai-ultra-20x'), 'google-ai-ultra-20x should pair with chatgpt-pro-200');
+
+  // Merging both sides captures pairs involving either planA or planB
+  const merged = getRelatedPlanPairs(['google-ai-ultra-20x', 'seed-pro'], prodCatalog, {
+    excludePairSlug: 'chatgpt-pro-200-vs-google-ai-ultra-20x',
+    whitelistPairs: pairs,
+    limit: 6,
+  });
+  assert.ok(merged.some((p) => p.slugA === 'seed-pro' || p.slugB === 'seed-pro'));
+  assert.ok(merged.every((p) => p.pairSlug !== 'chatgpt-pro-200-vs-google-ai-ultra-20x'));
 });
 
 test('buildPlanPairComparison computes USD-normalized diffs, quota-bench comparison, China access, and 4 bilingual FAQs', () => {

@@ -36,7 +36,8 @@ export default async function Image({
   const decoded = decodeSlugParam(rawPair);
 
   try {
-    const plans = await getPlans({ includeModels: true });
+    // OG card renders prices & quota-bench multiples only; skip model joins.
+    const plans = await getPlans({ includeModels: false });
     const bySlug = new Map(plans.map((plan) => [plan.slug, plan]));
     const parsed = parseSubscriptionPairSlug(decoded, new Set(bySlug.keys()));
     const planA = parsed ? bySlug.get(parsed.ordered[0]) : undefined;

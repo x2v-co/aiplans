@@ -1,7 +1,6 @@
 import { FeaturedSubscriptionPairs } from "@/components/featured-subscription-pairs";
-import { generateWhitelistPlanPairs } from "@/lib/compare-plan-pairs";
+import { getCachedWhitelistPlanPairs } from "@/lib/compare-plan-pairs-cache";
 import { getComparePlansIndexData } from "@/lib/compare-plans-index";
-import { getPlans } from "@/lib/plans";
 import { breadcrumbList, SITE_URL, type Locale } from "@/lib/seo";
 import ComparePlansIndexView from "./compare-plans-index-view";
 
@@ -30,11 +29,10 @@ export default async function ComparePlansIndexPage({
 }) {
   const { locale } = await params;
   const loc = (locale === "zh" ? "zh" : "en") as Locale;
-  const [data, listedPlans] = await Promise.all([
+  const [data, featuredSubscriptionPairs] = await Promise.all([
     getComparePlansIndexData(),
-    getPlans({ includeModels: false }).catch(() => []),
+    getCachedWhitelistPlanPairs(9),
   ]);
-  const featuredSubscriptionPairs = generateWhitelistPlanPairs(listedPlans, { maxPairs: 9 });
 
   const crumbs = breadcrumbList([
     { name: loc === "zh" ? "首页" : "Home", url: `${SITE_URL}/${locale}` },

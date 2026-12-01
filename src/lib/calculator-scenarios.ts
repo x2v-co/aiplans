@@ -1,5 +1,7 @@
+import { isDuplicateModelSlug, JUNK_MODEL_SLUGS } from './duplicate-model-slugs';
 import type { GroupedProduct } from './grouped-products';
 import { selectVendorLeaders } from './flagship-models';
+import { isPrimaryModelVariant } from './model-freshness';
 import type { Locale } from './seo';
 
 export type CalculatorScenarioSlug =
@@ -399,7 +401,7 @@ export const CALCULATOR_SCENARIOS: Record<CalculatorScenarioSlug, CalculatorScen
       chinaOnly: false,
     },
     strongToolkitFun: false,
-    preferredModelPatterns: ['gpt-5-mini', 'gemini', 'deepseek', 'claude-haiku'],
+    preferredModelPatterns: ['gpt-5', 'gemini', 'deepseek', 'claude-haiku'],
     faqs: [
       {
         question: {
@@ -486,7 +488,7 @@ export const CALCULATOR_SCENARIOS: Record<CalculatorScenarioSlug, CalculatorScen
       chinaOnly: false,
     },
     strongToolkitFun: false,
-    preferredModelPatterns: ['deepseek', 'qwen', 'gpt-5-mini', 'gemini'],
+    preferredModelPatterns: ['deepseek', 'qwen', 'gpt-5', 'gemini'],
     faqs: [
       {
         question: {
@@ -641,6 +643,10 @@ export function getCalculatorScenario(slug: string): CalculatorScenario | null {
 }
 
 function hasPricedRegionChannel(product: GroupedProduct, chinaOnly: boolean): boolean {
+  const slug = product.slug.toLowerCase();
+  if (slug.startsWith('~') || !isPrimaryModelVariant(slug)) return false;
+  if (isDuplicateModelSlug(product.slug) || JUNK_MODEL_SLUGS.has(product.slug)) return false;
+  if (product.modelCategory && product.modelCategory !== 'text') return false;
   return product.versions.some((channel) => {
     if (channel.input_price_per_1m == null || channel.output_price_per_1m == null) return false;
     if (chinaOnly && channel.providers.region !== 'china') return false;

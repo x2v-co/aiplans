@@ -14,8 +14,7 @@ import { CouponBadge } from "@/components/coupon-badge";
 import { buildMetadata, breadcrumbList, jsonLd, SITE_URL, type Locale } from "@/lib/seo";
 import SiteHeader from '@/components/SiteHeader';
 import { FeaturedSubscriptionPairs } from '@/components/featured-subscription-pairs';
-import { generateWhitelistPlanPairs } from '@/lib/compare-plan-pairs';
-import { getPlans } from '@/lib/plans';
+import { getCachedWhitelistPlanPairs } from '@/lib/compare-plan-pairs-cache';
 import { buildPlansIndexPricingCopy } from '@/lib/pricing-seo';
 import { getPlansSeoProviders } from '@/lib/pricing-seo-data';
 import { buildGatewaySectionRows, gatewaySectionCopy, GATEWAY_SECTION_ID, type GatewaySectionSource } from '@/lib/gateway-subscription-section';
@@ -77,14 +76,13 @@ export default async function PlansIndexPage({
   const promoOnly = isPromoFilter(query?.promo);
   const now = new Date();
   const gatewayOnly = (Array.isArray(kindParam) ? kindParam[0] : kindParam) === 'gateway_subscription';
-  const [allProviders, couponByProvider, allGatewayPlans, offers, listedPlans] = await Promise.all([
+  const [allProviders, couponByProvider, allGatewayPlans, offers, featuredSubscriptionPairs] = await Promise.all([
     getProvidersWithPlans(),
     getActiveCouponMap('plan'),
     getGatewaySubscriptionPlans(),
     promoOnly ? getActivePlanOffers(now) : Promise.resolve([]),
-    getPlans({ includeModels: false }).catch(() => []),
+    getCachedWhitelistPlanPairs(9),
   ]);
-  const featuredSubscriptionPairs = generateWhitelistPlanPairs(listedPlans, { maxPairs: 9 });
   const counts = new Map<number, number>();
   for (const offer of offers) counts.set(offer.provider_id, (counts.get(offer.provider_id) ?? 0) + 1);
   const providers = promoOnly ? allProviders.filter(p => counts.has(p.id)).map(p => ({ ...p, planCount: counts.get(p.id)! })) : allProviders;

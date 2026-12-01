@@ -145,6 +145,22 @@ test('scenarioToCalculatorInitialState locks china region and selects China-pric
   assert.ok(ragModels.includes('claude-sonnet-5'));
 });
 
+test('selectScenarioDefaultModels excludes router aliases, batch/non-primary variants, and non-text models', () => {
+  const dirtyCatalog: GroupedProduct[] = [
+    makeProduct({ id: 1, slug: '~gpt-5-alias', name: 'GPT-5 Alias', providerName: 'OpenRouter', providerSlug: 'openrouter', elo: 99 }),
+    makeProduct({ id: 2, slug: 'gpt-5-(batch)', name: 'GPT-5 Batch', providerName: 'OpenAI', providerSlug: 'openai', elo: 98 }),
+    {
+      ...makeProduct({ id: 3, slug: 'veo-3-video', name: 'Veo 3', providerName: 'Google', providerSlug: 'google', elo: 97 }),
+      modelCategory: 'video',
+    },
+    makeProduct({ id: 4, slug: 'gpt-5', name: 'GPT-5', providerName: 'OpenAI', providerSlug: 'openai', elo: 95 }),
+    makeProduct({ id: 5, slug: 'claude-sonnet-5', name: 'Claude Sonnet 5', providerName: 'Anthropic', providerSlug: 'anthropic', elo: 94 }),
+  ];
+
+  const picked = selectScenarioDefaultModels(CALCULATOR_SCENARIOS['rag-document-qa'], dirtyCatalog, 4);
+  assert.deepEqual(picked, ['gpt-5', 'claude-sonnet-5']);
+});
+
 test('all 6 calculator scenarios are registered in STATIC_PATHS for sitemap discovery', () => {
   const staticPathSet = new Set(STATIC_PATHS.map((entry) => entry.path));
   assert.ok(staticPathSet.has('/calculator'));

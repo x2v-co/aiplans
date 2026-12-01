@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import { ArrowRight, Award, Scale } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import type { SubscriptionComparisonPair } from '@/lib/compare-plan-pairs';
-import { formatPrice, type CurrencyCode } from '@/lib/currency';
+import type { WhitelistPlanPairSummary } from '@/lib/compare-plan-pairs-cache';
+import { formatPrice } from '@/lib/currency';
 
 export function FeaturedSubscriptionPairs({
   locale,
@@ -10,11 +10,12 @@ export function FeaturedSubscriptionPairs({
   className = '',
 }: {
   locale: string;
-  pairs: readonly SubscriptionComparisonPair[];
+  pairs: readonly WhitelistPlanPairSummary[];
   className?: string;
 }) {
   if (pairs.length === 0) return null;
   const isZh = locale === 'zh';
+  const suffix = isZh ? '/月' : '/mo';
 
   return (
     <section
@@ -44,11 +45,11 @@ export function FeaturedSubscriptionPairs({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {pairs.slice(0, 12).map((pair) => {
-          const priceA = pair.planA.price != null
-            ? formatPrice(Number(pair.planA.price), (pair.planA.currency || 'USD') as CurrencyCode, locale)
+          const priceA = pair.monthlyPriceNativeA != null
+            ? `${formatPrice(pair.monthlyPriceNativeA, pair.currencyA, locale)}${suffix}`
             : null;
-          const priceB = pair.planB.price != null
-            ? formatPrice(Number(pair.planB.price), (pair.planB.currency || 'USD') as CurrencyCode, locale)
+          const priceB = pair.monthlyPriceNativeB != null
+            ? `${formatPrice(pair.monthlyPriceNativeB, pair.currencyB, locale)}${suffix}`
             : null;
           return (
             <Link
@@ -58,13 +59,13 @@ export function FeaturedSubscriptionPairs({
             >
               <div className="flex items-start justify-between gap-2">
                 <span className="text-sm font-semibold text-zinc-900 group-hover:text-blue-600 dark:text-zinc-100 dark:group-hover:text-blue-400">
-                  {pair.planA.name} vs {pair.planB.name}
+                  {pair.nameA} vs {pair.nameB}
                 </span>
                 <ArrowRight className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400 group-hover:text-blue-600" aria-hidden="true" />
               </div>
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
                 <span>
-                  {priceA && priceB ? `${priceA} vs ${priceB}` : `${pair.planA.provider?.name ?? ''} vs ${pair.planB.provider?.name ?? ''}`}
+                  {priceA && priceB ? `${priceA} vs ${priceB}` : `${pair.providerNameA} vs ${pair.providerNameB}`}
                 </span>
                 {pair.hasQuotaBench && (
                   <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-[10px]">

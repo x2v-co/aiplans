@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import {
   buildDynamicComparisonPaths,
@@ -26,12 +27,16 @@ test('RESEARCH_PATHS covers every pricing guide and calculator scenario in both 
   }
 });
 
-test('normalizeIndexNowUrl strips hashes and rejects foreign hosts', () => {
+test('normalizeIndexNowUrl strips hashes, enforces https, and rejects foreign hosts', () => {
   assert.equal(
     normalizeIndexNowUrl('/zh/calculator/rag-document-qa#faq'),
     'https://aiplans.dev/zh/calculator/rag-document-qa',
   );
-  assert.throws(() => normalizeIndexNowUrl('https://evil.example.com/en/guides'), /must belong to aiplans\.dev/);
+  assert.throws(() => normalizeIndexNowUrl('http://aiplans.dev/en/guides'), /must use https:\/\/ on aiplans\.dev/);
+  assert.throws(() => normalizeIndexNowUrl('https://evil.example.com/en/guides'), /must use https:\/\/ on aiplans\.dev/);
+
+  const scriptSource = readFileSync(new URL('./submit-indexnow.ts', import.meta.url), 'utf8');
+  assert.match(scriptSource, /sql\.end\(\{ timeout: 5 \}\)/);
 });
 
 test('collectIndexNowUrls appends dynamic model and subscription comparison pairs alongside static paths', async () => {

@@ -187,7 +187,8 @@ export function parseSubscriptionPairSlug(
     right,
     ordered,
     canonicalPair,
-    isCanonicalOrder: left === ordered[0] && right === ordered[1],
+    // Require exact match (no leading/trailing whitespace) so padded URLs 308 to canonical.
+    isCanonicalOrder: rawPair === canonicalPair,
   };
 }
 
@@ -306,14 +307,16 @@ export function matchQuotaBenchForPlan(plan: ListedPlan): QuotaBenchMatch | null
   }
 
   const isVolcengine =
-    slug.includes('volcengine')
+    slug === 'seed-pro'
+    || slug.includes('volcengine')
     || slug.includes('volc-coding')
+    || providerSlug === 'seed'
     || providerSlug.includes('volcengine')
     || providerSlug.includes('doubao')
     || providerSlug.includes('ark');
   if (
     isVolcengine
-    && /\bpro\b/.test(tokens)
+    && (slug === 'seed-pro' || /\bpro\b/.test(tokens))
     && !/\b(lite|max|ultra|free|enterprise)\b/.test(tokens)
   ) {
     const rows = QUOTA_LEADER_ROWS.filter((r) => r.id.startsWith('volcengine-pro-'));
@@ -382,19 +385,20 @@ const PLAN_SLOT_RULES: readonly PlanSlotRule[] = [
   { id: 'aliyun-coding-pro', exactSlugs: ['aliyun-bailian-coding-pro'] },
   {
     id: 'volcengine-pro',
-    exactSlugs: ['volcengine-coding-pro', 'volcengine-coding-plan-pro', 'volcengine-pro'],
+    exactSlugs: ['seed-pro', 'volcengine-coding-pro', 'volcengine-coding-plan-pro', 'volcengine-pro'],
     match: (p) => {
       const slug = p.slug.toLowerCase();
       const prov = (p.provider?.slug ?? '').toLowerCase();
-      return (slug.includes('volcengine') || prov.includes('volcengine') || prov.includes('ark'))
-        && /\bpro\b/.test(slug.replace(/[-_]/g, ' '))
-        && !/\b(lite|max|ultra|free)\b/.test(slug.replace(/[-_]/g, ' '));
+      const tokens = slug.replace(/[-_]/g, ' ');
+      return (slug.includes('volcengine') || prov === 'seed' || prov.includes('volcengine') || prov.includes('ark') || prov.includes('doubao'))
+        && /\bpro\b/.test(tokens)
+        && !/\b(lite|max|ultra|free|enterprise)\b/.test(tokens);
     },
   },
   { id: 'kimi-pro', exactSlugs: ['kimi-pro', 'kimi-max'] },
   { id: 'minimax-plus', exactSlugs: ['minimax-token-plus', 'minimax-token-max', 'minimax-global-plus'] },
   { id: 'le-chat-pro', exactSlugs: ['le-chat-pro'] },
-  { id: 'google-ultra', exactSlugs: ['google-ai-ultra'] },
+  { id: 'google-ultra', exactSlugs: ['google-ai-ultra-20x', 'google-ai-ultra', 'google-ai-ultra-5x'] },
   { id: 'z-ai-pro', exactSlugs: ['z-ai-pro'] },
 ];
 
@@ -491,8 +495,9 @@ export function generateWhitelistPlanPairs(
     });
   };
 
+  // Evaluate all curated blueprints before sorting & slicing so quota-bench
+  // bonuses rank accurately across the full candidate set.
   for (const [slotA, slotB, score] of CURATED_PLAN_BLUEPRINTS) {
-    if (pairs.length >= maxPairs) break;
     const planA = resolvedSlots.get(slotA);
     const planB = resolvedSlots.get(slotB);
     if (planA && planB) {
@@ -531,7 +536,7 @@ export function generateWhitelistPlanPairs(
 }
 
 export function getRelatedPlanPairs(
-  planSlug: string,
+  planSlugs: string | readonly string[],
   plans: readonly ListedPlan[],
   options?: {
     excludePairSlug?: string;
@@ -540,11 +545,12 @@ export function getRelatedPlanPairs(
   },
 ): SubscriptionComparisonPair[] {
   const limit = Math.max(1, options?.limit ?? 6);
+  const targets = new Set(Array.isArray(planSlugs) ? planSlugs : [planSlugs]);
   const whitelist = options?.whitelistPairs ?? generateWhitelistPlanPairs(plans);
   const direct = whitelist.filter(
     (pair) =>
       pair.pairSlug !== options?.excludePairSlug
-      && (pair.slugA === planSlug || pair.slugB === planSlug),
+      && (targets.has(pair.slugA) || targets.has(pair.slugB)),
   );
   if (direct.length >= limit) return direct.slice(0, limit);
 

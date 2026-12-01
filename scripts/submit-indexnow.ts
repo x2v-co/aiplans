@@ -64,8 +64,8 @@ export const RESEARCH_PATHS = [
 
 export function normalizeIndexNowUrl(value: string): string {
   const url = new URL(value, INDEXNOW_ORIGIN);
-  if (url.hostname !== INDEXNOW_HOST) {
-    throw new Error(`IndexNow URL must belong to ${INDEXNOW_HOST}: ${value}`);
+  if (url.protocol !== 'https:' || url.hostname !== INDEXNOW_HOST) {
+    throw new Error(`IndexNow URL must use https:// on ${INDEXNOW_HOST}: ${value}`);
   }
   url.hash = '';
   return url.toString();
@@ -97,6 +97,7 @@ export async function collectIndexNowUrls(options?: {
   products?: GroupedProduct[];
   plans?: readonly ListedPlan[];
   includeDynamicFromDb?: boolean;
+  onDbUsed?: () => void;
 }): Promise<string[]> {
   const requested = options?.requested ?? [];
   if (requested.length > 0) {
@@ -107,6 +108,7 @@ export async function collectIndexNowUrls(options?: {
   if (options?.products || options?.plans) {
     dynamicPaths = buildDynamicComparisonPaths(options.products ?? [], options.plans ?? []);
   } else if (options?.includeDynamicFromDb !== false && process.env.DATABASE_URL) {
+    options?.onDbUsed?.();
     try {
       const [{ getGroupedProducts }, { getPlans }] = await Promise.all([
         import('../src/lib/grouped-products'),
@@ -129,35 +131,49 @@ async function main() {
   const args = process.argv.slice(2);
   const dryRun = args.includes('--dry-run');
   const requested = args.filter((arg) => arg !== '--dry-run');
-  const urlList = await collectIndexNowUrls({ requested });
+  let usedDb = false;
 
-  if (urlList.length === 0 || urlList.length > 10_000) {
-    throw new Error(`IndexNow requires between 1 and 10,000 URLs; received ${urlList.length}`);
+  try {
+    const urlList = await collectIndexNowUrls({
+      requested,
+      onDbUsed: () => {
+        usedDb = true;
+      },
+    });
+
+    if (urlList.length === 0 || urlList.length > 10_000) {
+      throw new Error(`IndexNow requires between 1 and 10,000 URLs; received ${urlList.length}`);
+    }
+
+    if (dryRun) {
+      console.log(`[dry-run] Would submit ${urlList.length} URLs to IndexNow:`);
+      for (const url of urlList) console.log(`  ${url}`);
+      return;
+    }
+
+    const response = await fetch('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({
+        host: INDEXNOW_HOST,
+        key: INDEXNOW_KEY,
+        keyLocation: `${INDEXNOW_ORIGIN}/${INDEXNOW_KEY}.txt`,
+        urlList,
+      }),
+    });
+
+    const body = await response.text();
+    if (!response.ok) {
+      throw new Error(`IndexNow returned ${response.status}: ${body || response.statusText}`);
+    }
+
+    console.log(`IndexNow accepted ${urlList.length} URLs (${response.status}).`);
+  } finally {
+    if (usedDb) {
+      const { sql } = await import('../src/lib/db');
+      await sql.end({ timeout: 5 });
+    }
   }
-
-  if (dryRun) {
-    console.log(`[dry-run] Would submit ${urlList.length} URLs to IndexNow:`);
-    for (const url of urlList) console.log(`  ${url}`);
-    return;
-  }
-
-  const response = await fetch('https://api.indexnow.org/indexnow', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({
-      host: INDEXNOW_HOST,
-      key: INDEXNOW_KEY,
-      keyLocation: `${INDEXNOW_ORIGIN}/${INDEXNOW_KEY}.txt`,
-      urlList,
-    }),
-  });
-
-  const body = await response.text();
-  if (!response.ok) {
-    throw new Error(`IndexNow returned ${response.status}: ${body || response.statusText}`);
-  }
-
-  console.log(`IndexNow accepted ${urlList.length} URLs (${response.status}).`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

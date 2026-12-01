@@ -15,8 +15,8 @@ const protectedHashes: Record<string, string> = {
   "src/app/[locale]/api-pricing/page.tsx": "88d2cfca93ed10324fabe673b82469c126ee61d69297599d64b829e3865e0f8c",
   "src/app/[locale]/filtered/plans/page.tsx": "bf631dddbdbf8bac2f8c2b99dccc27545abe0068b897e62c7b2a16913b1a4507",
   "src/app/[locale]/models/page.tsx": "67cd522f2778a8e290525045bdc393288933174297391f2b4214bc36734a810c",
-  // Rebound after adding FeaturedSubscriptionPairs cross-links at bottom of /plans (cache/promo logic unchanged).
-  "src/app/[locale]/plans/catalog-page.tsx": "db9904f1a790b8ebed87d3c0525e36124bd29fadd61843821509de3f886ce56c",
+  // Rebound after adding cached FeaturedSubscriptionPairs cross-links at bottom of /plans (cache/promo logic unchanged).
+  "src/app/[locale]/plans/catalog-page.tsx": "e30a664cfc8673175c35e7290b5d01e65d8dfdf4e7d029b7664020907a7f7e63",
   "src/app/[locale]/plans/page.tsx": "3e62f64a436d9c0f771b151b4dcf494b84de30494349b6f3058793f6a1a1f479",
   "src/components/limited-time-offer.tsx": "1d5f3d68dfc9b16b43b8e8dd3906bea4b99a414b2dd005e55c4d1a9779537ea4",
   "src/components/model-plan-card.test.ts": "a2e4da1a16da2e02d5b0b95eb5fa73b0410c75c0df3b645d5a8259e48c42ad86",
