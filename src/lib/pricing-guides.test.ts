@@ -323,6 +323,34 @@ test('cursor-x-subscription guide keeps legacy plans and shows annual prices and
   assert.ok(math?.body.zh.includes('未公布基准池的绝对大小'));
 });
 
+test('Cursor guide explains the Grok Build brand and integration transition in both locales', () => {
+  const guide = PRICING_GUIDES['cursor-x-subscription-pricing'];
+  assert.equal(guide.updatedAt, '2026-12-01');
+  // This editorial update does not re-review the existing billing guidance.
+  assert.equal(guide.reviewedAt, '2026-11-06');
+  const note = guide.sections.find((section) => section.heading.en.startsWith('Brand note:'));
+  assert.ok(note);
+  for (const locale of ['en', 'zh'] as const) {
+    assert.match(guide.intro[locale], /Cursor.*Grok Build/);
+    for (const term of ['SpaceXSI', 'Cursor', 'Grok Build', 'IDE', 'agent', 'Slack', 'GitHub', 'Linear', 'Jira', '@Build', '@Cursor', 'API']) {
+      assert.ok(note.body[locale].includes(term), `${locale}: ${term}`);
+    }
+  }
+  assert.match(note.body.en, /Grok Build desktop app/);
+  assert.match(note.body.zh, /Grok Build 桌面应用/);
+  assert.match(note.body.en, /core experience is unchanged: the IDE, agent sessions and third-party models/);
+  assert.match(note.body.zh, /核心体验不变：IDE、agent 会话与第三方模型/);
+  assert.match(note.body.en, /Starting December 7, 2026, use @Build in place of @Cursor/);
+  assert.match(note.body.zh, /从 2026 年 12 月 7 日起.*使用 @Build 代替 @Cursor/);
+  assert.match(note.body.en, /Command-line and API automations calling agent keep working as written/);
+  assert.match(note.body.zh, /调用 agent 的命令行与 API 自动化仍可按原样运行/);
+  assert.match(note.body.en, /does not state any plan price, quota or billing changes/);
+  assert.match(note.body.zh, /未宣布套餐价格、额度或计费变更/);
+  for (const url of ['https://cursor.com/', 'https://grok.com/news/cursor-is-now-grok-build']) {
+    assert.ok(guide.sources?.some((source) => source.url === url), url);
+  }
+});
+
 test('every guide has publishedAt/updatedAt dates and a TL;DR summary', () => {
   const iso = /^\d{4}-\d{2}-\d{2}$/;
   for (const slug of PRICING_GUIDE_SLUGS) {
