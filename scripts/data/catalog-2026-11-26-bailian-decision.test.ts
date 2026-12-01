@@ -51,7 +51,8 @@ test('GA and preview are separate decision identities with official dates, modal
   assert.match(ga.notes!, /自开通百炼、模型发布或申请通过之日起 90 天内（以较晚者为准）/);
   assert.match(ga.notes!, /新加坡无免费额度/);
   assert.match(preview.pricing, /限时免费 \(limited-time free\)/);
-  assert.match(preview.pricing, /no end date/);
+  assert.match(preview.pricing, /2026 年 12 月 14 日下线/);
+  assert.match(preview.pricing, /not permanent free pricing/);
   assert.equal(preview.url, BAILIAN_DECISION_API);
   assert.deepEqual(preview.sourceUrls!.map(source => source.url), [BAILIAN_PRICING, BAILIAN_DECISION_API, BAILIAN_RELEASES]);
   assert.ok(ga.sourceUrls!.some(source => source.url === BAILIAN_DECISION_INFO));
@@ -111,7 +112,8 @@ test('offline fakeSeedTx planning matches production-shaped expectation; inserts
       if (spec.status === 'preview') {
         assert.equal(constraints.limited_time_free, true);
         assert.match(String(region.notes), /限时免费/);
-        assert.match(String(region.notes), /no end date/);
+        assert.match(String(region.notes), /2026 年 12 月 14 日下线/);
+        assert.match(String(region.notes), /not permanent free pricing/);
         assert.equal(region.promo_ends_at, undefined);
         assert.equal(constraints.promo_ends_at, undefined);
       } else {

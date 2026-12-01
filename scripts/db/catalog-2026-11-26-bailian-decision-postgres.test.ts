@@ -66,7 +66,9 @@ test('百炼 decision seed satisfies Postgres constraints, re-runs empty, and re
           assert.equal(row.is_headline, beijing);
           if (spec.status === 'preview') {
             assert.equal((row.constraints_json as Record<string, unknown>).limited_time_free, true);
-            assert.match(String(row.notes), /no end date/);
+            assert.match(String(row.notes), /限时免费 \(limited-time free\)/);
+            assert.match(String(row.notes), /2026 年 12 月 14 日下线/);
+            assert.match(String(row.notes), /not permanent free pricing/);
           }
         }
       }

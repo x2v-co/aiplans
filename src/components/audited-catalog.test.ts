@@ -64,7 +64,8 @@ test('static catalog preserves CNY and INR without currency conversion', () => {
       const text = auditedPrice(item, locale);
       if (item.slug === 'qwen-decision-model-preview') {
         assert.match(text, /限时免费 \(limited-time free\)/);
-        assert.match(text, /no end date/);
+        assert.match(text, /2026 年 12 月 14 日下线/);
+        assert.match(text, /not permanent free pricing/);
         assert.equal(item.currency, 'CNY');
       } else {
         assert.match(text, item.currency === 'INR' ? /^₹/ : /^¥/, `${item.slug} ${locale}: ${text}`);

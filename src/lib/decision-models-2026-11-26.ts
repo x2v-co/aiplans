@@ -27,7 +27,7 @@ export const BAILIAN_DECISION_REGIONS = [
 
 export const BAILIAN_INPUT_ONLY_NOTE = '计费规则：按输入 token 计费。The official table publishes no output unit price; output 0 is the catalog input-only convention, not an official output list price.';
 export const BAILIAN_GA_QUOTA_NOTE = '北京免费额度 100 万 Token。免费额度有效期：自开通百炼、模型发布或申请通过之日起 90 天内（以较晚者为准）。新加坡无免费额度。';
-export const BAILIAN_PREVIEW_PRICE_NOTE = '华北2（北京）/ 新加坡：限时免费 (limited-time free). The official pricing page publishes no end date; this is not permanent free pricing.';
+export const BAILIAN_PREVIEW_PRICE_NOTE = '华北2（北京）/ 新加坡：decision-model-preview（2026 年 12 月 14 日下线）；限时免费 (limited-time free). The official pricing page and API docs publish this sunset date (rechecked 2026-12-01); this is not permanent free pricing.';
 
 export function bailianDecisionNotes(spec: BailianDecisionSpec): string {
   return [
