@@ -2,78 +2,99 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   AFFILIATE_LINK_REL,
+  DEFAULT_AFFILIATE_CONFIG,
   affiliateDisclosureText,
   buildAffiliateRegistry,
   getAffiliateUrl,
+  getServerAffiliateConfig,
   resolveOutboundLink,
 } from './affiliate-links';
 
 test('preserves default elevenlabs affiliate resolution by host and slug', () => {
-  assert.equal(getAffiliateUrl('elevenlabs', {}), 'https://try.elevenlabs.io/te0zrkmvym3j');
-  assert.deepEqual(resolveOutboundLink('https://elevenlabs.io/pricing', undefined, {}), {
+  const cfg = getServerAffiliateConfig({});
+  assert.deepEqual(cfg, DEFAULT_AFFILIATE_CONFIG);
+  assert.equal(getAffiliateUrl('elevenlabs', cfg), 'https://try.elevenlabs.io/te0zrkmvym3j');
+  assert.deepEqual(resolveOutboundLink('https://elevenlabs.io/pricing', undefined, cfg), {
     href: 'https://try.elevenlabs.io/te0zrkmvym3j',
     affiliate: true,
   });
-  assert.deepEqual(resolveOutboundLink('https://example.com', 'elevenlabs', {}), {
+  assert.deepEqual(resolveOutboundLink('https://example.com', 'elevenlabs', cfg), {
     href: 'https://try.elevenlabs.io/te0zrkmvym3j',
     affiliate: true,
   });
   assert.equal(AFFILIATE_LINK_REL, 'sponsored nofollow noopener noreferrer');
 });
 
-test('supports env-driven affiliate URLs for major API channels without hardcoded placeholders', () => {
-  assert.equal(getAffiliateUrl('openrouter', {}), undefined);
-  assert.deepEqual(resolveOutboundLink('https://openrouter.ai/models', 'openrouter', {}), {
+test('getServerAffiliateConfig supports both AFFILIATE_* and NEXT_PUBLIC_AFFILIATE_* with runtime priority', () => {
+  const emptyCfg = getServerAffiliateConfig({});
+  assert.equal(getAffiliateUrl('openrouter', emptyCfg), undefined);
+  assert.deepEqual(resolveOutboundLink('https://openrouter.ai/models', 'openrouter', emptyCfg), {
     href: 'https://openrouter.ai/models',
     affiliate: false,
   });
 
-  const env = {
-    NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL: 'https://openrouter.ai/?ref=aiplans',
+  const cfg = getServerAffiliateConfig({
+    AFFILIATE_OPENROUTER_URL: 'https://openrouter.ai/?ref=runtime',
+    NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL: 'https://openrouter.ai/?ref=legacy',
     NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL: 'https://cloud.siliconflow.cn/i/aiplans',
-    NEXT_PUBLIC_AFFILIATE_VOLCENGINE_URL: 'https://console.volcengine.com/ark?utm_source=aiplans',
-    NEXT_PUBLIC_AFFILIATE_ALIYUN_URL: 'https://bailian.console.aliyun.com/?invite=aiplans',
-    NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL: 'https://platform.deepseek.com/?ref=aiplans',
-    NEXT_PUBLIC_AFFILIATE_ZHIPU_URL: 'https://open.bigmodel.cn/?ref=aiplans',
-  };
+    AFFILIATE_VOLCENGINE_URL: 'https://console.volcengine.com/ark?utm_source=aiplans',
+    AFFILIATE_ALIYUN_URL: 'https://bailian.console.aliyun.com/?invite=aiplans',
+    AFFILIATE_DEEPSEEK_URL: 'https://platform.deepseek.com/?ref=aiplans',
+    AFFILIATE_ZHIPU_URL: 'https://open.bigmodel.cn/?ref=aiplans',
+  });
 
-  assert.equal(getAffiliateUrl('openrouter', env), 'https://openrouter.ai/?ref=aiplans');
-  assert.equal(getAffiliateUrl('siliconflow-cn', env), 'https://cloud.siliconflow.cn/i/aiplans');
-  assert.equal(getAffiliateUrl('dashscope', env), 'https://bailian.console.aliyun.com/?invite=aiplans');
-  assert.equal(getAffiliateUrl('bigmodel', env), 'https://open.bigmodel.cn/?ref=aiplans');
+  // AFFILIATE_* takes precedence over NEXT_PUBLIC_AFFILIATE_*
+  assert.equal(getAffiliateUrl('openrouter', cfg), 'https://openrouter.ai/?ref=runtime');
+  assert.equal(getAffiliateUrl('siliconflow-cn', cfg), 'https://cloud.siliconflow.cn/i/aiplans');
+  assert.equal(getAffiliateUrl('seed', cfg), 'https://console.volcengine.com/ark?utm_source=aiplans');
+  assert.equal(getAffiliateUrl('dashscope', cfg), 'https://bailian.console.aliyun.com/?invite=aiplans');
+  assert.equal(getAffiliateUrl('zhipu-china', cfg), 'https://open.bigmodel.cn/?ref=aiplans');
+  assert.equal(getAffiliateUrl('z-ai', cfg), 'https://open.bigmodel.cn/?ref=aiplans');
+  assert.equal(getAffiliateUrl('zai', cfg), 'https://open.bigmodel.cn/?ref=aiplans');
 
-  assert.deepEqual(resolveOutboundLink('https://api.siliconflow.cn/v1', undefined, env), {
+  assert.deepEqual(resolveOutboundLink('https://api.siliconflow.cn/v1', undefined, cfg), {
     href: 'https://cloud.siliconflow.cn/i/aiplans',
     affiliate: true,
   });
-  assert.deepEqual(resolveOutboundLink('https://console.volcengine.com/ark', undefined, env), {
+  assert.deepEqual(resolveOutboundLink('https://docs.z.ai/pricing', undefined, cfg), {
+    href: 'https://open.bigmodel.cn/?ref=aiplans',
+    affiliate: true,
+  });
+  assert.deepEqual(resolveOutboundLink('https://console.volcengine.com/ark', undefined, cfg), {
     href: 'https://console.volcengine.com/ark?utm_source=aiplans',
     affiliate: true,
   });
-  assert.deepEqual(resolveOutboundLink('https://platform.deepseek.com/pricing', undefined, env), {
+  assert.deepEqual(resolveOutboundLink('https://platform.deepseek.com/pricing', undefined, cfg), {
     href: 'https://platform.deepseek.com/?ref=aiplans',
-    affiliate: true,
-  });
-  assert.deepEqual(resolveOutboundLink('https://open.bigmodel.cn/pricing', undefined, env), {
-    href: 'https://open.bigmodel.cn/?ref=aiplans',
     affiliate: true,
   });
 });
 
-test('ignores empty, whitespace, or non-http affiliate env values safely', () => {
-  const env = {
-    NEXT_PUBLIC_AFFILIATE_OPENROUTER_URL: '   ',
-    NEXT_PUBLIC_AFFILIATE_SILICONFLOW_URL: 'javascript:alert(1)',
-    NEXT_PUBLIC_AFFILIATE_DEEPSEEK_URL: 'not-a-valid-url',
-  };
+test('blocks unsafe protocols, ignores invalid env URLs, and never invents a link when url is null', () => {
+  const cfg = getServerAffiliateConfig({
+    AFFILIATE_OPENROUTER_URL: '   ',
+    AFFILIATE_SILICONFLOW_URL: 'javascript:alert(1)',
+    AFFILIATE_DEEPSEEK_URL: 'not-a-valid-url',
+  });
 
-  const registry = buildAffiliateRegistry(env);
+  const registry = buildAffiliateRegistry(cfg);
   assert.deepEqual(registry.map((entry) => entry.key), ['elevenlabs']);
-  assert.deepEqual(resolveOutboundLink('https://openrouter.ai/models', 'openrouter', env), {
-    href: 'https://openrouter.ai/models',
+
+  // Null / empty URL always returns null even for an affiliate slug
+  assert.equal(resolveOutboundLink(null, 'elevenlabs', cfg), null);
+  assert.equal(resolveOutboundLink('', 'elevenlabs', cfg), null);
+  assert.equal(resolveOutboundLink('   ', 'openrouter', cfg), null);
+
+  // Dangerous protocols are rejected
+  assert.equal(resolveOutboundLink('javascript:alert(1)', undefined, cfg), null);
+  assert.equal(resolveOutboundLink('data:text/html,<script>alert(1)</script>', undefined, cfg), null);
+  assert.equal(resolveOutboundLink('javascript:void(0)', 'elevenlabs', cfg), null);
+
+  // mailto is allowed as non-affiliate
+  assert.deepEqual(resolveOutboundLink('mailto:sales@example.com', 'elevenlabs', cfg), {
+    href: 'mailto:sales@example.com',
     affiliate: false,
   });
-  assert.equal(resolveOutboundLink(null, 'openrouter', env), null);
 });
 
 test('renders localized affiliate disclosure text for zh and en', () => {

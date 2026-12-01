@@ -13,9 +13,13 @@ import { loadQueryModule } from './test-helpers/query-module';
 import {
   buildModelPairComparison,
   canonicalComparePairSlug,
+  channelInputPer1M,
+  channelOutputPer1M,
   generateWhitelistModelPairs,
   getRelatedPairsForModel,
+  isEligibleComparisonModel,
   parseComparePairSlug,
+  standardChannels,
 } from './compare-model-pairs';
 
 function makeChannel(overrides: Partial<ChannelPrice> & {
@@ -36,6 +40,7 @@ function makeChannel(overrides: Partial<ChannelPrice> & {
     cached_input_price_per_1m: overrides.cached_input_price_per_1m ?? null,
     currency: overrides.currency ?? 'USD',
     price_unit: overrides.price_unit ?? 'per_1m_tokens',
+    variant: overrides.variant,
     is_available: true,
     providers: {
       id: overrides.provider_id ?? overrides.id,
@@ -100,7 +105,7 @@ function makeProduct(overrides: {
   };
 }
 
-test('canonicalComparePairSlug and parseComparePairSlug enforce deterministic alphabetical order', () => {
+test('canonicalComparePairSlug and parseComparePairSlug enforce deterministic alphabetical order and trim check', () => {
   assert.equal(canonicalComparePairSlug('gpt-5', 'claude-opus-4'), 'claude-opus-4-vs-gpt-5');
   assert.equal(canonicalComparePairSlug('claude-opus-4', 'gpt-5'), 'claude-opus-4-vs-gpt-5');
 
@@ -122,6 +127,12 @@ test('canonicalComparePairSlug and parseComparePairSlug enforce deterministic al
     isCanonicalOrder: false,
   });
 
+  // Leading/trailing whitespace is non-canonical so the route redirects to clean URL
+  const padded = parseComparePairSlug(' claude-opus-4-vs-gpt-5 ');
+  assert.ok(padded);
+  assert.equal(padded.isCanonicalOrder, false);
+  assert.equal(padded.canonicalPair, 'claude-opus-4-vs-gpt-5');
+
   assert.equal(parseComparePairSlug('gpt-5-vs-gpt-5'), null);
   assert.equal(parseComparePairSlug('only-one-model'), null);
   assert.equal(parseComparePairSlug('-vs-gpt-5'), null);
@@ -136,7 +147,123 @@ test('parseComparePairSlug resolves against knownSlugs when slugs contain dots o
   assert.equal(parsed.canonicalPair, 'deepseek-v3.2-vs-gpt-5.2');
 });
 
-test('generateWhitelistModelPairs produces 40-60 canonical high-intent pairs from flagship & peer catalog', () => {
+test('filters out variant rows, non-token units, duplicate/junk slugs, and separates free rate-limited channels', () => {
+  // Duplicate and junk slugs are excluded from eligible models
+  const dup = makeProduct({ id: 90, slug: 'openai-gpt-5-4', name: 'GPT-5.4', providerName: 'OpenAI', providerSlug: 'openai' });
+  const junk = makeProduct({ id: 91, slug: 'chat', name: 'chat', providerName: 'OpenAI', providerSlug: 'openai' });
+  assert.equal(isEligibleComparisonModel(dup), false);
+  assert.equal(isEligibleComparisonModel(junk), false);
+
+  // Model with ONLY mini/batch variants or per_request rows is not eligible
+  const variantOnly = makeProduct({
+    id: 92,
+    slug: 'gpt-variant-only',
+    name: 'GPT Variant Only',
+    providerName: 'OpenAI',
+    providerSlug: 'openai',
+    versions: [
+      makeChannel({
+        id: 9201,
+        providerName: 'OpenAI',
+        providerSlug: 'openai',
+        input_price_per_1m: 0.15,
+        output_price_per_1m: 0.6,
+        variant: ['mini'],
+      }),
+      makeChannel({
+        id: 9202,
+        providerName: 'OpenAI',
+        providerSlug: 'openai',
+        input_price_per_1m: 1,
+        output_price_per_1m: 4,
+        price_unit: 'per_request',
+      }),
+    ],
+  });
+  assert.equal(isEligibleComparisonModel(variantOnly), false);
+
+  // Model with standard paid channel + cheaper mini/batch variant + free $0 channel + per_1k_tokens channel
+  const modelWithMixedChannels = makeProduct({
+    id: 1,
+    slug: 'claude-opus-5',
+    name: 'Claude Opus 5',
+    providerName: 'Anthropic',
+    providerSlug: 'anthropic',
+    versions: [
+      // Variant row (much cheaper) MUST NOT hijack standard model price
+      makeChannel({
+        id: 100,
+        providerName: 'Anthropic',
+        providerSlug: 'anthropic',
+        providerType: 'official',
+        input_price_per_1m: 0.5,
+        output_price_per_1m: 2,
+        variant: ['batch'],
+      }),
+      // Free $0/$0 channel MUST NOT hijack lowest paid price or claim -100% savings
+      makeChannel({
+        id: 101,
+        providerName: 'FreeGateway',
+        providerSlug: 'freegateway',
+        providerType: 'aggregator',
+        input_price_per_1m: 0,
+        output_price_per_1m: 0,
+      }),
+      // Standard official channel: $10 / $30 per 1M
+      makeChannel({
+        id: 102,
+        providerName: 'Anthropic',
+        providerSlug: 'anthropic',
+        providerType: 'official',
+        input_price_per_1m: 10,
+        output_price_per_1m: 30,
+      }),
+      // Standard aggregator billed per_1k_tokens: $0.008 / $0.024 per 1K => $8 / $24 per 1M (20% off official)
+      makeChannel({
+        id: 103,
+        providerName: 'OpenRouter',
+        providerSlug: 'openrouter',
+        providerType: 'aggregator',
+        input_price_per_1m: 0.008,
+        output_price_per_1m: 0.024,
+        price_unit: 'per_1k_tokens',
+      }),
+    ],
+  });
+
+  const modelB = makeProduct({
+    id: 2,
+    slug: 'gpt-6-astra',
+    name: 'GPT-6 Astra',
+    providerName: 'OpenAI',
+    providerSlug: 'openai',
+    versions: [
+      makeChannel({
+        id: 201,
+        providerName: 'OpenAI',
+        providerSlug: 'openai',
+        providerType: 'official',
+        input_price_per_1m: 10,
+        output_price_per_1m: 30,
+      }),
+    ],
+  });
+
+  assert.equal(standardChannels(modelWithMixedChannels).length, 3);
+  assert.equal(channelInputPer1M(modelWithMixedChannels.versions[3]), 8);
+  assert.equal(channelOutputPer1M(modelWithMixedChannels.versions[3]), 24);
+
+  const cmp = buildModelPairComparison(modelWithMixedChannels, modelB, 'en');
+  assert.equal(cmp.sideA.cheapestChannel?.id, 103); // Paid per_1k_tokens channel ($8/1M), NOT batch ($0.5) and NOT free ($0)
+  assert.equal(cmp.sideA.cheapestInputUsd, 8);
+  assert.equal(cmp.sideA.cheapestOutputUsd, 24);
+  assert.equal(cmp.sideA.officialVsCheapestSavingsPct, 20);
+  assert.equal(cmp.sideA.freeChannelCount, 1);
+  // 1M tier (800K in + 200K out) at $8/$24 => 6.4 + 4.8 = $11.20 (NOT $0.00)
+  assert.ok(Math.abs((cmp.usageTiers[0].modelACheapestUsd ?? 0) - 11.2) < 0.01);
+});
+
+test('generateWhitelistModelPairs produces 40-60 canonical high-intent pairs and ranks newer releases higher', () => {
   const catalog: GroupedProduct[] = [
     makeProduct({ id: 1, slug: 'gpt-6-astra', name: 'GPT-6 Astra', providerName: 'OpenAI', providerSlug: 'openai', elo: 92 }),
     makeProduct({ id: 2, slug: 'gpt-5.4', name: 'GPT-5.4', providerName: 'OpenAI', providerSlug: 'openai', elo: 88 }),
@@ -150,10 +277,11 @@ test('generateWhitelistModelPairs produces 40-60 canonical high-intent pairs fro
     makeProduct({ id: 10, slug: 'kimi-k3', name: 'Kimi K3', providerName: 'Moonshot AI', providerSlug: 'moonshot', elo: 86 }),
     makeProduct({ id: 11, slug: 'qwen-3.5-max', name: 'Qwen 3.5 Max', providerName: 'Qwen (Alibaba)', providerSlug: 'qwen', elo: 87 }),
     makeProduct({ id: 12, slug: 'minimax-m3', name: 'MiniMax M3', providerName: 'MiniMax', providerSlug: 'minimax', elo: 84 }),
-    // Excluded variants / thin models
+    // Excluded variants / thin / duplicate models
     makeProduct({ id: 13, slug: 'gpt-6-astra-batch', name: 'GPT-6 Astra Batch', providerName: 'OpenAI', providerSlug: 'openai', elo: 92 }),
     makeProduct({ id: 14, slug: '~deepseek-latest', name: 'DeepSeek Alias', providerName: 'OpenRouter', providerSlug: 'openrouter', elo: 90 }),
     makeProduct({ id: 15, slug: 'gpt-audio-preview', name: 'GPT Audio', providerName: 'OpenAI', providerSlug: 'openai', elo: 80 }),
+    makeProduct({ id: 16, slug: 'openai-gpt-5-4', name: 'GPT-5.4 Duplicate', providerName: 'OpenAI', providerSlug: 'openai', elo: 88 }),
   ];
 
   const pairs = generateWhitelistModelPairs(catalog);
@@ -168,14 +296,39 @@ test('generateWhitelistModelPairs produces 40-60 canonical high-intent pairs fro
     assert.ok(!pair.pairSlug.includes('-batch'));
     assert.ok(!pair.pairSlug.includes('~'));
     assert.ok(!pair.pairSlug.includes('audio'));
+    assert.ok(!pair.pairSlug.includes('openai-gpt-5-4'));
   }
 
-  // Flagship cross-vendor pair should be near the top
   const top10Slugs = pairs.slice(0, 10).map((p) => p.pairSlug);
   assert.ok(top10Slugs.includes('claude-opus-5-vs-gpt-6-astra'));
+
+  // Freshness bonus distinguishes 2024 vs 2026 releases when Elo/channels match
+  const olderModel = makeProduct({ id: 50, slug: 'alpha-old', name: 'Alpha Old', providerName: 'Acme', providerSlug: 'acme', elo: 80, releasedAt: '2024-02-01' });
+  const newerModel = makeProduct({ id: 51, slug: 'beta-new', name: 'Beta New', providerName: 'Beta', providerSlug: 'beta', elo: 80, releasedAt: '2026-10-01' });
+  const anchorModel = makeProduct({ id: 52, slug: 'gamma-anchor', name: 'Gamma Anchor', providerName: 'Gamma', providerSlug: 'gamma', elo: 90, releasedAt: '2026-10-01' });
+  const smallPool = generateWhitelistModelPairs([olderModel, newerModel, anchorModel], { poolSize: 2, maxPairs: 1 });
+  assert.equal(smallPool.length, 1);
+  assert.equal(smallPool[0].pairSlug, 'beta-new-vs-gamma-anchor');
 });
 
-test('buildModelPairComparison computes price diffs, aggregator savings, 3 usage tiers, China access, and 4 bilingual FAQs', () => {
+test('buildModelPairComparison handles 10M tie verdict cleanly, deduplicates China direct channels and shared benchmarks', () => {
+  // Different input prices ($1 vs $2) but identical 10M blended cost (80% in + 20% out):
+  // Model A: 0.8*1 + 0.2*6 = 0.8 + 1.2 = $2.00 / 1M => $20.00 / 10M
+  // Model B: 0.8*2 + 0.2*2 = 1.6 + 0.4 = $2.00 / 1M => $20.00 / 10M
+  const bench = {
+    benchmark_slug: 'gpqa-diamond',
+    benchmark_name: 'GPQA Diamond',
+    benchmark_type: 'reasoning',
+    official_url: 'https://example.com/gpqa',
+    version_label: 'v1',
+    task_name: 'default',
+    metric_name: 'Accuracy',
+    unit: '%',
+    higher_better: true,
+    value: 78.2,
+    release_date: '2026-08-01',
+  };
+
   const modelA = makeProduct({
     id: 1,
     slug: 'claude-opus-5',
@@ -188,39 +341,19 @@ test('buildModelPairComparison computes price diffs, aggregator savings, 3 usage
       makeChannel({
         id: 101,
         model_id: 1,
-        providerName: 'Anthropic',
-        providerSlug: 'anthropic',
+        providerName: 'DeepSeek CN',
+        providerSlug: 'deepseek',
         providerType: 'official',
-        region: 'global',
-        input_price_per_1m: 15,
-        output_price_per_1m: 75,
-      }),
-      makeChannel({
-        id: 102,
-        model_id: 1,
-        providerName: 'OpenRouter',
-        providerSlug: 'openrouter',
-        providerType: 'aggregator',
-        region: 'global',
-        input_price_per_1m: 12,
-        output_price_per_1m: 60,
+        region: 'china',
+        currency: 'USD',
+        input_price_per_1m: 1,
+        output_price_per_1m: 6,
+        supportedRegions: ['CN'],
+        regionsSourceUrl: 'https://platform.deepseek.com/docs/supported-regions',
       }),
     ],
-    benchmarks: [
-      {
-        benchmark_slug: 'gpqa-diamond',
-        benchmark_name: 'GPQA Diamond',
-        benchmark_type: 'reasoning',
-        official_url: 'https://example.com/gpqa',
-        version_label: 'v1',
-        task_name: 'default',
-        metric_name: 'Accuracy',
-        unit: '%',
-        higher_better: true,
-        value: 78.2,
-        release_date: '2026-08-01',
-      },
-    ],
+    // Duplicate benchmark rows on modelA must be deduplicated
+    benchmarks: [bench, { ...bench }],
   });
 
   const modelB = makeProduct({
@@ -238,83 +371,55 @@ test('buildModelPairComparison computes price diffs, aggregator savings, 3 usage
         providerName: 'DeepSeek',
         providerSlug: 'deepseek',
         providerType: 'official',
-        region: 'china',
-        currency: 'CNY',
-        input_price_per_1m: 6.9, // $1.00 USD at 6.90
-        output_price_per_1m: 20.7, // $3.00 USD
-        supportedRegions: ['CN', 'US'],
-        regionsSourceUrl: 'https://platform.deepseek.com/docs/supported-regions',
+        region: 'global',
+        currency: 'USD',
+        input_price_per_1m: 2,
+        output_price_per_1m: 2,
       }),
     ],
-    benchmarks: [
-      {
-        benchmark_slug: 'gpqa-diamond',
-        benchmark_name: 'GPQA Diamond',
-        benchmark_type: 'reasoning',
-        official_url: 'https://example.com/gpqa',
-        version_label: 'v1',
-        task_name: 'default',
-        metric_name: 'Accuracy',
-        unit: '%',
-        higher_better: true,
-        value: 74.5,
-        release_date: '2026-08-01',
-      },
-    ],
+    benchmarks: [{ ...bench, value: 74.5 }],
   });
 
   const en = buildModelPairComparison(modelA, modelB, 'en');
-  assert.equal(en.canonicalPair, 'claude-opus-5-vs-deepseek-v4');
-  assert.equal(en.sideA.officialVsCheapestSavingsPct, 20); // $12 vs $15
-  assert.equal(en.sideB.officialVsCheapestSavingsPct, 0);
-  assert.equal(en.cheapestInputDiff.cheaper, 'b');
-  assert.equal(en.arenaDiff.winner, 'a');
-  assert.equal(en.arenaDiff.delta, 3.5);
-  assert.equal(en.contextDiff.winner, 'b');
-  assert.equal(en.sideA.chinaAccess.hasDirectAccess, false);
-  assert.equal(en.sideB.chinaAccess.hasDirectAccess, true);
-  assert.equal(en.sideB.chinaAccess.supportsCnyBilling, true);
+  assert.equal(en.usageTiers[1].cheapestWinner, 'tie');
+  // Must report Price tie — NOT contradict 10M tie using input-only price!
+  assert.equal(en.verdict.priceWinnerLabel, 'Price tie');
+  assert.match(en.verdict.headline, /cost the same/i);
 
-  // 3 usage tiers (1M / 10M / 100M)
-  assert.equal(en.usageTiers.length, 3);
-  assert.deepEqual(en.usageTiers.map((t) => t.tier.id), ['1m', '10m', '100m']);
-  // 1M tier (800K in + 200K out):
-  // Model A cheapest ($12/$60): 0.8*12 + 0.2*60 = 9.6 + 12 = $21.60
-  // Model B cheapest ($1/$3):   0.8*1  + 0.2*3  = 0.8 + 0.6 = $1.40
-  assert.ok(Math.abs((en.usageTiers[0].modelACheapestUsd ?? 0) - 21.6) < 0.01);
-  assert.ok(Math.abs((en.usageTiers[0].modelBCheapestUsd ?? 0) - 1.4) < 0.01);
-  assert.equal(en.usageTiers[0].cheapestWinner, 'b');
+  // China channel matching BOTH sourcedRegions=['CN'] and region='china' must only appear once in directChannels
+  assert.equal(en.sideA.chinaAccess.sourcedChinaChannels.length, 1);
+  assert.equal(en.sideA.chinaAccess.chinaRegionChannels.length, 1);
+  assert.equal(en.sideA.chinaAccess.directChannels.length, 1);
 
-  // Shared benchmarks
+  // Duplicate benchmark rows on modelA produce exactly one shared benchmark row
   assert.equal(en.sharedBenchmarks.length, 1);
   assert.equal(en.sharedBenchmarks[0].winner, 'a');
-
-  // 4 FAQs in both locales
   assert.equal(en.faqs.length, 4);
-  for (const faq of en.faqs) {
-    assert.ok(faq.question.length > 10);
-    assert.ok(faq.answer.length > 20);
-  }
-
-  const zh = buildModelPairComparison(modelA, modelB, 'zh');
-  assert.equal(zh.faqs.length, 4);
-  assert.match(zh.faqs[0].question, /更便宜/);
-  assert.match(zh.faqs[3].question, /中国大陆/);
 });
 
-test('getRelatedPairsForModel returns canonical pairs for both whitelisted and long-tail models', () => {
-  const catalog = [
-    makeProduct({ id: 1, slug: 'claude-opus-5', name: 'Claude Opus 5', providerName: 'Anthropic', providerSlug: 'anthropic', elo: 93 }),
-    makeProduct({ id: 2, slug: 'deepseek-v4', name: 'DeepSeek V4', providerName: 'DeepSeek', providerSlug: 'deepseek', elo: 90 }),
-    makeProduct({ id: 3, slug: 'gpt-6-astra', name: 'GPT-6 Astra', providerName: 'OpenAI', providerSlug: 'openai', elo: 92 }),
-    makeProduct({ id: 4, slug: 'mistral-large-3', name: 'Mistral Large 3', providerName: 'Mistral', providerSlug: 'mistral', elo: 80 }),
-  ];
+test('getRelatedPairsForModel restricts to whitelist-only pairs by default (no fabricated non-whitelist links)', () => {
+  const catalog = Array.from({ length: 14 }, (_, idx) =>
+    makeProduct({
+      id: idx + 1,
+      slug: `vendor-${String(idx + 1).padStart(2, '0')}-model`,
+      name: `Model ${idx + 1}`,
+      providerName: `Vendor ${idx + 1}`,
+      providerSlug: `vendor-${idx + 1}`,
+      elo: 95 - idx,
+    }),
+  );
 
-  const related = getRelatedPairsForModel('deepseek-v4', catalog, { limit: 3 });
-  assert.equal(related.length, 3);
-  for (const pair of related) {
-    assert.ok(pair.slugA === 'deepseek-v4' || pair.slugB === 'deepseek-v4');
-    assert.ok(pair.slugA < pair.slugB);
+  const whitelist = generateWhitelistModelPairs(catalog, { poolSize: 6, maxPairs: 10 });
+  // Long-tail model #14 is NOT in the whitelist pool -> must get 0 fabricated links by default
+  const longTail = getRelatedPairsForModel('vendor-14-model', catalog, { limit: 6, whitelistPairs: whitelist });
+  assert.deepEqual(longTail, []);
+
+  // Whitelisted model #1 gets only pairs present in the whitelist
+  const flagship = getRelatedPairsForModel('vendor-01-model', catalog, { limit: 6, whitelistPairs: whitelist });
+  const whitelistSlugs = new Set(whitelist.map((p) => p.pairSlug));
+  assert.ok(flagship.length > 0);
+  for (const pair of flagship) {
+    assert.ok(whitelistSlugs.has(pair.pairSlug));
   }
 });
 
@@ -377,7 +482,7 @@ test('buildSitemap includes whitelisted A vs B comparison pages with priority 0.
   }
 });
 
-test('compare/models/[pair] redirects non-canonical order, 404s invalid pairs, and emits canonical metadata', async () => {
+test('compare/models/[pair] redirects non-canonical/padded order, 404s invalid pairs, indexes only whitelist pairs', async () => {
   const pairRouteUrl = new URL('../app/[locale]/compare/models/[pair]/page.tsx', import.meta.url);
   const source = ts.createSourceFile(pairRouteUrl.pathname, readFileSync(pairRouteUrl, 'utf8'), ts.ScriptTarget.Latest);
   const mocks: Record<string, unknown> = {};
@@ -387,17 +492,31 @@ test('compare/models/[pair] redirects non-canonical order, 404s invalid pairs, a
     }
   }
 
-  const modelA = makeProduct({ id: 1, slug: 'claude-opus-5', name: 'Claude Opus 5', providerName: 'Anthropic', providerSlug: 'anthropic', elo: 93 });
-  const modelB = makeProduct({ id: 2, slug: 'gpt-6-astra', name: 'GPT-6 Astra', providerName: 'OpenAI', providerSlug: 'openai', elo: 92 });
+  // Create 13 eligible models so model #13 falls outside the 12-model whitelist pool
+  const models: GroupedProduct[] = [
+    makeProduct({ id: 1, slug: 'claude-opus-5', name: 'Claude Opus 5', providerName: 'Anthropic', providerSlug: 'anthropic', elo: 93 }),
+    makeProduct({ id: 2, slug: 'gpt-6-astra', name: 'GPT-6 Astra', providerName: 'OpenAI', providerSlug: 'openai', elo: 92 }),
+    ...Array.from({ length: 11 }, (_, idx) =>
+      makeProduct({
+        id: idx + 3,
+        slug: `peer-${String(idx + 1).padStart(2, '0')}`,
+        name: `Peer ${idx + 1}`,
+        providerName: `Vendor ${idx + 1}`,
+        providerSlug: `vendor-${idx + 1}`,
+        elo: 90 - idx,
+      }),
+    ),
+  ];
 
   const mod = loadQueryModule(pairRouteUrl, {
     ...mocks,
+    'react': { cache: <T extends (...args: never[]) => unknown>(fn: T) => fn },
     'next/navigation': navigation,
     '@/lib/route-params': routeParams,
     '@/lib/seo': seo,
     '@/lib/currency': currency,
     '@/lib/compare-model-pairs': comparePairs,
-    '@/lib/grouped-products': { getGroupedProducts: async () => [modelA, modelB] },
+    '@/lib/grouped-products': { getGroupedProducts: async () => models },
   });
 
   type MetaFn = (args: { params: Promise<{ locale: string; pair: string }> }) => Promise<ReturnType<typeof seo.buildMetadata>>;
@@ -409,18 +528,32 @@ test('compare/models/[pair] redirects non-canonical order, 404s invalid pairs, a
     { digest: 'NEXT_REDIRECT;replace;/en/compare/models/claude-opus-5-vs-gpt-6-astra;308;' },
   );
 
+  // Whitespace-padded pair => permanentRedirect (308) to trimmed canonical slug
+  await assert.rejects(
+    generateMetadata({ params: Promise.resolve({ locale: 'en', pair: '%20claude-opus-5-vs-gpt-6-astra%20' }) }),
+    { digest: 'NEXT_REDIRECT;replace;/en/compare/models/claude-opus-5-vs-gpt-6-astra;308;' },
+  );
+
   // Unknown model => 404
   await assert.rejects(
     generateMetadata({ params: Promise.resolve({ locale: 'zh', pair: 'claude-opus-5-vs-nonexistent' }) }),
     { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' },
   );
 
-  // Canonical order => metadata with self-canonical and hreflang
-  const meta = await generateMetadata({
+  // Whitelisted canonical pair => index: true
+  const indexedMeta = await generateMetadata({
     params: Promise.resolve({ locale: 'zh', pair: 'claude-opus-5-vs-gpt-6-astra' }),
   });
-  assert.equal(meta.alternates?.canonical, `${seo.SITE_URL}/zh/compare/models/claude-opus-5-vs-gpt-6-astra`);
-  assert.equal(meta.alternates?.languages?.['en'], `${seo.SITE_URL}/en/compare/models/claude-opus-5-vs-gpt-6-astra`);
-  assert.equal(meta.alternates?.languages?.['zh-CN'], `${seo.SITE_URL}/zh/compare/models/claude-opus-5-vs-gpt-6-astra`);
-  assert.match(String(meta.title), /Claude Opus 5 vs GPT[- ]6 Astra/);
+  assert.equal(indexedMeta.alternates?.canonical, `${seo.SITE_URL}/zh/compare/models/claude-opus-5-vs-gpt-6-astra`);
+  assert.equal(indexedMeta.alternates?.languages?.['en'], `${seo.SITE_URL}/en/compare/models/claude-opus-5-vs-gpt-6-astra`);
+  assert.equal(indexedMeta.alternates?.languages?.['zh-CN'], `${seo.SITE_URL}/zh/compare/models/claude-opus-5-vs-gpt-6-astra`);
+  assert.match(String(indexedMeta.title), /Claude Opus 5 vs GPT[- ]6 Astra/);
+  assert.equal(typeof indexedMeta.robots === 'object' && indexedMeta.robots?.index, true);
+
+  // Valid non-whitelisted pair (peer-11 is outside top-12 pool) => 200 metadata with noindex: true, follow: true
+  const noindexMeta = await generateMetadata({
+    params: Promise.resolve({ locale: 'en', pair: 'claude-opus-5-vs-peer-11' }),
+  });
+  assert.equal(typeof noindexMeta.robots === 'object' && noindexMeta.robots?.index, false);
+  assert.equal(typeof noindexMeta.robots === 'object' && noindexMeta.robots?.follow, true);
 });

@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from '@/lib/affiliate-links';
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink, type AffiliateConfig } from '@/lib/affiliate-links';
 import { estimateApiCost, type ApiUsage } from '@/lib/api-cost-calculator';
 import { formatPrice, type CurrencyCode } from '@/lib/currency';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -46,10 +46,12 @@ export default function CalculatorView({
   locale,
   products,
   initialState,
+  affiliateConfig,
 }: {
   locale: string;
   products: GroupedProduct[];
   initialState: CalculatorInitialState;
+  affiliateConfig?: AffiliateConfig;
 }) {
   const isZh = locale === 'zh';
   const [period, setPeriod] = useState(initialState.period);
@@ -110,7 +112,7 @@ export default function CalculatorView({
   const primaryModelSlug = selected[0] ?? null;
   const paidWithOutbound = paid.map((item) => {
     const rawHref = getProviderVisitUrl(item.channel.providers, 'api');
-    const outbound = resolveOutboundLink(rawHref, item.channel.providers.slug);
+    const outbound = resolveOutboundLink(rawHref, item.channel.providers.slug, affiliateConfig);
     return { ...item, outbound };
   });
   const hasAffiliateLink = paidWithOutbound.some((item) => item.outbound?.affiliate);

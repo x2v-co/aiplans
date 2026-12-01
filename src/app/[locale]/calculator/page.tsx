@@ -1,3 +1,4 @@
+import { getServerAffiliateConfig } from '@/lib/affiliate-links';
 import { getGroupedProducts } from '@/lib/grouped-products';
 import { selectVendorLeaders } from '@/lib/flagship-models';
 import { breadcrumbList, jsonLd, SITE_URL } from '@/lib/seo';
@@ -51,7 +52,12 @@ export default async function CalculatorPage({
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: crumbs }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: application }} />
-      <CalculatorView locale={locale} products={products} initialState={initialState} />
+      <CalculatorView
+        locale={locale}
+        products={products}
+        initialState={initialState}
+        affiliateConfig={getServerAffiliateConfig()}
+      />
     </>
   );
 }

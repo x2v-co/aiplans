@@ -16,7 +16,7 @@ import { modelShutdownNotice } from '@/lib/model-shutdown';
 import { modelAvailabilityStatus, modelAnnouncementLabel } from '@/lib/model-announcement';
 import { getTranslations } from 'next-intl/server';
 import Link from "next/link";
-import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from '@/lib/affiliate-links';
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, getServerAffiliateConfig, resolveOutboundLink } from '@/lib/affiliate-links';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
 import { notFound, permanentRedirect } from "next/navigation";
 import { legacySlugRedirect } from "@/lib/legacy-slug-redirects";
@@ -74,9 +74,7 @@ import ModelPricingSummary from '@/components/model-pricing-summary';
 import { ModelUsagePriceHeadline } from '@/components/model-usage-prices';
 import { usagePriceNote, availableUsagePrices, officialUsageFallback, pricingSeoUsage, usagePriceHeadlineRange } from '@/lib/model-usage-prices';
 import { getModelUsagePrices } from '@/lib/model-usage-prices-query';
-import { getGroupedProducts } from '@/lib/grouped-products';
-import { getRelatedPairsForModel } from '@/lib/compare-model-pairs';
-import { formatModelName } from '@/lib/model-names';
+import { getWhitelistPairLinksForModel } from '@/lib/compare-model-pairs-cache';
 
 // Retain ISR300: the prior performance fix recorded 16 concurrent crawler
 // renders queuing for 8–28s on the 1.5-CPU server without this cache.
@@ -382,10 +380,10 @@ export default async function ModelPage({
   if (legacyTarget) permanentRedirect(legacyTarget);
   if (isGluedModelSlug(slug)) notFound();
   const now = new Date();
-  const [data, couponByProvider, groupedModels] = await Promise.all([
+  const affiliateConfig = getServerAffiliateConfig();
+  const [data, couponByProvider] = await Promise.all([
     getProductWithChannels(slug, now),
     getActiveCouponMap('api'),
-    getGroupedProducts('llm', undefined, now).catch(() => []),
   ]);
 
   if (!data) {
@@ -555,7 +553,7 @@ export default async function ModelPage({
     return savings > 0.1 ? savings.toFixed(1) : null;
   };
   const cheapestSavings = cheapestChannel ? calculateSavings(cheapestChannel) : null;
-  const popularComparisons = getRelatedPairsForModel(product.slug, groupedModels, { limit: 6 });
+  const popularComparisons = await getWhitelistPairLinksForModel(product.slug, 6);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
@@ -1003,7 +1001,7 @@ export default async function ModelPage({
                         <TableCell>
                           <div className="flex flex-col items-end gap-1.5">
                             {cp.providers.website && (() => {
-                              const outbound = resolveOutboundLink(cp.providers.website);
+                              const outbound = resolveOutboundLink(cp.providers.website, cp.providers.slug, affiliateConfig);
                               if (!outbound) return null;
                               return (
                                 <>
@@ -1212,7 +1210,7 @@ export default async function ModelPage({
                   <Card className="h-full hover:border-blue-400 hover:shadow-md transition-shadow">
                     <CardContent className="pt-5">
                       <div className="font-semibold">
-                        {formatModelName(pair.modelA.name)} vs {formatModelName(pair.modelB.name)}
+                        {pair.nameA} vs {pair.nameB}
                       </div>
                       <div className="text-sm text-blue-600 mt-1">
                         {isZh ? '对比 API 价格、月费与基准 →' : 'Compare API pricing & benchmarks →'}

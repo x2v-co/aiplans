@@ -31,7 +31,7 @@ import {
 import type { ApiPricingStats, FaqItem } from "@/lib/api-pricing-copy";
 import { modelFreshnessTime } from "@/lib/model-freshness";
 import { getProviderVisitRel, getProviderVisitUrl } from "@/lib/provider-links";
-import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink } from "@/lib/affiliate-links";
+import { AFFILIATE_LINK_REL, affiliateDisclosureText, resolveOutboundLink, type AffiliateConfig } from "@/lib/affiliate-links";
 import { formatModelName } from '@/lib/model-names';
 import { trackAnalyticsEvent } from '@/lib/analytics';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -57,15 +57,17 @@ function ProviderVisitLink({
   locale,
   coupons,
   modelSlug,
+  affiliateConfig,
 }: {
   provider: ApiPricingChannel['providers'];
   label: string;
   locale: string;
   coupons?: CouponOffer[];
   modelSlug?: string;
+  affiliateConfig?: AffiliateConfig;
 }) {
   const rawHref = getProviderVisitUrl(provider, 'api');
-  const outbound = resolveOutboundLink(rawHref, provider.slug);
+  const outbound = resolveOutboundLink(rawHref, provider.slug, affiliateConfig);
   const badge = (
     <CouponBadge
       coupons={coupons ?? []}
@@ -175,6 +177,7 @@ export default function ApiPricingView({
   couponByProvider,
   promoOnly = false,
   requestedAt,
+  affiliateConfig,
 }: {
   locale: string;
   /** Trimmed catalog from buildApiPricingPayload (lib/api-pricing-payload.ts). */
@@ -192,6 +195,8 @@ export default function ApiPricingView({
   promoOnly?: boolean;
   /** Request time. The offer mark must not read the browser clock. */
   requestedAt: string;
+  /** Server-resolved runtime affiliate URLs passed down for hydration parity. */
+  affiliateConfig?: AffiliateConfig;
 }) {
   const t = useTranslations('apiPricing');
   const isZh = locale === "zh";
@@ -733,6 +738,7 @@ export default function ApiPricingView({
                                       label={locale === 'zh' ? '访问' : 'Visit'}
                                       locale={locale}
                                       modelSlug={product.slug}
+                                      affiliateConfig={affiliateConfig}
                                       coupons={couponsFor(
                                         couponByProvider,
                                         chinaVersion.providers.slug,
@@ -831,6 +837,7 @@ export default function ApiPricingView({
                                       label={locale === 'zh' ? '访问' : 'Visit'}
                                       locale={locale}
                                       modelSlug={product.slug}
+                                      affiliateConfig={affiliateConfig}
                                       coupons={couponsFor(couponByProvider, cp.providers.slug)}
                                     />
                                   </TableCell>
