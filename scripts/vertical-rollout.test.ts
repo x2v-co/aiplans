@@ -157,7 +157,7 @@ test('rollout seeds repair missing/stale audited rows and pass the actual DB aud
         assert.equal(rows.length, 1);
         assert.equal(rows[0].price, price, `${item.slug}/${kind}`);
       }
-    } else if (item.kind === 'video-model' && item.usageRates?.length) {
+    } else if (['video-model', 'music-model'].includes(item.kind) && item.usageRates?.length) {
       assert.equal(usage.length, item.usageRates.length, item.slug);
       for (const rate of item.usageRates) {
         const rows = usage.filter(row => row.price_kind === rate.priceKind);
