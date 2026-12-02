@@ -27,7 +27,7 @@ jobs:
     # Build/verify on the same self-hosted runner that deploys, so this release
     # check consumes no GitHub-hosted (billable) minutes.
     runs-on: [self-hosted, planprice-production]
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
