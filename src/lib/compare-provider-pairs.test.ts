@@ -482,7 +482,7 @@ test('buildSitemap and submit-indexnow include whitelisted provider comparison p
   }
 
   // IndexNow integration
-  const dynamicPaths = buildDynamicComparisonPaths(products, []);
+  const dynamicPaths = await buildDynamicComparisonPaths(products, []);
   assert.ok(dynamicPaths.includes('/en/compare/providers/openrouter-vs-siliconflow'));
   assert.ok(dynamicPaths.includes('/zh/compare/providers/openrouter-vs-siliconflow'));
 

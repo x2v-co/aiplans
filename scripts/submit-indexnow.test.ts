@@ -144,7 +144,7 @@ test('collectIndexNowUrls appends dynamic model and subscription comparison pair
     } as ListedPlan,
   ];
 
-  const dynamicPaths = buildDynamicComparisonPaths(products, plans);
+  const dynamicPaths = await buildDynamicComparisonPaths(products, plans);
   assert.ok(dynamicPaths.includes('/en/compare/models/claude-opus-5-vs-gpt-6-astra'));
   assert.ok(dynamicPaths.includes('/zh/compare/models/claude-opus-5-vs-gpt-6-astra'));
   assert.ok(dynamicPaths.includes('/en/compare/providers/anthropic-vs-openai'));
