@@ -6,7 +6,7 @@ import { effectivePrice, type ScheduledChannelPrice } from '../../src/lib/effect
 import { limitedTimeOffer } from '../../src/lib/limited-time-offer';
 import {
   OPENROUTER_API, OPENROUTER_NOTE, OPENROUTER_SOURCE, PRODUCTION_SHAPED_DRY_RUN,
-  SEED_ID, TARGETS, VERIFIED_AT, VERTEX_SOURCE, productionShapedFixture,
+  GOOGLE_SOURCE, SEED_ID, TARGETS, VERIFIED_AT, VERTEX_VERIFIED_AT, VERTEX_SOURCE, productionShapedFixture,
   seedStepCounts, seedVertexCacheOrBatch, vertexCacheOrBatchSeedOptions,
 } from './catalog-2026-12-01-vertex-cache-or-batch';
 import { fakeSeedTx, type FakeRow } from './fake-seed-tx';
@@ -18,19 +18,24 @@ const prices = (row: FakeRow) => [row.input_price_per_1m, row.output_price_per_1
 const channelRow = (row: FakeRow) => row as FakeRow & ScheduledChannelPrice;
 const now = new Date('2026-12-01T12:41:00Z');
 
-test('dated manual seed has exactly the three verified identities and official evidence', () => {
+test('manual seed has the verified repair and copy identities and official evidence', () => {
   assert.equal(SEED_ID, 'catalog-2026-12-01-vertex-cache-or-batch');
-  assert.equal(VERIFIED_AT.toISOString(), '2026-12-01T00:00:00.000Z');
+  assert.equal(VERIFIED_AT.toISOString(), '2026-12-02T00:00:00.000Z');
+  assert.equal(VERTEX_VERIFIED_AT.toISOString(), '2026-12-01T00:00:00.000Z');
   assert.deepEqual(TARGETS, [
     { provider: 'vertex-ai', model: 'gemini-4-argon' },
     { provider: 'vertex-ai', model: 'gemini-4-carbon' },
     { provider: 'openrouter', model: 'gemini-4-carbon-batch' },
+    { provider: 'google', model: 'gemini-4-carbon' },
+    { provider: 'google', model: 'gemini-4-argon' },
   ]);
   assert.equal(VERTEX_SOURCE, 'https://cloud.google.com/model-garden/pricing');
   assert.equal(OPENROUTER_SOURCE, 'https://openrouter.ai/google/gemini-4-carbon%3Abatch');
   assert.equal(OPENROUTER_API, 'https://openrouter.ai/api/v1/models');
-  assert.match(OPENROUTER_NOTE, /Verified 2026-12-01.*\$1.*\$5.*\$0.05/);
-  assert.match(OPENROUTER_NOTE, /no cutoff/);
+  assert.match(OPENROUTER_NOTE, /Verified 2026-12-02.*\$2.*\$10.*\$0.10/);
+  assert.match(OPENROUTER_NOTE, /no published cutoff/);
+  assert.match(OPENROUTER_NOTE, /Google official Batch agrees/);
+  assert.ok(OPENROUTER_NOTE.includes(GOOGLE_SOURCE));
 });
 
 test('npm wiring and CLI preserve offline default, explicit rollback rehearsal, and opt-in commit', () => {
@@ -61,7 +66,10 @@ test('npm wiring and CLI preserve offline default, explicit rollback rehearsal, 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /OFFLINE fakeSeedTx rehearsal/);
     assert.match(result.stdout, /NOT a production dry-run/);
-    assert.match(result.stdout, /"api_channel_prices":\s*\{\s*"insert": 0,\s*"update": 3/);
+    assert.match(result.stdout, /"models":\s*\{\s*"insert": 0,\s*"update": 1/);
+    assert.match(result.stdout, /five existing channel updates and one model description update/);
+    assert.ok(result.stdout.includes(OPENROUTER_NOTE));
+    assert.match(result.stdout, /"api_channel_prices":\s*\{\s*"insert": 0,\s*"update": 5/);
   }
   const env = { ...process.env };
   delete env.DATABASE_URL;
@@ -81,10 +89,10 @@ test('preview is read-only; production-shaped writes repair cache and remove the
   assert.equal(f.writes(), 0);
   assert.deepEqual(f.data, before);
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), preview);
-  assert.equal(f.writes(), 3);
+  assert.equal(f.writes(), 6);
   assert.deepEqual(f.data.providers, before.providers);
-  assert.deepEqual(f.data.models, before.models);
-  assert.equal(f.data.api_channel_prices.length, 3);
+  assert.deepEqual(f.data.models.filter(row => row.slug !== 'gemini-4-carbon'), before.models.filter(row => row.slug !== 'gemini-4-carbon'));
+  assert.equal(f.data.api_channel_prices.length, 5);
   for (const index of [0, 1]) {
     const row = f.data.api_channel_prices[index];
     assert.deepEqual(prices(row), [4, 20, 0.2]);
@@ -94,17 +102,73 @@ test('preview is read-only; production-shaped writes repair cache and remove the
     ]);
   }
   const batch = f.data.api_channel_prices[2];
-  assert.deepEqual(prices(batch), [1, 5, 0.05]);
+  assert.deepEqual(prices(batch), [2, 10, 0.1]);
   for (const key of ['promo_ends_at', 'regular_input_price_per_1m', 'regular_output_price_per_1m', 'regular_cached_input_price_per_1m']) {
     assert.equal(batch[key], null, key);
   }
   assert.equal(batch.notes, `${before.api_channel_prices[2].notes}\n${OPENROUTER_NOTE}`);
-  for (const locale of ['en', 'zh']) for (const date of [now, new Date('2030-01-01T00:00:00Z')]) {
-    assert.deepEqual(prices(effectivePrice(channelRow(batch), date)), [1, 5, 0.05]);
+  const description = String(f.data.models[1].description);
+  assert.match(description, /The introductory period has ended/);
+  assert.match(description, /Official Google currently lists only the Standard price of input \$4 \/ output \$20 \/ cache \$0.20/);
+  assert.doesNotMatch(description, /Introductory Standard|through 2026-11-30|promo_ends_at|Pacific midnight|no timezone/);
+  for (const line of String(before.models[1].description).split('\n').filter(line =>
+    !line.includes('Introductory Standard') && !line.startsWith('Standard per 1M tokens:'))) {
+    assert.ok(description.includes(line), `retains ${line}`);
+  }
+  assert.match(description, /Fairwind remains the cyber-access program and is not the only access path/);
+  assert.match(description, /Verified 2026-12-02.*https:\/\/ai.google.dev\/gemini-api\/docs\/pricing/);
+  assert.match(description, /OpenRouter standard \(non-batch\).*\$4.*\$20.*\$0.20/);
+  for (const index of [3, 4]) {
+    const row = f.data.api_channel_prices[index];
+    const old = before.api_channel_prices[index];
+    const step = preview.find(step => step.target === `google/${index === 3 ? 'gemini-4-carbon' : 'gemini-4-argon'}`)!;
+    assert.deepEqual(Object.keys(step.changes), ['notes'], 'official Google price fields are never written');
+    for (const key of Object.keys(old).filter(key => key !== 'notes')) assert.deepEqual(row[key], old[key], key);
+    const notes = String(row.notes);
+    assert.match(notes, /The introductory period has ended/);
+    assert.match(notes, /Standard price of input \$4 \/ output \$20 \/ cache \$0.20/);
+    assert.match(notes, /Batch and Flex currently \$2\s*\/\s*\$10\s*\/\s*(?:cache )?\$0.10/);
+    assert.match(notes, /Priority currently \$7.20\s*\/\s*\$36\s*\/\s*(?:cache )?\$0.36/);
+    assert.doesNotMatch(notes, /Introductory Standard|through 2026-11-30|then \$2|->|promo_ends_at|Pacific midnight|no timezone/);
+    assert.match(notes, /Verified 2026-12-02/);
+    assert.match(notes, /(?:Implicit caching only|Cache is implicit only)/);
+  }
+  assert.ok(String(f.data.api_channel_prices[4].notes).includes(String(before.models[0].description)), 'keeps Argon AI Pro note');
+  for (const locale of ['en', 'zh']) for (const date of [new Date('2026-11-30T12:00:00Z'), now, new Date('2030-01-01T00:00:00Z')]) {
+    assert.deepEqual(prices(effectivePrice(channelRow(batch), date)), [2, 10, 0.1]);
     assert.equal(limitedTimeOffer(channelRow(batch), date, locale), null, `${locale} has no invented limited-time offer`);
   }
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
-  assert.equal(f.writes(), 3, 'idempotent rerun does not refresh timestamps or append notes');
+  assert.equal(f.writes(), 6, 'idempotent rerun does not refresh timestamps or append notes');
+});
+
+test('replaces the prior #405 OpenRouter note cleanly, including already-cleared schedules', async () => {
+  const f = fakeSeedTx(productionShapedFixture());
+  const batch = f.data.api_channel_prices[2];
+  Object.assign(batch, {
+    promo_ends_at: null, regular_input_price_per_1m: null, regular_output_price_per_1m: null,
+    regular_cached_input_price_per_1m: null,
+    notes: 'Keep original source.\nVerified 2026-12-01: OpenRouter google/gemini-4-carbon:batch currently lists input $1 / output $5 / cache-read $0.05 per 1M tokens. Sources: evening capture\nKeep other facts.',
+  });
+  await seedVertexCacheOrBatch(f.tx, true);
+  assert.deepEqual(prices(batch), [2, 10, 0.1]);
+  assert.equal(batch.notes, `Keep original source.\nKeep other facts.\n${OPENROUTER_NOTE}`);
+  assert.doesNotMatch(String(batch.notes), /Verified 2026-12-01|\$1 \/ output \$5/);
+  assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
+});
+
+test('only repairs an Argon model description when the same stale introductory sentences exist', async () => {
+  const f = fakeSeedTx(productionShapedFixture());
+  const argon = f.data.models[0];
+  const original = String(argon.description);
+  argon.description = `${original}\n${f.data.models[1].description}`;
+  const steps = await seedVertexCacheOrBatch(f.tx, true);
+  assert.equal(steps.filter(step => step.table === 'models').length, 2);
+  assert.ok(String(argon.description).includes(original));
+  assert.match(String(argon.description), /The introductory period has ended/);
+  assert.match(String(argon.description), /OpenRouter standard \(non-batch\) google\/gemini-4-argon/);
+  assert.doesNotMatch(String(argon.description), /through 2026-11-30|promo_ends_at/);
+  assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
 });
 
 test('materialized regular OpenRouter prices and existing Vertex cache schedules are also repaired', async () => {
@@ -116,20 +180,22 @@ test('materialized regular OpenRouter prices and existing Vertex cache schedules
   await seedVertexCacheOrBatch(f.tx, true);
   assert.deepEqual(prices(effectivePrice(channelRow(f.data.api_channel_prices[0]), now)), [4, 20, 0.2]);
   assert.deepEqual(prices(effectivePrice(channelRow(f.data.api_channel_prices[1]), now)), [4, 20, 0.2]);
-  assert.deepEqual(prices(effectivePrice(channelRow(f.data.api_channel_prices[2]), now)), [1, 5, 0.05]);
+  assert.deepEqual(prices(effectivePrice(channelRow(f.data.api_channel_prices[2]), now)), [2, 10, 0.1]);
   for (const row of f.data.api_channel_prices) {
     for (const key of Object.keys(row).filter(key => /price_per_1m$/.test(key))) {
       if (typeof row[key] === 'number') row[key] = String(row[key]);
     }
-    row.last_verified = VERIFIED_AT.toISOString();
+    if ([100, 101].includes(row.id)) row.last_verified = VERTEX_VERIFIED_AT.toISOString();
+    if (row.id === 102) row.last_verified = VERIFIED_AT.toISOString();
   }
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), [], 'postgres numeric strings remain idempotent');
-  assert.equal(f.writes(), 3);
+  assert.equal(f.writes(), 6);
 });
 
 test('Google-direct, OpenRouter Standard/Argon Batch, other providers, variants, descriptions and availability survive intact', async () => {
   const f = fakeSeedTx(productionShapedFixture());
-  f.data.providers.push({ id: 3, slug: 'google', type: 'official' }, { id: 4, slug: 'vercel', type: 'aggregator' });
+  f.data.providers.push({ id: 4, slug: 'vercel', type: 'aggregator' });
+  f.data.api_channel_prices = f.data.api_channel_prices.slice(0, 3);
   f.data.models.push({ id: 13, slug: 'gemini-4-argon-batch' });
   for (const model of f.data.models) model.description = 'Existing description';
   const base = { currency: 'USD', price_unit: 'per_1m_tokens', input_price_per_1m: 4, output_price_per_1m: 20,
@@ -150,7 +216,7 @@ test('Google-direct, OpenRouter Standard/Argon Batch, other providers, variants,
   }
   const before = structuredClone(f.data);
   const steps = await seedVertexCacheOrBatch(f.tx, true);
-  assert.deepEqual(seedStepCounts(steps), PRODUCTION_SHAPED_DRY_RUN);
+  assert.deepEqual(seedStepCounts(steps), { api_channel_prices: { insert: 0, update: 3 }, models: { insert: 0, update: 0 } });
   for (const table of Object.keys(f.data).filter(table => table !== 'api_channel_prices')) assert.deepEqual(f.data[table], before[table], table);
   assert.deepEqual(f.data.api_channel_prices.slice(3), neighbors);
   for (const [index, step] of steps.entries()) {
@@ -171,7 +237,7 @@ test('missing providers, models or channel rows are skipped without creating inv
     f.data[table].shift();
     const lengths = Object.fromEntries(Object.entries(f.data).map(([key, rows]) => [key, rows.length]));
     const steps = await seedVertexCacheOrBatch(f.tx, true);
-    assert.equal(steps.length, table === 'providers' ? 1 : 2, table);
+    assert.equal(steps.length, table === 'api_channel_prices' ? 5 : 4, table);
     assert.ok(steps.every(step => step.action === 'update'));
     assert.deepEqual(Object.fromEntries(Object.entries(f.data).map(([key, rows]) => [key, rows.length])), lengths);
   }
@@ -192,7 +258,7 @@ test('ambiguous identities and unexpected currency/unit fail before any writes',
   }
 });
 
-test('serializable offline rehearsal runs the three writes and rolls them back', async () => {
+test('serializable offline rehearsal runs all six writes and rolls them back', async () => {
   const f = fakeSeedTx(productionShapedFixture());
   const before = structuredClone(f.data);
   const sql = {
@@ -204,6 +270,6 @@ test('serializable offline rehearsal runs the three writes and rolls them back',
   };
   const steps = await runRehearsable(sql, false, tx => seedVertexCacheOrBatch(tx, true));
   assert.deepEqual(seedStepCounts(steps), PRODUCTION_SHAPED_DRY_RUN);
-  assert.equal(f.writes(), 3);
+  assert.equal(f.writes(), 6);
   assert.deepEqual(f.data, before);
 });
