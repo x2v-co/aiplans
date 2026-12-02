@@ -9,6 +9,24 @@ import { NonLlmCatalog, NonLlmFacts } from '../components/non-llm-catalog';
 
 const item = (slug: string) => NON_LLM_CATALOG.find(entry => entry.slug === slug)!;
 
+test('Live-1.1 API rates and Realtime-2 lifecycle render in both locales', () => {
+  const live = item('gpt-live-1.1');
+  assert.deepEqual(live.access, ['api']);
+  assert.equal(live.pricingUnit, 'per_minute');
+  for (const locale of ['en', 'zh']) {
+    const html = renderToStaticMarkup(createElement(NonLlmFacts, { item: live, locale }));
+    assert.match(html, /\$0.05/);
+    assert.match(html, /\$0.02/);
+    assert.match(html, locale === 'zh' ? /待机/ : /Standby/);
+    assert.match(html, /developers.openai.com\/api\/docs\/pricing/);
+    assert.doesNotMatch(html, /No API|ChatGPT Voice|subscription_only/);
+    const realtime = renderToStaticMarkup(createElement(NonLlmFacts, { item: item('gpt-realtime-2'), locale }));
+    assert.match(realtime, /2026-12-01/);
+    assert.match(realtime, /2027-06-01/);
+    assert.match(realtime, /gpt-realtime-2.1/);
+  }
+});
+
 test('verified tariffs retain their actual units, aliases and lifecycle dates', () => {
   assert.deepEqual(item('grok-voice-3.0').usageRates?.map(rate => [rate.unit, rate.price]), [['minute', 0.08], ['per_1m_characters', 15]]);
   assert.match(item('grok-voice-3.0').notes!, /grok-voice-latest → grok-voice-3.0/);

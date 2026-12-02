@@ -16,6 +16,7 @@ test('all audit batches match exact production slugs without conflating snapshot
     '2027-04-01': ['gpt-5.1','gpt-5.3-codex','gpt-5.4-nano'],
     '2027-01-06': ['tts-1','tts-1-hd'],
     '2027-02-26': ['gpt-4o-transcribe','gpt-4o-mini-transcribe'],
+    '2027-06-01': ['gpt-live-1', 'gpt-realtime-2'],
   };
   for (const [date, slugs] of Object.entries(batches)) {
     const plan = planOpenAIShutdowns(rowsFor(slugs));
@@ -24,6 +25,14 @@ test('all audit batches match exact production slugs without conflating snapshot
   }
   const plan = planOpenAIShutdowns(rowsFor(['gpt-4o','gpt-4o-2024-05-13']));
   assert.deepEqual(plan.updates.map(update => update.to.shutdown_date).sort(), ['2026-10-23','2027-01-14']);
+});
+
+test('December 1 upcoming voice notices carry the official replacements and source', () => {
+  const plan = planOpenAIShutdowns(rowsFor(['gpt-live-1', 'gpt-realtime-2']));
+  assert.deepEqual(plan.updates.map(row => [row.slug, row.to.deprecated_at, row.to.shutdown_date, row.to.replacement_model, row.to.deprecation_source_url]), [
+    ['gpt-live-1', '2026-12-01', '2027-06-01', 'gpt-live-1.1', 'https://developers.openai.com/api/docs/deprecations'],
+    ['gpt-realtime-2', '2026-12-01', '2027-06-01', 'gpt-realtime-2.1', 'https://developers.openai.com/api/docs/deprecations'],
+  ]);
 });
 
 test('exact slug matching reports absent models; o4-mini -high/-batch follow o4-mini', () => {

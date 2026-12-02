@@ -1,4 +1,5 @@
 import type { AiCatalogItem } from './ai-vertical-catalog';
+import { GPT_LIVE_1_1202 } from './catalog-2026-12-02-openai-sol-live-realtime';
 
 /** Intel 11-05 P1-2 voice rows. Every price re-read on the official page on 2026-11-05 (SGT). */
 export const VERIFIED_1105 = '2026-11-05';
@@ -45,10 +46,7 @@ function openaiVoiceDeprecation(announced: string, shutdown: string, replacement
 }
 
 export const OPENAI_VOICE_1105: AiCatalogItem[] = [
-  voice('gpt-live-1', 'gpt-live-1', 'OpenAI', 'openai', false, {
-    ...perMinute(0.05, 'speech_to_speech'), capabilities: ['realtime voice', 'speech-to-speech'], inputModalities: ['audio', 'text'], outputModalities: ['audio', 'text'],
-    bestFor: 'OpenAI API realtime voice model (distinct from the ChatGPT-only GPT-Live-1.1).',
-  }),
+  GPT_LIVE_1_1202,
   voice('gpt-transcribe', 'gpt-transcribe', 'OpenAI', 'openai', true, perMinute(0.0045, 'transcription_batch')),
   voice('gpt-4o-transcribe', 'gpt-4o-transcribe', 'OpenAI', 'openai', true, {
     pricing: '$2.50/M audio input tokens; $10.00/M output tokens; ≈$0.006/minute', unit: 'per_1m_tokens', pricingUnit: 'per_1m_tokens',

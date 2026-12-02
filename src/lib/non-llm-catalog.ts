@@ -1,4 +1,5 @@
 import type { AiCatalogItem } from './ai-vertical-catalog';
+import { GPT_LIVE_11_1202, GPT_REALTIME_2_1202 } from './catalog-2026-12-02-openai-sol-live-realtime';
 
 // Source: /workspace/aiplans-gaps-facts.md, verified 2026-10-15.
 const verified = { deferredDbSeed: true, lastVerified: '2026-10-15', verifiedAt: '2026-10-15', currency: 'USD' };
@@ -106,11 +107,11 @@ export const MOONDREAM_SHUTDOWN = {
 };
 
 const chatgptReleaseNotes = 'https://help.openai.com/en/articles/6825453-chatgpt-release-notes';
-// ChatGPT release notes (checked 2026-10-16): GPT-Live-1.1 and 1.1 Quip (mini) rolling out in ChatGPT Voice; no API or API price published.
-function gptLive(quip: boolean): AiCatalogItem {
+// Quip retains its 2026-10-16 ChatGPT-only evidence; no Quip API quote in the 2026-12-02 pricing/deprecations snapshots.
+function gptLiveQuip(): AiCatalogItem {
   return {
     deferredDbSeed: true, lastVerified: '2026-10-16', verifiedAt: '2026-10-16', currency: 'USD',
-    kind: 'voice-model', slug: quip ? 'gpt-live-1.1-quip' : 'gpt-live-1.1', name: quip ? 'GPT-Live-1.1 Quip' : 'GPT-Live-1.1',
+    kind: 'voice-model', slug: 'gpt-live-1.1-quip', name: 'GPT-Live-1.1 Quip',
     provider: 'OpenAI', providerSlug: 'openai', modelCategory: 'speech', status: 'available', releasedAt: '2026-10-16',
     pricing: 'No API. Available in ChatGPT Voice (included with ChatGPT plans; plan Voice limits apply).',
     unit: 'subscription', pricingUnit: 'subscription_only', billingUnit: 'subscription_included',
@@ -118,14 +119,14 @@ function gptLive(quip: boolean): AiCatalogItem {
     inputModalities: ['audio', 'text'], outputModalities: ['audio', 'text'], access: ['consumer-app'],
     accessNote: 'No API: ChatGPT Voice only. OpenAI has not published an API model or API price.',
     capabilities: ['speech-to-speech', 'voice assistant'],
-    bestFor: quip ? 'Mini GPT-Live voice model in ChatGPT Voice.' : 'Real-time voice conversations in ChatGPT Voice.',
-    notes: (quip ? 'Mini version of GPT-Live-1.1. ' : '') + 'Rolling out in ChatGPT Voice with new Live voices (French, German, Hindi, Japanese, Korean, Mexican Spanish, plus Bubbie in English). No API.',
+    bestFor: 'Mini GPT-Live voice model in ChatGPT Voice.',
+    notes: 'Mini version of GPT-Live-1.1. ' + 'Rolling out in ChatGPT Voice with new Live voices (French, German, Hindi, Japanese, Korean, Mexican Spanish, plus Bubbie in English). No API.',
     url: chatgptReleaseNotes, sourceUrls: [{ label: 'ChatGPT release notes', url: chatgptReleaseNotes, publisher: 'OpenAI' }],
   };
 }
 
 export const NON_LLM_CATALOG: AiCatalogItem[] = [
-  gptLive(false), gptLive(true), voice('3.0'), voice('2.0'), transcription('2.0'), transcription('1.0'), jev('1.14.0'), jev('1.13.0'), image(false), image(true),
+  GPT_LIVE_11_1202, gptLiveQuip(), GPT_REALTIME_2_1202, voice('3.0'), voice('2.0'), transcription('2.0'), transcription('1.0'), jev('1.14.0'), jev('1.13.0'), image(false), image(true),
   {
     ...verified, ...MOONDREAM_SHUTDOWN, kind: 'image-model', slug: 'moondream-cloud', name: 'Moondream Cloud (vision lifecycle note)',
     provider: 'Moondream', providerSlug: 'moondream', modelCategory: 'image', status: 'deprecated',
