@@ -471,6 +471,7 @@ test('buildSitemap includes whitelisted A vs B comparison pages with priority 0.
     '@/lib/quota/estimates': { quotaChanges: () => [] },
     '@/lib/grouped-products': { getGroupedProducts: async () => [modelA, modelB] },
     '@/lib/compare-model-pairs': comparePairs,
+    '@/lib/compare-provider-pairs': { generateWhitelistProviderPairs: () => [] },
     '@/lib/plans': { getPlans: async () => [] },
   });
 

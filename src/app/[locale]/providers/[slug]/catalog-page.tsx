@@ -56,6 +56,8 @@ import {
 } from '@/lib/data-trust';
 import { buildProviderPricingCopy } from '@/lib/pricing-seo';
 import { getProviderSeoPlans } from '@/lib/pricing-seo-data';
+import { FeaturedProviderPairs } from '@/components/featured-provider-pairs';
+import { getCachedWhitelistProviderPairsForProvider } from '@/lib/compare-provider-pairs-cache';
 
 
 export async function generateMetadata({
@@ -111,10 +113,11 @@ export default async function ProviderPage({
   const { provider, models, plans, comparisons } = data;
   const searchProfile = providerSearchProfile(providerSlug, provider.name, locale === 'zh' ? 'zh' : 'en');
   const now = new Date();
-  const [apiModels, t, quotaEstimates] = await Promise.all([
+  const [apiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
     getGroupedProducts(null, provider.id, now),
     getTranslations({ locale, namespace: 'providerPage' }),
     getVerifiedQuotaEstimates(plans.map(plan => plan.slug)),
+    getCachedWhitelistProviderPairsForProvider(providerSlug, 6),
   ]);
   const providerCoupons = couponByProvider[providerSlug] ?? [];
   const guideSlug = guideForProviderSlug(providerSlug);
@@ -570,6 +573,15 @@ export default async function ProviderPage({
               {isZh ? '阅读完整指南 →' : 'Read the full guide →'}
             </Link>
           </section>
+        )}
+
+        {/* Popular API Provider Comparisons (authoritative cached whitelist only) */}
+        {providerComparePairs.length > 0 && (
+          <FeaturedProviderPairs
+            locale={locale}
+            pairs={providerComparePairs}
+            heading={isZh ? `${provider.name} 热门渠道对比` : `Popular ${provider.name} provider comparisons`}
+          />
         )}
 
         {/* Models Section */}

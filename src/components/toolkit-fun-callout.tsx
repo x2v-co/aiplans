@@ -11,6 +11,7 @@ export interface ToolkitFunCalloutProps {
   locale: string;
   monthlyInputCostUsd?: number | null;
   modelSlug?: string | null;
+  modelName?: string | null;
   className?: string;
 }
 
@@ -25,10 +26,11 @@ export function ToolkitFunCallout({
   locale,
   monthlyInputCostUsd,
   modelSlug,
+  modelName,
   className = '',
 }: ToolkitFunCalloutProps) {
-  const href = buildToolkitFunUrl(variant);
-  const copy = getToolkitFunCopy(variant, locale, monthlyInputCostUsd);
+  const href = buildToolkitFunUrl(variant, variant === 'model' ? modelSlug : undefined);
+  const copy = getToolkitFunCopy(variant, locale, monthlyInputCostUsd, modelName);
   const dataset = toolkitFunDataset(variant, modelSlug);
 
   return (

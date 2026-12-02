@@ -13,6 +13,7 @@ import { getVerifiedQuotaEstimates } from '@/lib/quota/data';
 import { quotaChanges } from '@/lib/quota/estimates';
 import { getGroupedProducts, type GroupedProduct } from '@/lib/grouped-products';
 import { generateWhitelistModelPairs } from '@/lib/compare-model-pairs';
+import { generateWhitelistProviderPairs } from '@/lib/compare-provider-pairs';
 import { getPlans, type ListedPlan } from '@/lib/plans';
 import { generateWhitelistPlanPairs } from '@/lib/compare-plan-pairs';
 
@@ -92,6 +93,7 @@ export async function buildSitemap(
     }
   }
   // Provider pages have useful content with plans or available API pricing.
+  const providerUpdatedBySlug = new Map<string, Date>();
   try {
     const providers = await sql<Array<{ slug: string | null; updated_at: Date | string | null }>>`
       SELECT slug, updated_at FROM providers
@@ -104,6 +106,9 @@ export async function buildSitemap(
     for (const p of providers) {
       if (!p.slug) continue;
       const lastMod = p.updated_at ? new Date(p.updated_at) : now;
+      if (p.updated_at && Number.isFinite(lastMod.getTime())) {
+        providerUpdatedBySlug.set(p.slug, lastMod);
+      }
       for (const locale of LOCALES) {
         urls.push({
           url: `${BASE_URL}/${locale}/providers/${p.slug}`,
@@ -153,7 +158,7 @@ export async function buildSitemap(
     console.error('sitemap: failed to query SEO index catalog', err);
   }
 
-  // Programmatic high-intent A vs B model comparison pages (canonical alphabetical pairs).
+  // Programmatic high-intent A vs B model & provider comparison pages (canonical alphabetical pairs).
   try {
     const products = groupedProductsRows ?? await getGroupedProducts('llm', undefined, now);
     const pairs = generateWhitelistModelPairs(products);
@@ -176,9 +181,37 @@ export async function buildSitemap(
         });
       }
     }
+
+    const providerPairs = generateWhitelistProviderPairs(products);
+    for (const pair of providerPairs) {
+      const lastMod = latestPairLastModified(
+        pair.slugA,
+        pair.slugB,
+        providerUpdatedBySlug,
+        typeof pair.providerA.provider.last_verified === 'string'
+          ? pair.providerA.provider.last_verified
+          : pair.providerA.provider.last_verified instanceof Date
+            ? pair.providerA.provider.last_verified.toISOString()
+            : null,
+        typeof pair.providerB.provider.last_verified === 'string'
+          ? pair.providerB.provider.last_verified
+          : pair.providerB.provider.last_verified instanceof Date
+            ? pair.providerB.provider.last_verified.toISOString()
+            : null,
+        fallbackDate,
+      );
+      for (const locale of LOCALES) {
+        urls.push({
+          url: `${BASE_URL}/${locale}/compare/providers/${pair.pairSlug}`,
+          lastModified: lastMod,
+          changeFrequency: 'weekly',
+          priority: 0.74,
+        });
+      }
+    }
   } catch (err) {
     if (strict) throw err;
-    console.error('sitemap: failed to build model comparison pair URLs', err);
+    console.error('sitemap: failed to build model/provider comparison pair URLs', err);
   }
 
   // Programmatic high-intent subscription plan A vs B comparison pages.

@@ -40,7 +40,7 @@ test('announced reference prices cannot become cheapest rates, cache FAQs, or st
     providers: { name: 'Google', type: 'producer' },
   };
   for (const locale of ['en', 'zh'] as const) {
-    const pricing = buildModelPricingSeo(announcedModel, [reference], locale);
+    const pricing = buildModelPricingSeo(announcedModel, [reference], locale, new Date('2026-10-29'));
     assert.deepEqual(pricing.channels, []);
     assert.deepEqual(pricing.pricedChannels, []);
     assert.deepEqual(pricing.tableChannels, []);
@@ -53,7 +53,7 @@ test('announced reference prices cannot become cheapest rates, cache FAQs, or st
     PAYG_MIXES[0], { asOf: new Date('2026-10-29') }), { status: 'skipped', reason: 'channel unavailable' });
   assert.equal(retainManualUnavailable({ ...reference, is_available: true }, reference).is_available, false);
   const live = { ...carbonChannelRow(7, 10), id: 31, providers: { name: 'Google', type: 'producer' } };
-  const priced = buildModelPricingSeo(carbonModelRow(7), [live], 'en');
+  const priced = buildModelPricingSeo(carbonModelRow(7), [live], 'en', new Date('2026-10-29'));
   assert.equal(priced.channels.length, 1);
   assert.equal(priced.cheapest?.input_price_per_1m, 2);
 });

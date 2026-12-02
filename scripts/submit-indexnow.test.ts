@@ -144,9 +144,11 @@ test('collectIndexNowUrls appends dynamic model and subscription comparison pair
     } as ListedPlan,
   ];
 
-  const dynamicPaths = buildDynamicComparisonPaths(products, plans);
+  const dynamicPaths = await buildDynamicComparisonPaths(products, plans);
   assert.ok(dynamicPaths.includes('/en/compare/models/claude-opus-5-vs-gpt-6-astra'));
   assert.ok(dynamicPaths.includes('/zh/compare/models/claude-opus-5-vs-gpt-6-astra'));
+  assert.ok(dynamicPaths.includes('/en/compare/providers/anthropic-vs-openai'));
+  assert.ok(dynamicPaths.includes('/zh/compare/providers/anthropic-vs-openai'));
   assert.ok(dynamicPaths.includes('/en/compare/subscriptions/chatgpt-plus-vs-claude-pro'));
   assert.ok(dynamicPaths.includes('/zh/compare/subscriptions/chatgpt-plus-vs-claude-pro'));
 
@@ -154,5 +156,6 @@ test('collectIndexNowUrls appends dynamic model and subscription comparison pair
   assert.ok(urls.includes('https://aiplans.dev/zh/guides/llm-document-parsing-token-cost'));
   assert.ok(urls.includes('https://aiplans.dev/zh/calculator/rag-document-qa'));
   assert.ok(urls.includes('https://aiplans.dev/zh/compare/models/claude-opus-5-vs-gpt-6-astra'));
+  assert.ok(urls.includes('https://aiplans.dev/zh/compare/providers/anthropic-vs-openai'));
   assert.ok(urls.includes('https://aiplans.dev/zh/compare/subscriptions/chatgpt-plus-vs-claude-pro'));
 });

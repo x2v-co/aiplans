@@ -7,6 +7,8 @@ import type { Metadata } from "next";
 import { computeApiPricingStats } from "@/lib/api-pricing-copy";
 import ApiPricingView from "./api-pricing-view";
 import { ToolApiPricingSection } from "@/components/tool-api-pricing-section";
+import { FeaturedProviderPairs } from "@/components/featured-provider-pairs";
+import { getCachedWhitelistProviderPairs } from "@/lib/compare-provider-pairs-cache";
 import { buildApiPricingPayload } from "@/lib/api-pricing-payload";
 import { getServerAffiliateConfig } from "@/lib/affiliate-links";
 
@@ -53,9 +55,10 @@ export default async function ApiPricingPage({
   const { locale } = await params;
   const { q, sort, order, china, region, channel, promo } = await searchParams;
   const now = new Date();
-  const [{ products, updatedAt }, couponByProvider] = await Promise.all([
+  const [{ products, updatedAt }, couponByProvider, featuredProviderPairs] = await Promise.all([
     getApiPricingSeoData(),
     getActiveCouponMap('api'),
+    getCachedWhitelistProviderPairs(9),
   ]);
   const { models: listedProducts, filtered: promoOnly } = applyPromoFilter(products, promo, now);
 
@@ -124,6 +127,11 @@ export default async function ApiPricingPage({
         affiliateConfig={getServerAffiliateConfig()}
       />
       <ToolApiPricingSection locale={locale} />
+      {featuredProviderPairs.length > 0 && (
+        <div className="container mx-auto max-w-6xl px-4 pb-12">
+          <FeaturedProviderPairs locale={locale} pairs={featuredProviderPairs} className="mt-2" />
+        </div>
+      )}
     </>
   );
 }

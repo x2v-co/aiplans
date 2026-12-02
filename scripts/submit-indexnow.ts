@@ -1,6 +1,4 @@
 import { pathToFileURL } from 'node:url';
-import { generateWhitelistModelPairs } from '../src/lib/compare-model-pairs';
-import { generateWhitelistPlanPairs } from '../src/lib/compare-plan-pairs';
 import type { GroupedProduct } from '../src/lib/grouped-products';
 import type { ListedPlan } from '../src/lib/plans';
 
@@ -71,15 +69,30 @@ export function normalizeIndexNowUrl(value: string): string {
   return url.toString();
 }
 
-export function buildDynamicComparisonPaths(
+export async function buildDynamicComparisonPaths(
   products: GroupedProduct[],
   plans: readonly ListedPlan[],
-): string[] {
+): Promise<string[]> {
+  const [
+    { generateWhitelistModelPairs },
+    { generateWhitelistProviderPairs },
+    { generateWhitelistPlanPairs },
+  ] = await Promise.all([
+    import('../src/lib/compare-model-pairs'),
+    import('../src/lib/compare-provider-pairs'),
+    import('../src/lib/compare-plan-pairs'),
+  ]);
   const paths: string[] = [];
 
   for (const pair of generateWhitelistModelPairs(products)) {
     for (const locale of LOCALES) {
       paths.push(`/${locale}/compare/models/${pair.pairSlug}`);
+    }
+  }
+
+  for (const pair of generateWhitelistProviderPairs(products)) {
+    for (const locale of LOCALES) {
+      paths.push(`/${locale}/compare/providers/${pair.pairSlug}`);
     }
   }
 
@@ -106,7 +119,7 @@ export async function collectIndexNowUrls(options?: {
 
   let dynamicPaths: string[] = [];
   if (options?.products || options?.plans) {
-    dynamicPaths = buildDynamicComparisonPaths(options.products ?? [], options.plans ?? []);
+    dynamicPaths = await buildDynamicComparisonPaths(options.products ?? [], options.plans ?? []);
   } else if (options?.includeDynamicFromDb !== false && process.env.DATABASE_URL) {
     options?.onDbUsed?.();
     try {
@@ -118,7 +131,7 @@ export async function collectIndexNowUrls(options?: {
         getGroupedProducts('llm'),
         getPlans({ includeModels: true }),
       ]);
-      dynamicPaths = buildDynamicComparisonPaths(products, plans);
+      dynamicPaths = await buildDynamicComparisonPaths(products, plans);
     } catch (err) {
       console.warn('IndexNow: skipping dynamic DB comparison pairs:', err instanceof Error ? err.message : err);
     }
