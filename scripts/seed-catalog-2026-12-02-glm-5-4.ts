@@ -35,7 +35,7 @@ async function main() {
     console.log('OFFLINE fakeSeedTx rehearsal: simulated writes rolled back; no database connection or constraint validation. NOT a production dry-run.');
     console.log(JSON.stringify(seedStepCounts(steps), null, 2));
   }
-  console.log('Expectation only: three existing providers, GLM-5.4 absent. Not measured against production. Manual catalog seed, open-only; do not apply until the operator says 「批准 apply seed」.');
+  console.log('Expectation only: five existing providers, GLM-5.4 absent: 1 model / 5 channels / 9 upstream variants. Not measured against production. Manual catalog seed, open-only; do not apply until the operator says 「批准 apply seed」.');
   console.log(JSON.stringify(EXPECTED_NEW_MODEL_COUNTS, null, 2));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
