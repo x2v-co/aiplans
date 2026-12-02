@@ -29,7 +29,7 @@ export function ToolkitFunCallout({
   modelName,
   className = '',
 }: ToolkitFunCalloutProps) {
-  const href = buildToolkitFunUrl(variant, modelSlug);
+  const href = buildToolkitFunUrl(variant, variant === 'model' ? modelSlug : undefined);
   const copy = getToolkitFunCopy(variant, locale, monthlyInputCostUsd, modelName);
   const dataset = toolkitFunDataset(variant, modelSlug);
 

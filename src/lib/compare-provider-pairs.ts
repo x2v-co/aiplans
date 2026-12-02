@@ -366,8 +366,15 @@ export function buildProviderCatalog(
     // Require at least one standard PAID token-priced model to qualify.
     if (paidQuotes.length === 0) continue;
 
-    const cheapestPaidQuote = [...paidQuotes].sort(
-      (a, b) => a.blendedUsdPer1M - b.blendedUsdPer1M || a.inputUsdPer1M - b.inputUsdPer1M,
+    const twoWayPaidQuotes = paidQuotes.filter(
+      (q) => q.inputUsdPer1M > 0 && q.outputUsdPer1M > 0,
+    );
+    const cheapestPool = twoWayPaidQuotes.length > 0 ? twoWayPaidQuotes : paidQuotes;
+    const cheapestPaidQuote = [...cheapestPool].sort(
+      (a, b) =>
+        a.blendedUsdPer1M - b.blendedUsdPer1M
+        || a.inputUsdPer1M - b.inputUsdPer1M
+        || compareSlugOrder(a.modelSlug, b.modelSlug),
     )[0] ?? null;
 
     const inputValues = paidQuotes.map((q) => q.inputUsdPer1M);
@@ -395,8 +402,8 @@ export function buildProviderCatalog(
       paidModelCount: paidQuotes.length,
       freeModelCount: freeQuotes.length,
       cheapestPaidQuote,
-      cheapestInputUsd: Math.min(...inputValues),
-      cheapestOutputUsd: Math.min(...outputValues),
+      cheapestInputUsd: cheapestPaidQuote?.inputUsdPer1M ?? null,
+      cheapestOutputUsd: cheapestPaidQuote?.outputUsdPer1M ?? null,
       medianInputUsd: median(inputValues),
       medianOutputUsd: median(outputValues),
       primaryCurrency,
@@ -470,7 +477,11 @@ const PROVIDER_SLOT_RULES: readonly ProviderSlotRule[] = [
   { id: 'deepseek', exactSlugs: ['deepseek'] },
   { id: 'openai', exactSlugs: ['openai'] },
   { id: 'anthropic', exactSlugs: ['anthropic'] },
-  { id: 'google', exactSlugs: ['google', 'google-ai', 'gemini'] },
+  {
+    id: 'google',
+    exactSlugs: ['google-gemini', 'google', 'google-ai', 'gemini'],
+    match: (e) => e.slug.toLowerCase().includes('gemini'),
+  },
   {
     id: 'together',
     exactSlugs: ['together-ai', 'together'],
@@ -542,9 +553,16 @@ function resolveProviderSlot(
   catalog: ReadonlyMap<string, ProviderCatalogEntry>,
 ): ProviderCatalogEntry | undefined {
   const entries = [...catalog.values()];
-  for (const exact of rule.exactSlugs) {
-    const found = entries.find((entry) => entry.slug.toLowerCase() === exact);
-    if (found) return found;
+  const exactRank = new Map(rule.exactSlugs.map((slug, idx) => [slug, idx]));
+  const exactMatches = entries.filter((entry) => exactRank.has(entry.slug.toLowerCase()));
+  if (exactMatches.length > 0) {
+    exactMatches.sort(
+      (a, b) =>
+        b.paidModelCount - a.paidModelCount
+        || (exactRank.get(a.slug.toLowerCase()) ?? 999) - (exactRank.get(b.slug.toLowerCase()) ?? 999)
+        || compareSlugOrder(a.slug, b.slug),
+    );
+    return exactMatches[0];
   }
   if (rule.match) {
     const matches = entries

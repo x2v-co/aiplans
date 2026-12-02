@@ -491,6 +491,104 @@ test('buildSitemap and submit-indexnow include whitelisted provider comparison p
   assert.ok(indexNowUrls.includes('https://aiplans.dev/zh/compare/providers/openrouter-vs-siliconflow'));
 });
 
+test('resolveProviderSlot matches google-gemini and selects the highest paidModelCount sibling across exactSlugs', () => {
+  const models: GroupedProduct[] = [
+    // 10 paid models on `seed`, only 1 legacy paid model on `volcengine`, plus `google-gemini`, `openai`, `anthropic`
+    ...Array.from({ length: 10 }, (_, idx) =>
+      makeProduct({
+        id: 500 + idx,
+        slug: `seed-model-${idx + 1}`,
+        name: `Seed Model ${idx + 1}`,
+        channels: [
+          { id: 5000 + idx, providerSlug: 'seed', providerName: 'Volcengine Seed', type: 'cloud', region: 'china', currency: 'CNY', input: 2 + idx * 0.1, output: 6 + idx * 0.2 },
+          ...(idx === 0
+            ? [
+                { id: 6001, providerSlug: 'volcengine', providerName: 'Volcengine Legacy', type: 'cloud' as const, region: 'china' as const, currency: 'CNY' as const, input: 3, output: 9 },
+                { id: 6002, providerSlug: 'siliconflow', providerName: 'SiliconFlow', type: 'aggregator' as const, region: 'china' as const, currency: 'CNY' as const, input: 2, output: 8 },
+              ]
+            : []),
+        ],
+      }),
+    ),
+    makeProduct({
+      id: 520,
+      slug: 'gemini-2.5-pro',
+      name: 'Gemini 2.5 Pro',
+      channels: [
+        { id: 6010, providerSlug: 'google-gemini', providerName: 'Google Gemini', type: 'official', region: 'global', input: 1.25, output: 10 },
+        { id: 6011, providerSlug: 'vertex-ai', providerName: 'Google Vertex AI', type: 'cloud', region: 'global', input: 1.25, output: 10 },
+      ],
+    }),
+    makeProduct({
+      id: 521,
+      slug: 'gpt-5',
+      name: 'GPT-5',
+      channels: [
+        { id: 6012, providerSlug: 'openai', providerName: 'OpenAI', type: 'official', region: 'global', input: 5, output: 15 },
+      ],
+    }),
+    makeProduct({
+      id: 522,
+      slug: 'claude-opus-4-6',
+      name: 'Claude Opus 4.6',
+      channels: [
+        { id: 6013, providerSlug: 'anthropic', providerName: 'Anthropic', type: 'official', region: 'global', input: 15, output: 75 },
+      ],
+    }),
+  ];
+
+  const pairs = generateWhitelistProviderPairs(models);
+  const slugs = new Set(pairs.map((p) => p.pairSlug));
+  assert.ok(slugs.has('google-gemini-vs-openai'), 'google-gemini must match google slot and pair with openai');
+  assert.ok(slugs.has('anthropic-vs-google-gemini'), 'google-gemini must pair with anthropic');
+  assert.ok(slugs.has('google-gemini-vs-vertex-ai'), 'google-gemini must pair with vertex-ai');
+  assert.ok(slugs.has('seed-vs-siliconflow'), 'seed (10 models) must beat legacy volcengine (1 model) for the volcengine slot');
+  assert.ok(
+    pairs.find((p) => p.pairSlug === 'seed-vs-siliconflow')!.intentScore
+      > (pairs.find((p) => p.pairSlug === 'siliconflow-vs-volcengine')?.intentScore ?? 0),
+    'seed-vs-siliconflow should outrank any backfill legacy volcengine pair',
+  );
+});
+
+test('cheapestPaidQuote comes from a single two-way paid model and ignores $0.04/$0 anomalies', () => {
+  const products: GroupedProduct[] = [
+    // Anomalous one-sided $0.04 / $0 model on OpenRouter
+    makeProduct({
+      id: 701,
+      slug: 'weird-zero-output',
+      name: 'Weird Zero Output',
+      channels: [
+        { id: 7001, providerSlug: 'openrouter', providerName: 'OpenRouter', type: 'aggregator', input: 0.04, output: 0 },
+      ],
+    }),
+    // Lower input ($0.20) but expensive output ($5.00) -> blended = 0.2*0.8 + 5*0.2 = 1.16
+    makeProduct({
+      id: 702,
+      slug: 'high-output-model',
+      name: 'High Output Model',
+      channels: [
+        { id: 7002, providerSlug: 'openrouter', providerName: 'OpenRouter', type: 'aggregator', input: 0.2, output: 5.0 },
+      ],
+    }),
+    // True lowest blended two-way paid model: $0.50 / $1.00 -> blended = 0.5*0.8 + 1*0.2 = 0.60
+    makeProduct({
+      id: 703,
+      slug: 'balanced-cheap-model',
+      name: 'Balanced Cheap Model',
+      channels: [
+        { id: 7003, providerSlug: 'openrouter', providerName: 'OpenRouter', type: 'aggregator', input: 0.5, output: 1.0 },
+      ],
+    }),
+  ];
+
+  const catalog = buildProviderCatalog(products);
+  const or = catalog.get('openrouter')!;
+  assert.equal(or.cheapestPaidQuote?.modelSlug, 'balanced-cheap-model');
+  // Must come from the exact same single model (never stitched $0.04 / $0 or $0.20 / $1.00)
+  assert.equal(or.cheapestInputUsd, 0.5);
+  assert.equal(or.cheapestOutputUsd, 1.0);
+});
+
 test('price-index share helpers generate truncated OG cards, Markdown citation snippets, and X intent links', () => {
   const snapshot: PriceIndexSnapshot = {
     modelCount: 312,
@@ -498,6 +596,16 @@ test('price-index share helpers generate truncated OG cards, Markdown citation s
     providerCount: 38,
     verifiedAt: '2026-12-01T08:00:00.000Z',
     cheapestPaidModels: [
+      {
+        modelName: 'Tiny Micro LLM',
+        modelSlug: 'tiny-micro-llm',
+        providerName: 'OpenRouter',
+        providerSlug: 'openrouter',
+        inputPrice: 0.005,
+        outputPrice: 0.015,
+        currency: 'USD',
+        inputUsd: 0.005,
+      },
       {
         modelName: 'DeepSeek V3',
         modelSlug: 'deepseek-v3',
@@ -541,6 +649,7 @@ test('price-index share helpers generate truncated OG cards, Markdown citation s
 
     const md = buildPriceIndexMarkdownSummary(snapshot, locale);
     assert.match(md, new RegExp(`https://aiplans\\.dev/${locale}/reports/api-price-index`));
+    assert.match(md, /0\.0050/);
     assert.match(md, /DeepSeek V3/);
     assert.match(md, /-50\.0%/);
 

@@ -1,5 +1,5 @@
 import type { PriceIndexSnapshot } from './api-price-index';
-import { formatPrice } from './currency';
+import { formatPrice, type CurrencyCode } from './currency';
 import { SITE_URL, type Locale } from './seo';
 
 export interface PriceIndexOgPayload {
@@ -39,6 +39,18 @@ function formatMonthLabel(verifiedAt: Date | string | null | undefined, locale: 
 function formatCompactUsd(value: number): string {
   if (value > 0 && value < 0.01) return `$${value.toFixed(4)}`;
   return `$${value.toFixed(2)}`;
+}
+
+function formatSharePrice(value: number, currency: CurrencyCode, locale: Locale): string {
+  if (value > 0 && value < 0.01) {
+    return new Intl.NumberFormat(locale === 'zh' ? 'zh-CN' : 'en-US', {
+      style: 'currency',
+      currency,
+      minimumFractionDigits: 4,
+      maximumFractionDigits: 4,
+    }).format(value);
+  }
+  return formatPrice(value, currency, locale);
 }
 
 function findLargestPriceDrop(snapshot: PriceIndexSnapshot) {
@@ -161,7 +173,7 @@ export function buildPriceIndexMarkdownSummary(
       const formattedTop = topCheapest
         .map(
           (item) =>
-            `${item.modelName}（${item.providerName}，${formatPrice(item.inputPrice, item.currency, 'zh')}/1M 输入）`,
+            `${item.modelName}（${item.providerName}，${formatSharePrice(item.inputPrice, item.currency, 'zh')}/1M 输入）`,
         )
         .join('、');
       lines.push(`- **最低付费输入参考**：${formattedTop}`);
@@ -182,7 +194,7 @@ export function buildPriceIndexMarkdownSummary(
       const formattedTop = topCheapest
         .map(
           (item) =>
-            `${item.modelName} on ${item.providerName} (${formatPrice(item.inputPrice, item.currency, 'en')}/1M in)`,
+            `${item.modelName} on ${item.providerName} (${formatSharePrice(item.inputPrice, item.currency, 'en')}/1M in)`,
         )
         .join('; ');
       lines.push(`- **Lowest paid input routes**: ${formattedTop}`);

@@ -98,7 +98,20 @@ test('ToolkitFunCallout renders clean sister-product markup without sponsored re
     }),
   );
   assert.match(htmlEn, /utm_campaign=aiplans-compare/);
+  assert.match(htmlEn, /data-model-slug="deepseek-v3-vs-gpt-4o"/);
+  assert.doesNotMatch(htmlEn, /[?&]model=/);
   assert.match(htmlEn, /Document to Markdown/);
+
+  const htmlGuide = renderToStaticMarkup(
+    createElement(ToolkitFunCallout, {
+      variant: 'guide',
+      locale: 'zh',
+      modelSlug: 'openai-api-pricing',
+    }),
+  );
+  assert.match(htmlGuide, /utm_campaign=aiplans-guide/);
+  assert.match(htmlGuide, /data-model-slug="openai-api-pricing"/);
+  assert.doesNotMatch(htmlGuide, /[?&]model=/);
   // Must stay compatible with codex-pro200.test.ts multiplier copy guard on calculator page
   for (const locale of ['zh', 'en']) {
     for (const variant of ['tool-pricing', 'calculator', 'guide', 'compare', 'model'] as const) {

@@ -194,10 +194,19 @@ function ProviderOverviewCard({
         </div>
 
         <dl className="space-y-2 text-sm">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-start justify-between gap-2">
             <dt className="text-zinc-500">{isZh ? '最低付费单价 (USD/1M)' : 'Lowest paid rate (USD/1M)'}</dt>
-            <dd className="font-mono font-medium">
-              {formatUsdCell(side.entry.cheapestInputUsd, locale)} / {formatUsdCell(side.entry.cheapestOutputUsd, locale)}
+            <dd className="text-right">
+              <div className="font-mono font-medium">
+                {formatUsdCell(side.entry.cheapestPaidQuote?.inputUsdPer1M ?? side.entry.cheapestInputUsd, locale)}
+                {' / '}
+                {formatUsdCell(side.entry.cheapestPaidQuote?.outputUsdPer1M ?? side.entry.cheapestOutputUsd, locale)}
+              </div>
+              {side.entry.cheapestPaidQuote && (
+                <div className="text-[11px] text-zinc-500">
+                  {side.entry.cheapestPaidQuote.modelName}
+                </div>
+              )}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">

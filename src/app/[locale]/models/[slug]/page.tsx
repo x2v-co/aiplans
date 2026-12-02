@@ -562,11 +562,12 @@ export default async function ModelPage({
       price_unit?: string | null;
       input_price_per_1m?: number | null;
       output_price_per_1m?: number | null;
-    }) =>
-      !cp.variant?.length
-      && isTokenPriceUnit(cp.price_unit)
-      && normalizedPricePer1M(cp.input_price_per_1m, cp.price_unit) != null
-      && normalizedPricePer1M(cp.output_price_per_1m, cp.price_unit) != null,
+    }) => {
+      if (cp.variant?.length || !isTokenPriceUnit(cp.price_unit)) return false;
+      const input = normalizedPricePer1M(cp.input_price_per_1m, cp.price_unit);
+      const output = normalizedPricePer1M(cp.output_price_per_1m, cp.price_unit);
+      return input != null && output != null && (input > 0 || output > 0);
+    },
   );
   const showLongContextToolkitCallout =
     !announcementLabel
