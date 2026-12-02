@@ -305,6 +305,7 @@ test('buildSitemap includes whitelisted subscription A vs B pages with priority 
     '@/lib/quota/data': { getVerifiedQuotaEstimates: async () => [] },
     '@/lib/quota/estimates': { quotaChanges: () => [] },
     '@/lib/grouped-products': { getGroupedProducts: async () => [] },
+    '@/lib/compare-provider-pairs': { generateWhitelistProviderPairs: () => [] },
     '@/lib/plans': { getPlans: async () => catalog },
     '@/lib/compare-plan-pairs': comparePlanPairs,
   });

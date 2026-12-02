@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { generateWhitelistModelPairs } from '../src/lib/compare-model-pairs';
 import { generateWhitelistPlanPairs } from '../src/lib/compare-plan-pairs';
+import { generateWhitelistProviderPairs } from '../src/lib/compare-provider-pairs';
 import type { GroupedProduct } from '../src/lib/grouped-products';
 import type { ListedPlan } from '../src/lib/plans';
 
@@ -80,6 +81,12 @@ export function buildDynamicComparisonPaths(
   for (const pair of generateWhitelistModelPairs(products)) {
     for (const locale of LOCALES) {
       paths.push(`/${locale}/compare/models/${pair.pairSlug}`);
+    }
+  }
+
+  for (const pair of generateWhitelistProviderPairs(products)) {
+    for (const locale of LOCALES) {
+      paths.push(`/${locale}/compare/providers/${pair.pairSlug}`);
     }
   }
 

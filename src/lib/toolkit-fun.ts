@@ -3,7 +3,7 @@ import { convertToUSD } from '@/lib/currency-conversion';
 import type { CostEstimate } from '@/lib/api-cost-calculator';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
 
-export type ToolkitFunVariant = 'tool-pricing' | 'calculator' | 'guide' | 'compare';
+export type ToolkitFunVariant = 'tool-pricing' | 'calculator' | 'guide' | 'compare' | 'model';
 
 export const TOOLKIT_FUN_BASE_URL = 'https://toolkit.fun/document-to-markdown';
 export const TOOLKIT_FUN_MIN_SAVINGS_RATIO = 0.35;
@@ -25,12 +25,23 @@ export interface ToolkitFunCopy {
   footnote: string;
 }
 
-/** Build the canonical sister-product URL with variant-scoped UTM tracking. */
-export function buildToolkitFunUrl(variant: ToolkitFunVariant): string {
+/**
+ * Build the canonical sister-product URL with variant-scoped UTM tracking.
+ * When `modelSlug` is supplied, appends `model=<encoded>` so Toolkit.fun can
+ * show a matching cross-site welcome banner.
+ */
+export function buildToolkitFunUrl(
+  variant: ToolkitFunVariant,
+  modelSlug?: string | null,
+): string {
   const url = new URL(TOOLKIT_FUN_BASE_URL);
   url.searchParams.set('utm_source', 'aiplans');
   url.searchParams.set('utm_medium', 'referral');
   url.searchParams.set('utm_campaign', `aiplans-${variant}`);
+  const trimmedSlug = modelSlug?.trim();
+  if (trimmedSlug) {
+    return `${url.toString()}&model=${encodeURIComponent(trimmedSlug)}`;
+  }
   return url.toString();
 }
 
@@ -105,6 +116,7 @@ export function getToolkitFunCopy(
   variant: ToolkitFunVariant,
   locale: string,
   monthlyInputCostUsd?: number | null,
+  modelName?: string | null,
 ): ToolkitFunCopy {
   const isZh = locale === 'zh';
   const savings = variant === 'calculator'
@@ -206,5 +218,30 @@ export function getToolkitFunCopy(
             cta: 'Open Document to Markdown',
             footnote: 'Sister tool from the aiplans.dev team · No signup required',
           };
+
+    case 'model': {
+      const cleanName = modelName?.trim();
+      return isZh
+        ? {
+            badge: '长上下文输入 Token 降本',
+            title: cleanName
+              ? `给 ${cleanName} 传入长文档前，先转为干净 Markdown`
+              : '给长上下文模型传入文档前，先转为干净 Markdown',
+            description:
+              '把 PDF、Word、PPT 或网页原文先清洗为结构化 Markdown，通常可减少 35%–60% 冗余输入 Token，在 128K+ 长上下文场景下直接压低单次调用费用并减少版式噪声。',
+            cta: '打开 Document to Markdown',
+            footnote: 'aiplans.dev 姐妹工具 · 浏览器即用，无需注册',
+          }
+        : {
+            badge: 'Long-context input token savings',
+            title: cleanName
+              ? `Convert raw documents to Markdown before prompting ${cleanName}`
+              : 'Convert raw documents to clean Markdown before long-context prompts',
+            description:
+              'Normalizing PDFs, Word files, and web pages into structured Markdown typically trims 35%–60% of redundant input tokens, cutting per-request API cost across 128K+ context windows.',
+            cta: 'Open Document to Markdown',
+            footnote: 'Sister tool from the aiplans.dev team · Runs in browser, no signup',
+          };
+    }
   }
 }

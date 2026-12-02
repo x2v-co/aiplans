@@ -75,6 +75,8 @@ import { ModelUsagePriceHeadline } from '@/components/model-usage-prices';
 import { usagePriceNote, availableUsagePrices, officialUsageFallback, pricingSeoUsage, usagePriceHeadlineRange } from '@/lib/model-usage-prices';
 import { getModelUsagePrices } from '@/lib/model-usage-prices-query';
 import { getWhitelistPairLinksForModel } from '@/lib/compare-model-pairs-cache';
+import { isTokenPriceUnit, normalizedPricePer1M } from '@/lib/compare-model-pairs';
+import { ToolkitFunCallout } from '@/components/toolkit-fun-callout';
 
 // Retain ISR300: the prior performance fix recorded 16 concurrent crawler
 // renders queuing for 8–28s on the 1.5-CPU server without this cache.
@@ -554,6 +556,23 @@ export default async function ModelPage({
   };
   const cheapestSavings = cheapestChannel ? calculateSavings(cheapestChannel) : null;
   const popularComparisons = await getWhitelistPairLinksForModel(product.slug, 6);
+  const hasStandardTokenPrice = sortedChannelPrices.some(
+    (cp: {
+      variant?: string[];
+      price_unit?: string | null;
+      input_price_per_1m?: number | null;
+      output_price_per_1m?: number | null;
+    }) =>
+      !cp.variant?.length
+      && isTokenPriceUnit(cp.price_unit)
+      && normalizedPricePer1M(cp.input_price_per_1m, cp.price_unit) != null
+      && normalizedPricePer1M(cp.output_price_per_1m, cp.price_unit) != null,
+  );
+  const showLongContextToolkitCallout =
+    !announcementLabel
+    && product.context_window != null
+    && Number(product.context_window) >= 128000
+    && hasStandardTokenPrice;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
@@ -1161,6 +1180,16 @@ export default async function ModelPage({
             </div>
           </CardContent>
         </Card>
+
+        {showLongContextToolkitCallout && (
+          <ToolkitFunCallout
+            variant="model"
+            locale={locale}
+            modelSlug={product.slug}
+            modelName={productName}
+            className="mt-8"
+          />
+        )}
 
         {/* FAQ — visible mirror of the FAQPage JSON-LD emitted in <head>.
             Direct, factual answers are what answer engines (GEO) extract. */}

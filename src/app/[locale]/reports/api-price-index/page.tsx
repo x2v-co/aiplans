@@ -7,6 +7,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { formatPrice } from '@/lib/currency';
 import { getPriceIndexSnapshot } from '@/lib/api-price-index';
 import { CitablePriceDownload } from '@/components/citable-price-download';
+import { PriceIndexShareCard } from '@/components/price-index-share-card';
+import {
+  buildPriceIndexMarkdownSummary,
+  buildPriceIndexShareIntentUrl,
+} from '@/lib/price-index-share';
 import { buildMetadata, jsonLd, SITE_NAME, SITE_URL, type Locale } from '@/lib/seo';
 
 export const revalidate = 21600;
@@ -57,6 +62,9 @@ export default async function ApiPriceIndexPage({
   const snapshot = await getPriceIndexSnapshot();
   const dateModified = snapshot.verifiedAt ? new Date(snapshot.verifiedAt).toISOString() : undefined;
   const reportUrl = `${SITE_URL}/${locale}/reports/api-price-index`;
+  const markdownSummary = buildPriceIndexMarkdownSummary(snapshot, locale);
+  const tweetIntentUrl = buildPriceIndexShareIntentUrl(snapshot, locale);
+  const ogImagePath = `/${locale}/reports/api-price-index/opengraph-image`;
   const articleJsonLd = jsonLd({
     '@type': 'Article',
     headline: title[locale].replace(' | aiplans.dev', ''),
@@ -126,6 +134,13 @@ export default async function ApiPriceIndexPage({
         </section>
 
         <CitablePriceDownload locale={locale} />
+
+        <PriceIndexShareCard
+          locale={locale}
+          markdownSummary={markdownSummary}
+          tweetIntentUrl={tweetIntentUrl}
+          ogImagePath={ogImagePath}
+        />
 
         <section className="border-t py-9" aria-labelledby="lowest-paid-prices">
           <div className="max-w-3xl">
