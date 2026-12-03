@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { OLD_SONNET_45_NOTE } from './catalog-2026-12-01-sonnet-4-5-retired-fixture';
 import {
   QWEN_CN_MODELS,
   QWEN_CN_NOTE,
   SONNET_45_SHUTDOWN,
+  SONNET_45_NOTE,
   ZHIPU_GLOBAL_PRICES,
   catalogP1SeedOptions,
   channelRetired,
@@ -24,6 +26,19 @@ test('Sonnet 4.5 shutdown matches the dated API id and keeps an existing descrip
   assert.match(once, /^existing channel note\n\[shutdown\]/);
   assert.match(once, /Bedrock/);
   assert.equal(withSonnetNote(once), once);
+});
+
+test('Sonnet note replaces old future-tense evidence and preserves surrounding copy', () => {
+  const old = `Before.\n${OLD_SONNET_45_NOTE}\nAfter.`;
+  assert.equal(withSonnetNote(old), `Before.\nAfter.\n${SONNET_45_NOTE}`);
+  assert.equal(withSonnetNote(`${old}\n${SONNET_45_NOTE}`), `Before.\nAfter.\n${SONNET_45_NOTE}`);
+  assert.equal(withSonnetNote(null), SONNET_45_NOTE);
+  assert.match(SONNET_45_NOTE, /Current state Retired on Anthropic-operated platforms/);
+  assert.match(SONNET_45_NOTE, /retired on November 30, 2026/);
+  assert.match(SONNET_45_NOTE, /dateless claude-sonnet-4-5/);
+  assert.match(SONNET_45_NOTE, /available as a deprecated model on Amazon Bedrock \(bedrock-runtime\)/);
+  assert.match(SONNET_45_NOTE, /verified 2026-12-01/);
+  assert.doesNotMatch(SONNET_45_NOTE, /retires 2026-11-30|were not verified|Google Cloud/);
 });
 
 test('Z.ai prices are the verified list and a missing FlashX slug is not created', () => {

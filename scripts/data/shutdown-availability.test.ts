@@ -11,7 +11,7 @@ import {
   type ShutdownTable,
 } from './shutdown-availability';
 
-// Sonnet 4.5 (claude-sonnet-4-5-20250929) retires 2026-11-30; channels 15103, 15391, 15478.
+// Sonnet 4.5 (claude-sonnet-4-5-20250929) retired on Anthropic-operated platforms 2026-11-30; channels 15103, 15391, 15478.
 const models: ShutdownModel[] = [
   { id: 1, slug: 'claude-sonnet-4.5', shutdown_date: '2026-11-30' },
   { id: 2, slug: 'grok-code-fast-1', shutdown_date: new Date('2026-10-01T00:00:00Z') },

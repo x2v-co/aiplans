@@ -12,12 +12,17 @@ export const SONNET_45_SHUTDOWN = {
   slugs: ['claude-sonnet-4.5', 'anthropic-claude-sonnet-4-5'],
 } as const;
 
-export const SONNET_45_NOTE = '[shutdown] Official API id claude-sonnet-4-5-20250929 was deprecated 2026-09-30 and retires 2026-11-30 on Anthropic-operated platforms (Claude API, Claude Platform on AWS, Microsoft Foundry). Recommended replacement claude-sonnet-5-5. Amazon Bedrock and Google Cloud set their own dates and were not verified. Source: https://platform.claude.com/docs/en/about-claude/model-deprecations (verified 2026-10-19).';
+export const SONNET_45_VERIFIED = '2026-12-01';
+export const SONNET_45_NOTE = `[shutdown] Official API id claude-sonnet-4-5-20250929: Current state Retired on Anthropic-operated platforms; deprecated 2026-09-30 and retired on November 30, 2026 (2026-11-30). This retirement includes the dateless claude-sonnet-4-5. It remains available as a deprecated model on Amazon Bedrock (bedrock-runtime). Recommended replacement claude-sonnet-5-5. Source: ${CLAUDE_DEPRECATIONS} (verified ${SONNET_45_VERIFIED}).`;
 
+/** Replace our prior evidence, including the 2026-10-19 future-tense note.
+ * Preserve surrounding catalog copy and collapse duplicate generated notes. */
 export function withSonnetNote(description: string | null): string {
-  const text = String(description ?? '');
-  if (text.includes('[shutdown] Official API id claude-sonnet-4-5-20250929')) return text;
-  return [text.trim(), SONNET_45_NOTE].filter(Boolean).join('\n');
+  const text = String(description ?? '').replace(
+    /\[shutdown\] Official API id claude-sonnet-4-5-20250929[\s\S]*?\(verified \d{4}-\d{2}-\d{2}\)\.\r?\n?/g,
+    '',
+  ).trim();
+  return [text, SONNET_45_NOTE].filter(Boolean).join('\n');
 }
 
 /** Per 1M tokens on the Z.ai international price page, verified 2026-10-19. */
