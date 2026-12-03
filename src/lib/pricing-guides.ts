@@ -582,7 +582,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
     providerSlugs: ['xai'],
     reviewedAt: '2026-11-06',
     publishedAt: '2026-10-13',
-    updatedAt: '2026-12-01',
+    updatedAt: '2026-12-03',
     summary: {
       conclusion: { en: 'The X Subscription pool is shared by Cursor and Grok and resets weekly; third-party models (Claude, GPT) are never included and bill at API list price. Heavy Claude/GPT users should compare legacy plans first, because switching is permanent.', zh: 'The X Subscription 用量池由 Cursor 与 Grok 共享、每周刷新；Claude、GPT 等第三方模型不含在额度内，按 API 标价另付。重度用第三方模型的先对比旧套餐再切，切换不可撤销。' },
       keyFacts: [
@@ -718,6 +718,13 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
         },
       },
       {
+        heading: { en: 'Agreement note: OpenAI models remain available in Grok Build', zh: '协议注记：OpenAI 模型继续在 Grok Build 提供' },
+        body: {
+          en: 'In its December 2, 2026 blog update, OpenAI announced a new agreement with SpaceX that keeps OpenAI models available in Grok Build (formerly Cursor) and will expand access to Astra models to more developers and businesses. An OpenAI post states the agreement brings OpenAI models, including Astra, to Grok Build (formerly Cursor). Neither source states an agreement term, plan price, or API price change; the pricing, quotas and billing guidance in this comparison are unchanged.',
+          zh: '在 2026 年 12 月 2 日的博客更新中，OpenAI 宣布已与 SpaceX 达成新协议，使 OpenAI 模型继续在 Grok Build（原 Cursor）中提供，并将把 Astra 模型的访问扩大到更多开发者与商业用户。OpenAI 的帖文写明，该协议将 OpenAI 模型（包括 Astra）带到 Grok Build（原 Cursor）。两则来源均未公布协议期限、套餐价格或 API 调价；本页的价格、额度与计费说明保持不变。',
+        },
+      },
+      {
         heading: { en: 'Quota math: how much usage per dollar?', zh: '额度换算：每美元能买多少用量？' },
         body: {
           en: 'Official facts (docs.x.ai and cursor.com, checked 2026-11-04): Plus is the Base pool; Premium 4×, Super 15×, Ultra 50×; the pool is weekly and shared by Grok models across Grok, Grok Bot and Cursor. xAI does not publish the absolute size of the Base pool in tokens, requests or dollars, so an API-dollar value per tier cannot be derived from official numbers; see the x2v Ultra estimate below. Derived (relative): pool per dollar = multiple ÷ monthly price. Plus 1 ÷ $8 = 0.125, Premium 4 ÷ $30 ≈ 0.133, Super 15 ÷ $100 = 0.15, Ultra 50 ÷ $200 = 0.25 Plus-pools per dollar. So Ultra buys 2× the pool per dollar of Plus and ≈1.67× that of Super. On annual billing (multiple × 12 ÷ annual price) Ultra rises to 0.30 and Plus to 0.15. Per week, Ultra equals 50 Plus pools ≈ 12.5 Premium pools ≈ 3.33 Super pools. Third-party models (Claude, GPT) never draw from this pool.',
@@ -799,6 +806,8 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
     sources: [
       { label: { en: 'Cursor official homepage: Cursor is now Grok Build', zh: 'Cursor 官方首页：Cursor 现已更名为 Grok Build' }, url: 'https://cursor.com/' },
       { label: { en: 'Grok official announcement: Cursor is now Grok Build (November 30, 2026)', zh: 'Grok 官方公告：Cursor 现已更名为 Grok Build（2026-11-30）' }, url: 'https://grok.com/news/cursor-is-now-grok-build' },
+      { label: { en: 'OpenAI: Our decision on Cursor following its acquisition by SpaceX (December 2, 2026 update)', zh: 'OpenAI：关于 Cursor 被 SpaceX 收购后的决定（2026-12-02 更新）' }, url: 'https://openai.com/index/our-decision-on-cursor-following-its-acquisition-by-spacex/' },
+      { label: { en: 'OpenAI post: new agreement brings OpenAI models, including Astra, to Grok Build (2026-12-03 07:49 Asia/Singapore)', zh: 'OpenAI 帖文：新协议将 OpenAI 模型（包括 Astra）带到 Grok Build（2026-12-03 07:49 Asia/Singapore）' }, url: 'https://x.com/OpenAI/status/2128275305320399293' },
       { label: { en: 'Cursor official X Subscription pricing', zh: 'Cursor 官方 X Subscription 价格' }, url: 'https://cursor.com/pricing' },
       { label: { en: 'Cursor docs: legacy plans (two named pools; no dollar amounts)', zh: 'Cursor 文档：旧套餐（只列两池，未写美元数）' }, url: 'https://cursor.com/docs/account/pricing/legacy-cursor-plans' },
       { label: { en: 'Cursor forum staff: Ultra Other Models listed at $400 (20× Pro)', zh: 'Cursor 论坛工作人员：Ultra Other Models 曾列 $400（Pro 的 20×）' }, url: 'https://forum.cursor.com/t/usage-limits-in-teams-vs-individual/167937' },
