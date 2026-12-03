@@ -10,7 +10,9 @@ export type CalculatorScenarioSlug =
   | 'coding-agent'
   | 'customer-support-bot'
   | 'batch-translation'
-  | 'china-api-cost';
+  | 'china-api-cost'
+  | 'mcp-agent-workflow'
+  | 'ocr-pdf-extraction';
 
 type LocalizedText = Record<Locale, string>;
 
@@ -67,6 +69,8 @@ export const CALCULATOR_SCENARIO_SLUGS: readonly CalculatorScenarioSlug[] = [
   'customer-support-bot',
   'batch-translation',
   'china-api-cost',
+  'mcp-agent-workflow',
+  'ocr-pdf-extraction',
 ] as const;
 
 export const CALCULATOR_SCENARIOS: Record<CalculatorScenarioSlug, CalculatorScenario> = {
@@ -628,6 +632,194 @@ export const CALCULATOR_SCENARIOS: Record<CalculatorScenarioSlug, CalculatorScen
         label: {
           en: 'GLM / ChatGLM API pricing guide',
           zh: 'GLM / ChatGLM API 价格指南',
+        },
+      },
+    ],
+  },
+
+  'mcp-agent-workflow': {
+    slug: 'mcp-agent-workflow',
+    shortLabel: {
+      en: 'MCP & AI Agent Workflow',
+      zh: 'MCP 与 AI Agent 工作流',
+    },
+    title: {
+      en: 'MCP & AI Agent Workflow API Cost Calculator · Multi-Turn Token Budget',
+      zh: 'MCP 与 AI Agent 工作流 API 成本计算器 · 多轮工具调用月费估算',
+    },
+    metaDescription: {
+      en: 'Estimate monthly LLM API costs for multi-turn MCP and tool-calling AI agents (1,000 turns/day, 16,000 input + 1,200 output tokens, 65% cache hit). Compare models and Markdown savings.',
+      zh: '按多轮 MCP 与工具调用型 AI Agent 典型负载（每日 1,000 轮调用、16,000 输入 + 1,200 输出 Token、65% 缓存命中）估算月度 API 费用，并测算文档转 Markdown 后的降本空间。',
+    },
+    h1: {
+      en: 'MCP & AI Agent Workflow API Cost Calculator',
+      zh: 'MCP 与 AI Agent 工作流 API 成本估算',
+    },
+    intro: {
+      en: 'Production MCP agents (Cursor, Claude Desktop, Dify, n8n, or custom loops) resend system prompts, attached MCP tool schemas, and prior tool outputs on every turn. That creates heavy input volume with high prefix cache hits—making clean Markdown tool outputs and caching decisive cost levers.',
+      zh: '生产级 MCP Agent（Cursor、Claude Desktop、Dify、n8n 或自研工作流）每一轮都会重复携带系统提示词、挂载的 MCP 工具 Schema 以及前序工具输出，导致输入体量显著放大。通过下方预设可量化多轮缓存命中与转 Markdown 清洗后的真实月费。',
+    },
+    assumptionsNote: {
+      en: 'Preset baseline: 1,000 agent API turns/day (~30K turns/month, roughly 2,500–4,000 multi-step tasks), 16,000 avg input tokens per turn (tool schemas + history + fetched docs), 1,200 avg output tokens, 65% prompt cache hit rate, 0% batch.',
+      zh: '预设口径：每日 1,000 轮 Agent API 调用（月约 3 万轮，约合 2,500–4,000 次多步任务），单轮平均 16,000 输入 Token（工具 Schema + 历史 + 文档内容）、1,200 输出 Token，提示词缓存命中率 65%，0% Batch。',
+    },
+    defaults: {
+      period: 'day',
+      requestsPerDay: 1000,
+      avgInputTokens: 16000,
+      avgOutputTokens: 1200,
+      cacheHitRate: 65,
+      batchRate: 0,
+      chinaOnly: false,
+    },
+    strongToolkitFun: true,
+    preferredModelPatterns: ['claude-sonnet', 'gpt-5', 'deepseek', 'gemini'],
+    faqs: [
+      {
+        question: {
+          en: 'Why does an MCP workflow average 16,000 input tokens per turn?',
+          zh: '为什么 MCP 工作流单轮平均输入高达 16,000 Token？',
+        },
+        answer: {
+          en: 'Each turn carries the system prompt, attached MCP tool JSON schemas, conversation history, and any web pages or documents returned by earlier tool calls. Because earlier tool outputs repeat on every later turn, shrinking raw HTML/PDF payloads into clean Markdown cuts cumulative spend sharply.',
+          zh: '每一轮都需要同时发送系统指令、挂载的 MCP 工具 JSON Schema、多轮历史对话以及前序工具返回的网页或文档片段。由于工具输出会在后续每一轮被重复计费，提前将文档/网页压成干净 Markdown 能成倍减少消耗。',
+        },
+      },
+      {
+        question: {
+          en: 'How can I keep MCP tool schema overhead small?',
+          zh: '如何压低 MCP 工具定义本身的 Token 占用？',
+        },
+        answer: {
+          en: 'Avoid exposing 50+ flat tools simultaneously. Prefer meta-tool discovery servers (search_tools -> get_tool -> run_tool) or scoped endpoints that attach only the 3–8 tools needed for the active task.',
+          zh: '避免一次性平铺挂载 50 个以上工具。优先使用支持按需检索的元工具模式（search_tools → get_tool → run_tool）或按任务场景划分专用 Endpoint，只加载当前必需的 3–8 个工具。',
+        },
+      },
+      {
+        question: {
+          en: 'Which models work best for MCP tool-calling loops?',
+          zh: 'MCP 工具调用循环适合搭配哪些模型？',
+        },
+        answer: {
+          en: 'Many teams pair fast Flash/Mini or DeepSeek models for routine retrieval/extraction turns with flagship Claude or GPT models for complex planning and synthesis, using live channel rates above to balance reliability and monthly budget.',
+          zh: '常见做法是用高性价比的 Flash / Mini 或 DeepSeek 处理常规检索与抽取轮次，将复杂规划与最终综合交给 Claude / GPT 旗舰模型，对照上方实时多渠道报价即可算出最优组合预算。',
+        },
+      },
+    ],
+    relatedLinks: [
+      {
+        path: '/guides/mcp-agent-api-cost-guide',
+        label: {
+          en: 'Guide: MCP & AI Agent API cost optimization',
+          zh: '指南：MCP 与 AI Agent 工作流 API 降本指南',
+        },
+      },
+      {
+        path: '/guides/llm-document-parsing-token-cost',
+        label: {
+          en: 'Guide: Document-to-Markdown token savings',
+          zh: '指南：文档转 Markdown 降 Token 实战',
+        },
+      },
+      {
+        path: '/calculator/coding-agent',
+        label: {
+          en: 'Compare with Coding Agent calculator preset',
+          zh: '对比：AI 编程 Agent 成本计算器',
+        },
+      },
+    ],
+  },
+
+  'ocr-pdf-extraction': {
+    slug: 'ocr-pdf-extraction',
+    shortLabel: {
+      en: 'Scanned PDF OCR & Extraction',
+      zh: '扫描件 PDF OCR 与提取',
+    },
+    title: {
+      en: 'Scanned PDF OCR & Structured Extraction API Cost Calculator',
+      zh: '扫描件 PDF OCR 与结构化提取 API 成本计算器 · 批量文档预算',
+    },
+    metaDescription: {
+      en: 'Estimate monthly LLM API costs for scanned PDF OCR, financial tables, and structured JSON/Markdown extraction (500 docs/day, 12,000 input + 1,500 output tokens, 50% batch).',
+      zh: '按扫描件 PDF OCR、复杂财报表格与结构化提取典型负载（每日 500 份、12,000 输入 + 1,500 输出 Token、50% Batch）估算月度 API 费用，对比预处理降本空间。',
+    },
+    h1: {
+      en: 'Scanned PDF OCR & Structured Extraction Cost Calculator',
+      zh: '扫描件 PDF OCR 与结构化提取成本估算',
+    },
+    intro: {
+      en: 'Invoice processing, contract review, and financial table extraction combine OCR / layout reconstruction with downstream LLM structured extraction. Running high-accuracy PDF-to-Markdown cleanup first—and batching asynchronous extraction jobs—avoids sending high-res page images repeatedly to expensive flagship models.',
+      zh: '发票识别、合同审查与复杂财报表格提取通常包含「OCR / 版面表格重建」与「下游大模型结构化抽取」两步。先做高精度 PDF 转 Markdown 清洗，再配合异步 Batch 批量抽取，可避免反复向高价多模态旗舰模型发送整页图片。',
+    },
+    assumptionsNote: {
+      en: 'Preset baseline: 500 documents/day (~15,000 docs/month), 12,000 avg input tokens (extracted Markdown + schema prompt), 1,500 avg output tokens (structured JSON/summary), 20% cache hit on shared extraction schema, 50% asynchronous Batch API.',
+      zh: '预设口径：每日 500 份文档（月约 15,000 份），单份平均 12,000 输入 Token（清洗后 Markdown + 抽取 Schema）、1,500 输出 Token（结构化 JSON / 摘要），共享抽取模板缓存命中 20%，50% 走异步 Batch。',
+    },
+    defaults: {
+      period: 'day',
+      requestsPerDay: 500,
+      avgInputTokens: 12000,
+      avgOutputTokens: 1500,
+      cacheHitRate: 20,
+      batchRate: 50,
+      chinaOnly: false,
+    },
+    strongToolkitFun: true,
+    preferredModelPatterns: ['gemini', 'gpt-5', 'deepseek', 'claude-sonnet'],
+    faqs: [
+      {
+        question: {
+          en: 'Why separate PDF OCR / table cleanup from downstream LLM extraction?',
+          zh: '为什么要把 PDF OCR / 表格清洗与下游 LLM 抽取拆开？',
+        },
+        answer: {
+          en: 'Sending raw page images directly into a flagship LLM bills hundreds to thousands of image tokens per page on every re-prompt or schema tweak. Converting once into clean structured Markdown (with high-accuracy table and OCR handling) lets you re-run cheaper text extraction and RAG queries repeatedly.',
+          zh: '把原始 PDF 页面图片直接塞给旗舰多模态模型，每次调试 Prompt 或二次提问都要重复按高分辨率图像 Token 计费。先一次性转为干净的结构化 Markdown（含表格重建与扫描件 OCR），后续抽取、检索与核验都能走更低廉的纯文本调用。',
+        },
+      },
+      {
+        question: {
+          en: 'How does the 50% Batch setting affect extraction budgets?',
+          zh: '50% Batch 异步批处理比例如何影响月度账单？',
+        },
+        answer: {
+          en: 'Back-office document pipelines (overnight invoice ingestion, quarterly report indexing, contract archives) rarely need sub-second latency. Eligible asynchronous Batch APIs on OpenAI, Anthropic, and Google offer up to 50% off standard token rates.',
+          zh: '后台文档流水线（如夜间发票入库、季报财报索引、合同归档）通常不要求秒级实时响应。在支持官方 Batch API 的渠道（如 OpenAI、Anthropic、Google）走异步批处理可享最高 50% 折扣。',
+        },
+      },
+      {
+        question: {
+          en: 'When do I need high-accuracy OCR versus standard text-layer PDF conversion?',
+          zh: '什么时候需要高精度 OCR，什么时候标准电子版转换就够了？',
+        },
+        answer: {
+          en: 'Standard text-layer PDFs, DOCX files, and web articles convert cleanly without vision OCR. Use high-accuracy mode when PDFs contain scanned image pages, two-column research layouts, or dense multi-column financial tables where naive extractors scramble columns.',
+          zh: '自带可选中文字层的普通 PDF、Word 与网页用标准模式即可极速完成；遇到纯图片扫描件、双栏科研论文或密集多列财报表格（普通抽取容易串行错列）时，应启用高精度表格与 OCR 模式。',
+        },
+      },
+    ],
+    relatedLinks: [
+      {
+        path: '/guides/llm-document-parsing-token-cost',
+        label: {
+          en: 'Guide: Document parsing APIs vs Markdown preprocessing',
+          zh: '指南：文件解析 API vs 转 Markdown 降本对比',
+        },
+      },
+      {
+        path: '/guides/gemini-api-pricing',
+        label: {
+          en: 'Guide: Gemini API pricing & 200K threshold',
+          zh: '指南：Gemini API 价格与 200K 长上下文规则',
+        },
+      },
+      {
+        path: '/calculator/pdf-summarization',
+        label: {
+          en: 'PDF Summarization API Cost Calculator',
+          zh: 'PDF 长文档总结成本计算器',
         },
       },
     ],

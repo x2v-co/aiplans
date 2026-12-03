@@ -10,6 +10,11 @@ import {
   chinaAiApiProvidersGuide,
   llmDocumentParsingTokenCostGuide,
 } from '@/lib/p1-pricing-guides';
+import {
+  geminiApiPricingGuide,
+  mcpAgentApiCostGuide,
+  openrouterPricingGuide,
+} from '@/lib/p3-pricing-guides';
 
 export type PricingGuideSlug =
   | 'glm-chatglm-api-pricing'
@@ -23,7 +28,10 @@ export type PricingGuideSlug =
   | 'deepseek-subscription'
   | 'llm-document-parsing-token-cost'
   | 'china-ai-api-providers-guide'
-  | 'ai-coding-subscriptions-china';
+  | 'ai-coding-subscriptions-china'
+  | 'gemini-api-pricing'
+  | 'openrouter-pricing-guide'
+  | 'mcp-agent-api-cost-guide';
 
 type LocalizedText = Record<Locale, string>;
 
@@ -1172,6 +1180,9 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
   'llm-document-parsing-token-cost': llmDocumentParsingTokenCostGuide,
   'china-ai-api-providers-guide': chinaAiApiProvidersGuide,
   'ai-coding-subscriptions-china': aiCodingSubscriptionsChinaGuide,
+  'gemini-api-pricing': geminiApiPricingGuide,
+  'openrouter-pricing-guide': openrouterPricingGuide,
+  'mcp-agent-api-cost-guide': mcpAgentApiCostGuide,
 };
 
 export const PRICING_GUIDE_SLUGS = Object.keys(PRICING_GUIDES) as PricingGuideSlug[];
@@ -1186,6 +1197,7 @@ export function guideForModelSlug(modelSlug: string): PricingGuideSlug | null {
   if (slug.includes('claude')) return 'claude-anthropic-pricing';
   if (slug.includes('grok')) return 'grok-pricing';
   if (slug.includes('kimi') || slug.includes('moonshot')) return 'kimi-api-pricing';
+  if (slug.includes('gemini')) return 'gemini-api-pricing';
   if (isOpenAIModelSlug(slug)) return 'openai-api-pricing';
   return null;
 }
