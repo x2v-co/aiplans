@@ -45,15 +45,19 @@ test('video list and detail show token headline and a resolution-specific estima
         item, plans: [], usagePrices: [], benchmarks: [], source: 'catalog',
       } })),
     ]) {
-      assert.match(html, locale === 'zh' ? /\$17\.50 \/ 百万视频输出 tokens/ : /\$17\.50 \/ 1M video output tokens/);
-      assert.match(html, locale === 'zh' ? /≈\$0\.10 \/ 秒 \(推算, 720p, 5,792 tokens\/s\)/ : /≈\$0\.10 \/ second \(estimated, 720p, 5,792 tokens\/s\)/);
-      assert.doesNotMatch(html, /\$17\.50 \/ (?:second|秒)/);
+      assert.match(html, locale === 'zh' ? /\$12\.00 \/ 百万视频输出 tokens/ : /\$12\.00 \/ 1M video output tokens/);
+      assert.match(html, locale === 'zh' ? /≈\$0\.07 \/ 秒 \(推算, 720p, 5,792 tokens\/s\)/ : /≈\$0\.07 \/ second \(estimated, 720p, 5,792 tokens\/s\)/);
+      assert.doesNotMatch(html, /\$12\.00 \/ (?:second|秒)/);
     }
     const detail = renderToStaticMarkup(createElement(Detail, { locale, kind: 'video-model', detail: {
       item, plans: [], usagePrices: [], benchmarks: [], source: 'catalog',
     } }));
-    assert.match(detail, locale === 'zh' ? /2026-12-03 起自动路由到 1\.2/ : /automatically route to gemini-omni-1\.2-flash/);
-    assert.match(detail, /\$17\.50/);
+    assert.match(detail, locale === 'zh' ? /自动路由到 gemini-omni-1\.2-flash/ : /automatically route to gemini-omni-1\.2-flash/);
+    assert.match(detail, />deprecated<\/span>/);
+    assert.match(detail, />verified<\/span>/);
+    assert.match(detail, /https:\/\/ai.google.dev\/gemini-api\/docs\/deprecations/);
+    assert.match(detail, locale === 'zh' ? /停用前历史标价.*\$17\.50/ : /historical, pre-shutdown list prices.*\$17\.50/);
+    assert.doesNotMatch(detail, /unchanged until that date|在此之前仍按上面列出的/);
     const facts = auditedPrice(seedance, locale);
     assert.match(facts, /^¥46\.00–¥51\.00 \/ /);
     assert.match(facts, /tokens/);
@@ -62,14 +66,14 @@ test('video list and detail show token headline and a resolution-specific estima
 });
 
 test('estimates require a known positive token rate and resolution, and honor price status/currency', () => {
-  assert.equal(omni.pricePerUnit! * omni.videoTokensPerSecond! / 1_000_000, 0.10136);
+  assert.equal(omni.pricePerUnit! * omni.videoTokensPerSecond! / 1_000_000, 0.069504);
   for (const rate of [undefined, 0, -1, NaN, Infinity]) {
     assert.doesNotMatch(auditedPrice({ ...omni, videoTokensPerSecond: rate }, 'en'), /estimated|second/);
   }
   assert.doesNotMatch(auditedPrice({ ...omni, resolutionTier: undefined }, 'en'), /estimated|second/);
   assert.equal(auditedPrice({ ...omni, priceStatus: 'not-public' }, 'en'), 'Price not public');
   assert.equal(auditedPrice({ ...omni, priceStatus: 'needs-verification' }, 'zh'), '待核验');
-  assert.match(auditedPrice({ ...omni, currency: 'CNY' }, 'en'), /≈¥0\.10 \/ second/);
+  assert.match(auditedPrice({ ...omni, currency: 'CNY' }, 'en'), /≈¥0\.07 \/ second/);
   assert.doesNotMatch(auditedPrice({ ...omni, billingUnit: undefined, pricingUnit: undefined, unit: 'unknown', pricing: 'Contact provider' }, 'en'), /second/);
   assert.match(auditedPrice({ ...omni, billingUnit: 'per_token', pricingUnit: 'per_token', unit: 'token', videoTokensPerSecond: undefined }, 'en'), /\/ token$/);
   assert.equal(auditedPrice(video.find(item => item.slug === 'veo-3-1')!, 'en'), '$0.20–$0.60 / second');

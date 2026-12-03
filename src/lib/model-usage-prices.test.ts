@@ -18,7 +18,7 @@ import ModelUsagePrices from '../components/model-usage-prices';
 import type { OfferReader } from './price-offers/read';
 
 const slug = 'gemini-omni-1-1-flash';
-const rows: ModelUsagePriceRow[] = [1.5, 9, 17.5].map((price, i) => ({
+const rows: ModelUsagePriceRow[] = [1.5, 9, 12].map((price, i) => ({
   id: 580 + i, model_id: 10, provider_id: 3, plan_id: null,
   price_kind: ['input_tokens', 'text_output_tokens', 'video_output_tokens'][i],
   unit: 'per_1m_tokens', price, currency: 'USD', is_available: true,
@@ -162,7 +162,7 @@ test('usage-only model renders official dimensions and units once in each locale
   for (const locale of ['en', 'zh']) {
     const html = await modelHtml([...rows, { ...rows[0], id: 999 }], [], locale);
     assert.doesNotMatch(html, /No official quote recorded|暂无官方报价|No official channel available/);
-    for (const price of [1.5, 9, 17.5]) assert.equal(html.split(`USD ${price} /`).length - 1, 1);
+    for (const price of [1.5, 9, 12]) assert.equal(html.split(`USD ${price} /`).length - 1, 1);
     for (const label of locale === 'zh'
       ? ['输入 token', '文本输出 token', '视频输出 token', '百万 token']
       : ['Input tokens', 'Text output tokens', 'Video output tokens', '1M tokens']) assert.ok(html.includes(label));
@@ -191,7 +191,7 @@ test('plan-only usage rows populate the matching plan card without becoming offi
     assert.match(html, /Gemini API paid tier/);
     assert.match(html, locale === 'zh' ? /价格未公开/ : /Price not published/);
     assert.match(html, locale === 'zh' ? /暂无官方报价/ : /No official quote recorded/);
-    for (const price of [1.5, 9, 17.5]) assert.equal(html.split(`USD ${price} /`).length - 1, 1);
+    for (const price of [1.5, 9, 12]) assert.equal(html.split(`USD ${price} /`).length - 1, 1);
   }
 });
 
@@ -232,7 +232,7 @@ test('video detail reads structured usage sources while retaining the audited he
   for (const locale of ['en', 'zh']) {
     const detail = await getDetail('video-model', slug, locale);
     assert.equal(detail.usagePrices.length, 3);
-    assert.equal(detail.item.pricePerUnit, 17.5);
+    assert.equal(detail.item.pricePerUnit, 12);
     const html = renderToStaticMarkup(createElement(Page, { locale, kind: 'video-model', detail }));
     assert.doesNotMatch(html, /No structured pricing reference row yet|暂无结构化价格来源行/);
     for (const row of rows) assert.ok(html.includes(`${row.price_kind}:`));
