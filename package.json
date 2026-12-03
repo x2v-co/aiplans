@@ -74,6 +74,8 @@
     "seed:catalog-2026-11-03-kimi-headline:apply": "tsx scripts/seed-catalog-2026-11-03-kimi-headline.ts --apply",
     "seed:catalog-2026-11-04": "tsx scripts/seed-catalog-2026-11-04.ts",
     "seed:catalog-2026-11-04:apply": "tsx scripts/seed-catalog-2026-11-04.ts --apply",
+    "seed:catalog-2026-12-03-gemini-4-live": "tsx scripts/seed-catalog-2026-12-03-gemini-4-live.ts",
+    "seed:catalog-2026-12-03-gemini-4-live:apply": "tsx scripts/seed-catalog-2026-12-03-gemini-4-live.ts --apply",
     "seed:catalog-2026-11-26-voyage": "tsx scripts/seed-catalog-2026-11-26-voyage.ts",
     "seed:catalog-2026-11-26-voyage:apply": "tsx scripts/seed-catalog-2026-11-26-voyage.ts --apply",
     "seed:catalog-2026-11-26-voyage-copy": "tsx scripts/seed-catalog-2026-11-26-voyage-copy.ts",

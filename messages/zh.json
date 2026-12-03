@@ -482,6 +482,7 @@
     "window": "高峰：UTC 周一至周五 01:00–04:00 和 06:00–10:00，中国法定节假日除外。其余时间为低谷，周末和中国法定节假日全天为低谷（调休上班的周末也按低谷）。"
   },
   "nonLlmModels": {
+    "audio output": "音频输出",
     "processed tokens": "处理 tokens",
     "image/video pixels": "图像/视频像素",
     "per_1b_pixels": "十亿像素",
