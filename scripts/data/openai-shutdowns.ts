@@ -12,6 +12,7 @@ export interface Shutdown {
   replacementModel?: string;
   /** Informational only. Never use this to choose an update target. */
   snapshotFamily?: string;
+  sourceUrl?: string;
 }
 
 const batchA = { announcedOn: '2026-10-14', shutdownDate: '2027-01-14', replacementModel: 'gpt-6-luna' };
@@ -19,6 +20,9 @@ const batchB = { announcedOn: '2026-04-22', shutdownDate: '2026-10-23' };
 const batchC = { announcedOn: '2026-06-11', shutdownDate: '2026-12-11' };
 
 export const OPENAI_SHUTDOWNS: readonly Shutdown[] = [
+  // Upcoming deprecations, verified from the local official snapshot 2026-12-02.
+  { ids: ['gpt-live-1'], announcedOn: '2026-12-01', shutdownDate: '2027-06-01', replacementModel: 'gpt-live-1.1', sourceUrl: 'https://developers.openai.com/api/docs/deprecations' },
+  { ids: ['gpt-realtime-2'], announcedOn: '2026-12-01', shutdownDate: '2027-06-01', replacementModel: 'gpt-realtime-2.1', sourceUrl: 'https://developers.openai.com/api/docs/deprecations' },
   { ...batchA, ids: ['gpt-4o-2024-08-06', 'gpt-4o-2024-11-20'], snapshotFamily: 'gpt-4o' },
   { ...batchA, ids: ['gpt-4o-mini-2024-07-18'], snapshotFamily: 'gpt-4o-mini' },
   { ...batchA, ids: ['gpt-4.1-2025-04-14'], snapshotFamily: 'gpt-4.1' },
@@ -111,7 +115,7 @@ export function planOpenAIShutdowns(rows: readonly ShutdownModelRow[], shutdowns
     if (previousDate && previousDate !== shutdown.shutdownDate) throw new Error(`Conflicting shutdown dates for ${row.slug}; nothing written.`);
     desiredDates.set(row.id, shutdown.shutdownDate);
     const from = { shutdown_date: row.shutdown_date, replacement_model: row.replacement_model, deprecation_source_url: row.deprecation_source_url, deprecated_at: row.deprecated_at ?? null };
-    const to = { shutdown_date: shutdown.shutdownDate, replacement_model: shutdown.replacementModel ?? row.replacement_model, deprecation_source_url: OPENAI_DEPRECATION_SOURCE, deprecated_at: shutdown.announcedOn ?? row.deprecated_at ?? null };
+    const to = { shutdown_date: shutdown.shutdownDate, replacement_model: shutdown.replacementModel ?? row.replacement_model, deprecation_source_url: shutdown.sourceUrl ?? OPENAI_DEPRECATION_SOURCE, deprecated_at: shutdown.announcedOn ?? row.deprecated_at ?? null };
     if (Object.keys(to).some(key => from[key as keyof typeof to] !== to[key as keyof typeof to])) {
       const previous = updates.get(row.id);
       if (previous && JSON.stringify(previous.to) !== JSON.stringify(to)) throw new Error(`Conflicting shutdowns for ${row.slug}; nothing written.`);

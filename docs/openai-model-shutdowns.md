@@ -58,6 +58,22 @@ search, both model/plan-comparison sitemap entries, and channel readers filter b
 shutdown day at query time. Model detail URLs remain available with en/zh lifecycle
 badges and source links; their retired channels are no longer offered for sale.
 
+2026-12-02: the official upcoming-deprecations table announces `gpt-live-1`
+and `gpt-realtime-2` on 2026-12-01 as Deprecated, with API shutdown 2027-06-01.
+Replacements are `gpt-live-1.1` and `gpt-realtime-2.1`, respectively. Live-1.1
+supports `v1/live/sessions`; both Live models cost Active $0.05/minute and
+Standby $0.02/minute, billed per second. Realtime-2's official audio quote is
+$32/$64/$0.40 input/output/cache per 1M tokens; text and image rates are itemized.
+Sources: <https://developers.openai.com/api/docs/deprecations>,
+<https://developers.openai.com/api/docs/pricing> and the official model docs.
+
+The separate manual seed `seed:catalog-2026-12-02-openai-sol-live-realtime`
+also fills the official OpenAI Sol quote and service/context/cache-write tiers.
+Default is an offline fakeSeedTx rehearsal; `--db` requires an explicit
+`DATABASE_URL` and executes writes then ROLLBACK. Only `--apply` commits; no
+.env files are loaded. It is excluded from `deploy/production/seed-catalog.sh`.
+Do not apply until the operator says 「批准 apply seed」.
+
 ## SRE procedure
 
 Run from the repository root **on the private production network**, with

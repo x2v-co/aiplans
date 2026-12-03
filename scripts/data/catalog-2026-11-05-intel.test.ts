@@ -47,6 +47,7 @@ test('1105 catalog carries the officially verified voice prices and is listed un
   assert.deepEqual([price('assemblyai-universal-3-5-pro').price, price('assemblyai-universal-2').price], [0.21, 0.15]);
   const voice = new Set(catalogForKind('voice-model').map(i => i.slug));
   const deprecated: Record<string, [string, string, string]> = {
+    'gpt-live-1': ['2026-12-01', '2027-06-01', 'gpt-live-1.1'],
     'tts-1': ['2026-10-01', '2027-01-06', 'gpt-realtime-2.1-mini'],
     'tts-1-hd': ['2026-10-01', '2027-01-06', 'gpt-realtime-2.1-mini'],
     'gpt-4o-transcribe': ['2026-08-26', '2027-02-26', 'gpt-live-transcribe or gpt-transcribe'],
@@ -54,7 +55,7 @@ test('1105 catalog carries the officially verified voice prices and is listed un
   };
   for (const item of CATALOG_1105) {
     assert.ok(voice.has(item.slug), item.slug);
-    assert.match(item.sourceUrls![0].url, /^https:\/\/(platform\.openai\.com|elevenlabs\.io|deepgram\.com|www\.assemblyai\.com)\//);
+    assert.match(item.sourceUrls![0].url, /^https:\/\/(developers\.openai\.com|platform\.openai\.com|elevenlabs\.io|deepgram\.com|www\.assemblyai\.com)\//);
     const notice = item.slug ? deprecated[item.slug] : undefined;
     if (!notice) {
       assert.equal(item.status, 'available', item.slug);
@@ -64,9 +65,10 @@ test('1105 catalog carries the officially verified voice prices and is listed un
     }
     assert.equal(item.status, 'deprecated', item.slug);
     assert.deepEqual([item.deprecatedAt, item.shutdownDate, item.replacementModel], notice, item.slug);
-    assert.equal(item.deprecationSourceUrl, 'https://platform.openai.com/docs/deprecations', item.slug);
-    assert.equal(item.lastVerified, '2026-11-06', item.slug);
-    assert.equal(item.verifiedAt, '2026-11-06', item.slug);
+    const live = item.slug === 'gpt-live-1';
+    assert.equal(item.deprecationSourceUrl, live ? 'https://developers.openai.com/api/docs/deprecations' : 'https://platform.openai.com/docs/deprecations', item.slug);
+    assert.equal(item.lastVerified, live ? '2026-12-02' : '2026-11-06', item.slug);
+    assert.equal(item.verifiedAt, live ? '2026-12-02' : '2026-11-06', item.slug);
   }
   assert.equal(new Set(MODEL_SLUGS).size, MODEL_SLUGS.length);
 });
