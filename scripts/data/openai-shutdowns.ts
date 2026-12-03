@@ -47,11 +47,14 @@ export const OPENAI_SHUTDOWNS: readonly Shutdown[] = [
   // (o4-mini-2025-04-16 | o4-mini, 2026-10-23). Same rule as the -batch row above.
   { ...batchB, ids: ['openai-o4-mini-high', 'openai-o4-mini-batch'], replacementModel: 'gpt-5.6-terra' },
   { shutdownDate: '2026-10-23', ids: ['openai-o1-pro', 'openai-o4-mini', 'o4-mini-high', 'openai-gpt-4-turbo', 'openai-gpt-4-1-nano-batch', 'openai-gpt-4o-batch'] },
-  { shutdownDate: '2026-12-11', ids: ['openai-o3', 'openai-o3-pro'] },
-  { shutdownDate: '2026-12-01', ids: ['gpt-image-1.5', 'gpt-image-1.5-mini'] },
-  { shutdownDate: '2026-12-01', ids: ['gpt-image-1-mini'], replacementModel: 'gpt-image-2.5-sunburst or gpt-image-2.5-flare' },
+  // 2026-12-01: reviewed listed replacements; shutdown dates are unchanged.
+  { shutdownDate: '2026-12-11', ids: ['openai-o3'], replacementModel: 'gpt-6.2-sol' },
+  { shutdownDate: '2026-12-11', ids: ['openai-o3-pro'], replacementModel: 'gpt-6.2-sol (reasoning.mode: pro) in the Responses API' },
+  { shutdownDate: '2026-12-01', ids: ['gpt-image-1.5', 'gpt-image-1.5-mini'], replacementModel: 'gpt-image-2.6-sunburst or gpt-image-2.6-flare' },
+  { shutdownDate: '2026-12-01', ids: ['gpt-image-1-mini'], replacementModel: 'gpt-image-2.6-sunburst or gpt-image-2.6-flare' },
   { ...batchA, ids: ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-4.1-mini'] },
-  { shutdownDate: '2027-04-01', ids: ['gpt-5.1', 'gpt-5.3-codex', 'gpt-5.4-nano'] },
+  { announcedOn: '2026-10-01', shutdownDate: '2027-04-01', ids: ['gpt-5.1', 'gpt-5.3-codex'], replacementModel: 'gpt-6.2-sol' },
+  { shutdownDate: '2027-04-01', ids: ['gpt-5.4-nano'] },
   // 2026-11-06 (Intel P0-1): announced 2026-10-01, removed 2027-01-06. Prices unchanged.
   { announcedOn: '2026-10-01', shutdownDate: '2027-01-06', ids: ['tts-1', 'tts-1-hd'], replacementModel: 'gpt-realtime-2.1-mini' },
   // 2026-11-06 (Intel P0-2): notified 2026-08-26, removed 2027-02-26. Prices unchanged.
@@ -62,10 +65,11 @@ export const OPENAI_SHUTDOWNS: readonly Shutdown[] = [
   // misread). Re-checked live 2026-10-29: all four shut down 2026-12-11.
   // The -batch slugs are each alias's Batch API SKU (same rule as the
   // openai-gpt-3-5-turbo-batch row above).
-  { ...batchC, ids: ['gpt-5', 'openai-gpt-5-batch'], replacementModel: 'gpt-5.6-sol' },
+  // Listed GPT-5 / GPT-5 Pro replacements re-checked 2026-12-01; mini/nano unchanged.
+  { ...batchC, ids: ['gpt-5', 'openai-gpt-5-batch'], replacementModel: 'gpt-6.2-sol' },
   { ...batchC, ids: ['gpt-5-mini', 'openai-gpt-5-mini-batch'], replacementModel: 'gpt-5.6-terra' },
   { ...batchC, ids: ['gpt-5-nano', 'openai-gpt-5-nano-batch'], replacementModel: 'gpt-5.6-luna' },
-  { ...batchC, ids: ['gpt-5-pro', 'openai-gpt-5-pro-batch'], replacementModel: 'gpt-5.6-sol (reasoning.mode: pro)' },
+  { ...batchC, ids: ['gpt-5-pro', 'openai-gpt-5-pro-batch'], replacementModel: 'gpt-6.2-sol (reasoning.mode: pro) in the Responses API' },
   // 2026-10-29 (Intel P2-6/P2-7): production -batch / openai- slugs of
   // gpt-4o-mini and gpt-4.1-mini follow their base (2026-10-14 table, 2027-01-14).
   { ...batchA, ids: ['openai-gpt-4o-mini-batch', 'openai-gpt-4-1-mini', 'openai-gpt-4-1-mini-batch'] },
