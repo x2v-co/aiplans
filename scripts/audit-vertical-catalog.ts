@@ -374,7 +374,7 @@ async function auditDatabaseDrift() {
     const expectedAvailability = usageReferenceAvailable(item.status)
       && !shutdownReached(item.shutdownDate ?? model.shutdown_date, new Date());
     // Itemized items carry one row per rate instead of a unit-level placeholder row.
-    const expectedRates = (item.deferredDbSeed || item.kind === 'video-model') && item.usageRates?.length
+    const expectedRates = (item.deferredDbSeed || item.kind === 'video-model' || item.kind === 'music-model') && item.usageRates?.length
       ? item.usageRates.map(rate => ({ kind: rate.priceKind, unit: rate.unit }))
       : [{ kind: referencePriceKind(item), unit: referenceUnit(item) }];
     const missingRate = expectedRates.find(rate => !usage.some((row) =>
