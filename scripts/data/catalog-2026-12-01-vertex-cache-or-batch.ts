@@ -10,6 +10,13 @@ export const OPENROUTER_API = 'https://openrouter.ai/api/v1/models';
 export const GOOGLE_SOURCE = 'https://ai.google.dev/gemini-api/docs/pricing';
 export const OPENROUTER_NOTE = `Verified 2026-12-02: OpenRouter google/gemini-4-carbon:batch currently lists input $2 / output $10 / cache-read $0.10 per 1M tokens on its batch page and API. Google official Batch agrees at $2 / $10 / $0.10. This is the current published list price; there is no published cutoff. This supersedes the prior inferred promo_ends_at and regular prices for this OpenRouter route; those fields are cleared. Sources: ${OPENROUTER_SOURCE} ${OPENROUTER_API} ${GOOGLE_SOURCE}`;
 const CURRENT_STANDARD = 'Official Google currently lists only the Standard price of input $4 / output $20 / cache $0.20 per 1M tokens.';
+export const ARGON_DEPRECATION_NOTE = 'Verified 2026-12-03: Gemini 4 Argon (`gemini-4-argon`) is deprecated. Effective December 15, 2026, it will no longer be available to select in Google AI Studio. API requests to `gemini-4-argon` will automatically route to Gemini 4 Carbon (`gemini-4-carbon`) at Gemini 4 Carbon rates. The deprecations table lists December 15, 2026 as the earliest possible shutdown date; Google will communicate the exact shutdown date to users with advance notice. For faster responses and lower per-turn token spend, consider Gemini 4 Neon (`gemini-4-neon`); Standard input $3.00 / output $15.00 (including thinking tokens) / cache $0.15 per 1M tokens, implicit caching only. Contributor Tier eligibility is managed separately and does not transfer automatically through the redirect. The Gemini API Contributor Tier is an invite-only private preview; its supported-models table currently lists only Gemini 4 Argon and Gemini 4 Hydrogen, not Carbon or Neon. Sources: https://aistudio.google.com/docs/pricing#gemini-4-argon https://aistudio.google.com/docs/pricing#gemini-4-neon https://aistudio.google.com/docs/deprecations https://aistudio.google.com/docs/logs-policy#contributor-tier';
+
+function appendArgonDeprecation(value: unknown): string {
+  const text = String(value ?? '');
+  if (text.includes(ARGON_DEPRECATION_NOTE)) return text;
+  return text ? `${text}\n\n${ARGON_DEPRECATION_NOTE}` : ARGON_DEPRECATION_NOTE;
+}
 
 function verificationLine(model: string) {
   return `Verified 2026-12-02: ${GOOGLE_SOURCE}; OpenRouter standard (non-batch) google/${model} already lists input $4 / output $20 / cache-read $0.20 per 1M tokens. Sources: https://openrouter.ai/google/${model} ${OPENROUTER_API}`;
@@ -53,7 +60,7 @@ export const TARGETS = [
 /** Shape expectation only, not a measured production dry-run. Missing rows skipped. */
 export const PRODUCTION_SHAPED_DRY_RUN = {
   api_channel_prices: { insert: 0, update: 5 },
-  models: { insert: 0, update: 1 },
+  models: { insert: 0, update: 2 },
 } as const;
 
 export function vertexCacheOrBatchSeedOptions(args: string[]) {
@@ -75,6 +82,8 @@ export interface Step {
 /** Manual UPDATE-only repair; no inventory creation or deletes.
  * Vertex evidence was fetched on 2026-12-01; Google/OpenRouter current list and
  * stale production copy independently verified 2026-12-02 morning; no network lookup.
+ * Argon deprecation/routing/Contributor copy uses supplied 2026-12-03 morning
+ * official pages; appended after intro repair, without refreshing price verification.
  * Model Garden Standard Model TABLE 0, Global, starting December 1, 2026:
  * Argon and Carbon cache-read $0.20. Input/output and other tiers stay untouched.
  * Prior art: gemini-4-argon.ts, gemini-4-carbon.ts and
@@ -113,7 +122,8 @@ export async function seedVertexCacheOrBatch(tx: Sql, apply = false): Promise<St
     const row = one(await tx<Row[]>`SELECT * FROM api_channel_prices WHERE model_id = ${model.id} AND provider_id = ${provider.id}`, label);
     if (!row) continue;
     if (target.provider === 'google') {
-      const notes = currentIntroCopy(row.notes, target.model, true);
+      let notes = currentIntroCopy(row.notes, target.model, true);
+      if (target.model === 'gemini-4-argon') notes = appendArgonDeprecation(notes ?? row.notes);
       if (notes !== undefined) plan('api_channel_prices', label, row, { notes });
       continue;
     }
@@ -137,7 +147,8 @@ export async function seedVertexCacheOrBatch(tx: Sql, apply = false): Promise<St
   for (const slug of ['gemini-4-carbon', 'gemini-4-argon'] as const) {
     const model = byModel.get(slug);
     if (!model) continue;
-    const description = currentIntroCopy(model.description, slug);
+    let description = currentIntroCopy(model.description, slug);
+    if (slug === 'gemini-4-argon') description = appendArgonDeprecation(description ?? model.description);
     if (description !== undefined) plan('models', slug, model, { description });
   }
   // Validate every identity before the first write; the CLI transaction is atomic.

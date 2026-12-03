@@ -38,7 +38,7 @@ async function main() {
     console.log(JSON.stringify(steps, null, 2));
     console.log(JSON.stringify(seedStepCounts(steps), null, 2));
   }
-  console.log('Shape expectation only: five existing channel updates and one model description update, zero inserts. Missing rows are skipped. Not measured against production.');
+  console.log('Shape expectation only: five existing channel updates and two model description updates, zero inserts. Missing rows are skipped. Not measured against production.');
   console.log(JSON.stringify(PRODUCTION_SHAPED_DRY_RUN, null, 2));
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });

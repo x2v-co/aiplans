@@ -6,7 +6,7 @@ import { effectivePrice, type ScheduledChannelPrice } from '../../src/lib/effect
 import { limitedTimeOffer } from '../../src/lib/limited-time-offer';
 import {
   OPENROUTER_API, OPENROUTER_NOTE, OPENROUTER_SOURCE, PRODUCTION_SHAPED_DRY_RUN,
-  GOOGLE_SOURCE, SEED_ID, TARGETS, VERIFIED_AT, VERTEX_VERIFIED_AT, VERTEX_SOURCE, productionShapedFixture,
+  ARGON_DEPRECATION_NOTE, GOOGLE_SOURCE, SEED_ID, TARGETS, VERIFIED_AT, VERTEX_VERIFIED_AT, VERTEX_SOURCE, productionShapedFixture,
   seedStepCounts, seedVertexCacheOrBatch, vertexCacheOrBatchSeedOptions,
 } from './catalog-2026-12-01-vertex-cache-or-batch';
 import { fakeSeedTx, type FakeRow } from './fake-seed-tx';
@@ -17,6 +17,24 @@ const cliPath = `scripts/seed-${SEED_ID}.ts`;
 const prices = (row: FakeRow) => [row.input_price_per_1m, row.output_price_per_1m, row.cached_input_price_per_1m];
 const channelRow = (row: FakeRow) => row as FakeRow & ScheduledChannelPrice;
 const now = new Date('2026-12-01T12:41:00Z');
+
+function assertArgonDeprecation(value: unknown) {
+  const text = String(value);
+  assert.match(text, /Verified 2026-12-03: Gemini 4 Argon .* is deprecated/);
+  assert.match(text, /Effective December 15, 2026, it will no longer be available to select in Google AI Studio/);
+  assert.match(text, /API requests to `gemini-4-argon` will automatically route to Gemini 4 Carbon \(`gemini-4-carbon`\) at Gemini 4 Carbon rates/);
+  assert.match(text, /December 15, 2026 as the earliest possible shutdown date/);
+  assert.match(text, /communicate the exact shutdown date to users with advance notice/);
+  assert.match(text, /faster responses and lower per-turn token spend, consider Gemini 4 Neon \(`gemini-4-neon`\)/);
+  assert.match(text, /input \$3.00 \/ output \$15.00 \(including thinking tokens\) \/ cache \$0.15 per 1M tokens, implicit caching only/);
+  assert.match(text, /Contributor Tier eligibility is managed separately and does not transfer automatically through the redirect/);
+  assert.match(text, /invite-only private preview/);
+  assert.match(text, /supported-models table currently lists only Gemini 4 Argon and Gemini 4 Hydrogen, not Carbon or Neon/);
+  for (const source of ['pricing#gemini-4-argon', 'pricing#gemini-4-neon', 'deprecations', 'logs-policy#contributor-tier']) {
+    assert.ok(text.includes(`https://aistudio.google.com/docs/${source}`), source);
+  }
+  assert.equal(text.split(ARGON_DEPRECATION_NOTE).length - 1, 1, 'exactly one appended verification paragraph');
+}
 
 test('manual seed has the verified repair and copy identities and official evidence', () => {
   assert.equal(SEED_ID, 'catalog-2026-12-01-vertex-cache-or-batch');
@@ -66,9 +84,10 @@ test('npm wiring and CLI preserve offline default, explicit rollback rehearsal, 
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /OFFLINE fakeSeedTx rehearsal/);
     assert.match(result.stdout, /NOT a production dry-run/);
-    assert.match(result.stdout, /"models":\s*\{\s*"insert": 0,\s*"update": 1/);
-    assert.match(result.stdout, /five existing channel updates and one model description update/);
+    assert.match(result.stdout, /"models":\s*\{\s*"insert": 0,\s*"update": 2/);
+    assert.match(result.stdout, /five existing channel updates and two model description updates/);
     assert.ok(result.stdout.includes(OPENROUTER_NOTE));
+    assert.ok(result.stdout.includes(ARGON_DEPRECATION_NOTE));
     assert.match(result.stdout, /"api_channel_prices":\s*\{\s*"insert": 0,\s*"update": 5/);
   }
   const env = { ...process.env };
@@ -89,9 +108,11 @@ test('preview is read-only; production-shaped writes repair cache and remove the
   assert.equal(f.writes(), 0);
   assert.deepEqual(f.data, before);
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), preview);
-  assert.equal(f.writes(), 6);
+  assert.equal(f.writes(), 7);
   assert.deepEqual(f.data.providers, before.providers);
-  assert.deepEqual(f.data.models.filter(row => row.slug !== 'gemini-4-carbon'), before.models.filter(row => row.slug !== 'gemini-4-carbon'));
+  assert.deepEqual(f.data.models[2], before.models[2]);
+  assert.equal(f.data.models[0].description, `${before.models[0].description}\n\n${ARGON_DEPRECATION_NOTE}`);
+  assertArgonDeprecation(f.data.models[0].description);
   assert.equal(f.data.api_channel_prices.length, 5);
   for (const index of [0, 1]) {
     const row = f.data.api_channel_prices[index];
@@ -134,12 +155,17 @@ test('preview is read-only; production-shaped writes repair cache and remove the
     assert.match(notes, /(?:Implicit caching only|Cache is implicit only)/);
   }
   assert.ok(String(f.data.api_channel_prices[4].notes).includes(String(before.models[0].description)), 'keeps Argon AI Pro note');
+  assertArgonDeprecation(f.data.api_channel_prices[4].notes);
+  assert.doesNotMatch(String(f.data.api_channel_prices[3].notes), /deprecated|Verified 2026-12-03/);
+  assert.doesNotMatch(description, /deprecated|Verified 2026-12-03/);
   for (const locale of ['en', 'zh']) for (const date of [new Date('2026-11-30T12:00:00Z'), now, new Date('2030-01-01T00:00:00Z')]) {
     assert.deepEqual(prices(effectivePrice(channelRow(batch), date)), [2, 10, 0.1]);
     assert.equal(limitedTimeOffer(channelRow(batch), date, locale), null, `${locale} has no invented limited-time offer`);
   }
+  const after = structuredClone(f.data);
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
-  assert.equal(f.writes(), 6, 'idempotent rerun does not refresh timestamps or append notes');
+  assert.deepEqual(f.data, after, 'idempotent rerun preserves notes and timestamps');
+  assert.equal(f.writes(), 7, 'idempotent rerun does not refresh timestamps or append notes');
 });
 
 test('replaces the prior #405 OpenRouter note cleanly, including already-cleared schedules', async () => {
@@ -157,7 +183,7 @@ test('replaces the prior #405 OpenRouter note cleanly, including already-cleared
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
 });
 
-test('only repairs an Argon model description when the same stale introductory sentences exist', async () => {
+test('Argon deprecation append follows introductory repair and preserves existing description facts', async () => {
   const f = fakeSeedTx(productionShapedFixture());
   const argon = f.data.models[0];
   const original = String(argon.description);
@@ -168,7 +194,32 @@ test('only repairs an Argon model description when the same stale introductory s
   assert.match(String(argon.description), /The introductory period has ended/);
   assert.match(String(argon.description), /OpenRouter standard \(non-batch\) google\/gemini-4-argon/);
   assert.doesNotMatch(String(argon.description), /through 2026-11-30|promo_ends_at/);
+  assertArgonDeprecation(argon.description);
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
+});
+
+test('already-repaired intro notes receive the append independently of an existing description paragraph', async () => {
+  const f = fakeSeedTx(productionShapedFixture());
+  await seedVertexCacheOrBatch(f.tx, true);
+  const argon = f.data.api_channel_prices[4];
+  const repairedIntro = String(argon.notes).replace(`\n\n${ARGON_DEPRECATION_NOTE}`, '');
+  argon.notes = repairedIntro;
+  const before = structuredClone(f.data);
+  const steps = await seedVertexCacheOrBatch(f.tx, true);
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].target, 'google/gemini-4-argon');
+  assert.deepEqual(Object.keys(steps[0].changes), ['notes']);
+  assert.equal(argon.notes, `${repairedIntro}\n\n${ARGON_DEPRECATION_NOTE}`);
+  assert.match(String(argon.notes), /The introductory period has ended/);
+  assert.match(String(argon.notes), /OpenRouter standard \(non-batch\) google\/gemini-4-argon/);
+  assertArgonDeprecation(argon.notes);
+  for (const key of Object.keys(argon).filter(key => !['notes', 'updated_at'].includes(key))) {
+    assert.deepEqual(argon[key], before.api_channel_prices[4][key], key);
+  }
+  assert.deepEqual(f.data.models, before.models);
+  const after = structuredClone(f.data);
+  assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), []);
+  assert.deepEqual(f.data, after);
 });
 
 test('materialized regular OpenRouter prices and existing Vertex cache schedules are also repaired', async () => {
@@ -189,10 +240,12 @@ test('materialized regular OpenRouter prices and existing Vertex cache schedules
     if (row.id === 102) row.last_verified = VERIFIED_AT.toISOString();
   }
   assert.deepEqual(await seedVertexCacheOrBatch(f.tx, true), [], 'postgres numeric strings remain idempotent');
-  assert.equal(f.writes(), 6);
+  assert.equal(f.writes(), 7);
+  assertArgonDeprecation(f.data.api_channel_prices[4].notes);
+  assertArgonDeprecation(f.data.models[0].description);
 });
 
-test('Google-direct, OpenRouter Standard/Argon Batch, other providers, variants, descriptions and availability survive intact', async () => {
+test('Argon append preserves Google prices, other providers, variants, unrelated descriptions and availability', async () => {
   const f = fakeSeedTx(productionShapedFixture());
   f.data.providers.push({ id: 4, slug: 'vercel', type: 'aggregator' });
   f.data.api_channel_prices = f.data.api_channel_prices.slice(0, 3);
@@ -216,15 +269,17 @@ test('Google-direct, OpenRouter Standard/Argon Batch, other providers, variants,
   }
   const before = structuredClone(f.data);
   const steps = await seedVertexCacheOrBatch(f.tx, true);
-  assert.deepEqual(seedStepCounts(steps), { api_channel_prices: { insert: 0, update: 3 }, models: { insert: 0, update: 0 } });
-  for (const table of Object.keys(f.data).filter(table => table !== 'api_channel_prices')) assert.deepEqual(f.data[table], before[table], table);
-  assert.deepEqual(f.data.api_channel_prices.slice(3), neighbors);
-  for (const [index, step] of steps.entries()) {
+  assert.deepEqual(seedStepCounts(steps), { api_channel_prices: { insert: 0, update: 4 }, models: { insert: 0, update: 1 } });
+  for (const table of Object.keys(f.data).filter(table => !['api_channel_prices', 'models'].includes(table))) assert.deepEqual(f.data[table], before[table], table);
+  assert.deepEqual(f.data.models.slice(1), before.models.slice(1));
+  assert.equal(f.data.models[0].description, `Existing description\n\n${ARGON_DEPRECATION_NOTE}`);
+  assert.deepEqual(f.data.api_channel_prices.slice(4), neighbors.slice(1));
+  assert.equal(f.data.api_channel_prices[3].notes, `Unrelated notes\n\n${ARGON_DEPRECATION_NOTE}`);
+  for (const index of [0, 1, 2, 3]) {
+    const step = steps.filter(step => step.table === 'api_channel_prices')[index];
     const old = before.api_channel_prices[index];
     const row = f.data.api_channel_prices[index];
     for (const key of Object.keys(old).filter(key => !(key in step.changes))) assert.deepEqual(row[key], old[key], key);
-    assert.equal(row.is_available, false);
-    assert.equal(row.availability_locked, true);
   }
 });
 
@@ -237,7 +292,7 @@ test('missing providers, models or channel rows are skipped without creating inv
     f.data[table].shift();
     const lengths = Object.fromEntries(Object.entries(f.data).map(([key, rows]) => [key, rows.length]));
     const steps = await seedVertexCacheOrBatch(f.tx, true);
-    assert.equal(steps.length, table === 'api_channel_prices' ? 5 : 4, table);
+    assert.equal(steps.length, table === 'api_channel_prices' ? 6 : table === 'providers' ? 5 : 4, table);
     assert.ok(steps.every(step => step.action === 'update'));
     assert.deepEqual(Object.fromEntries(Object.entries(f.data).map(([key, rows]) => [key, rows.length])), lengths);
   }
@@ -258,7 +313,7 @@ test('ambiguous identities and unexpected currency/unit fail before any writes',
   }
 });
 
-test('serializable offline rehearsal runs all six writes and rolls them back', async () => {
+test('serializable offline rehearsal runs all seven writes and rolls them back', async () => {
   const f = fakeSeedTx(productionShapedFixture());
   const before = structuredClone(f.data);
   const sql = {
@@ -270,6 +325,6 @@ test('serializable offline rehearsal runs all six writes and rolls them back', a
   };
   const steps = await runRehearsable(sql, false, tx => seedVertexCacheOrBatch(tx, true));
   assert.deepEqual(seedStepCounts(steps), PRODUCTION_SHAPED_DRY_RUN);
-  assert.equal(f.writes(), 6);
+  assert.equal(f.writes(), 7);
   assert.deepEqual(f.data, before);
 });
