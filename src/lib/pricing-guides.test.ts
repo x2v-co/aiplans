@@ -326,6 +326,61 @@ test('cursor-x-subscription guide keeps legacy plans and shows annual prices and
   assert.ok(math?.body.zh.includes('未公布基准池的绝对大小'));
 });
 
+test('Cursor guide explains the Grok Build brand and integration transition in both locales', () => {
+  const guide = PRICING_GUIDES['cursor-x-subscription-pricing'];
+  assert.equal(guide.updatedAt, '2026-12-03');
+  // This editorial update does not re-review the existing billing guidance.
+  assert.equal(guide.reviewedAt, '2026-11-06');
+  const note = guide.sections.find((section) => section.heading.en.startsWith('Brand note:'));
+  assert.ok(note);
+  for (const locale of ['en', 'zh'] as const) {
+    assert.match(guide.intro[locale], /Cursor.*Grok Build/);
+    for (const term of ['SpaceXSI', 'Cursor', 'Grok Build', 'IDE', 'agent', 'Slack', 'GitHub', 'Linear', 'Jira', '@Build', '@Cursor', 'API']) {
+      assert.ok(note.body[locale].includes(term), `${locale}: ${term}`);
+    }
+  }
+  assert.match(note.body.en, /Grok Build desktop app/);
+  assert.match(note.body.zh, /Grok Build 桌面应用/);
+  assert.match(note.body.en, /core experience is unchanged: the IDE, agent sessions and third-party models/);
+  assert.match(note.body.zh, /核心体验不变：IDE、agent 会话与第三方模型/);
+  assert.match(note.body.en, /Starting December 7, 2026, use @Build in place of @Cursor/);
+  assert.match(note.body.zh, /从 2026 年 12 月 7 日起.*使用 @Build 代替 @Cursor/);
+  assert.match(note.body.en, /Command-line and API automations calling agent keep working as written/);
+  assert.match(note.body.zh, /调用 agent 的命令行与 API 自动化仍可按原样运行/);
+  assert.match(note.body.en, /does not state any plan price, quota or billing changes/);
+  assert.match(note.body.zh, /未宣布套餐价格、额度或计费变更/);
+  for (const url of ['https://cursor.com/', 'https://grok.com/news/cursor-is-now-grok-build']) {
+    assert.ok(guide.sources?.some((source) => source.url === url), url);
+  }
+});
+
+test('Cursor agreement note attributes the blog update and OpenAI post in both locales', () => {
+  const guide = PRICING_GUIDES['cursor-x-subscription-pricing'];
+  const note = guide.sections[1];
+  assert.match(guide.sections[0].heading.en, /^Brand note:/);
+  assert.match(guide.sections[2].heading.en, /^Quota math:/);
+  assert.deepEqual(note.heading, {
+    en: 'Agreement note: OpenAI models remain available in Grok Build',
+    zh: '协议注记：OpenAI 模型继续在 Grok Build 提供',
+  });
+  assert.match(note.body.en, /December 2, 2026 blog update, OpenAI announced a new agreement with SpaceX that keeps OpenAI models available in Grok Build \(formerly Cursor\) and will expand access to Astra models to more developers and businesses\./);
+  assert.match(note.body.en, /An OpenAI post states the agreement brings OpenAI models, including Astra, to Grok Build \(formerly Cursor\)\./);
+  assert.match(note.body.en, /Neither source states an agreement term, plan price, or API price change; the pricing, quotas and billing guidance in this comparison are unchanged\./);
+  assert.match(note.body.zh, /2026 年 12 月 2 日的博客更新中，OpenAI 宣布已与 SpaceX 达成新协议，使 OpenAI 模型继续在 Grok Build（原 Cursor）中提供，并将把 Astra 模型的访问扩大到更多开发者与商业用户。/);
+  assert.match(note.body.zh, /OpenAI 的帖文写明，该协议将 OpenAI 模型（包括 Astra）带到 Grok Build（原 Cursor）。/);
+  assert.match(note.body.zh, /两则来源均未公布协议期限、套餐价格或 API 调价；本页的价格、额度与计费说明保持不变。/);
+  for (const [url, dates] of [
+    ['https://openai.com/index/our-decision-on-cursor-following-its-acquisition-by-spacex/', { en: 'December 2, 2026 update', zh: '2026-12-02 更新' }],
+    ['https://x.com/OpenAI/status/2128275305320399293', { en: '2026-12-03 07:49 Asia/Singapore', zh: '2026-12-03 07:49 Asia/Singapore' }],
+  ] as const) {
+    const source = guide.sources?.find((source) => source.url === url);
+    assert.ok(source, url);
+    for (const locale of ['en', 'zh'] as const) assert.ok(source.label[locale].includes(dates[locale]));
+  }
+  assert.ok(guide.sources?.every((source) => !/^https:\/\/x\.com\/build\//i.test(source.url)));
+  assert.doesNotMatch(JSON.stringify({ note, sources: guide.sources }), /Sol\s+\d|entire\s+GPT|enterprises|企业/i);
+});
+
 test('every guide has publishedAt/updatedAt dates and a TL;DR summary', () => {
   const iso = /^\d{4}-\d{2}-\d{2}$/;
   for (const slug of PRICING_GUIDE_SLUGS) {
