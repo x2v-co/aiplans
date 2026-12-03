@@ -612,7 +612,7 @@ test('Gemini pricing seed also repairs explicit per_second units without adding 
     const repaired = f.data.usage_prices.find(row => row.id === id)!;
     assert.equal(repaired.price_kind, 'video_output_tokens');
     assert.equal(repaired.unit, 'per_1m_tokens');
-    assert.equal(repaired.price, 17.5);
+    assert.equal(repaired.price, 12);
   }
 });
 
@@ -647,14 +647,14 @@ test('pricing updates preserve unspecified currency and constraints; inserts sti
   }
 });
 
-test('Gemini pricing slug limits plan and usage changes and writes the November 6 verification date', async () => {
+test('Gemini pricing slug limits plan and usage changes and writes the December 3 verification date', async () => {
   const slug = 'gemini-omni-1-1-flash';
   const f = fixture();
   await f.seed();
   const model = f.data.models.find(row => row.slug === slug)!;
   const plan = f.data.plans.find(row => row.slug === `${slug}-official-pricing`)!;
   const usage = f.data.usage_prices.filter(row => row.model_id === model.id);
-  assert.deepEqual(usage.map(row => row.price), [1.5, 9, 17.5]);
+  assert.deepEqual(usage.map(row => row.price), [1.5, 9, 12]);
   for (const row of usage) row.last_verified = '2026-10-15';
   const unrelated = f.data.usage_prices.filter(row => row.model_id !== model.id);
   const before = JSON.stringify(unrelated);
@@ -662,10 +662,10 @@ test('Gemini pricing slug limits plan and usage changes and writes the November 
   const preview = await f.run('seed-vertical-pricing-references', ['--slug', slug]);
   assert.equal(preview.code, 0, preview.output);
   assert.doesNotMatch(preview.output, /wan-video|seedance|mistral/i);
-  assert.match(preview.output, /2026-11-06/);
+  assert.match(preview.output, /2026-12-03/);
   const applied = await f.run('seed-vertical-pricing-references', ['--apply', '--slug', slug]);
   assert.equal(applied.code, 0, applied.output);
-  for (const row of usage) assert.equal(new Date(String(row.last_verified)).toISOString(), '2026-11-06T00:00:00.000Z');
+  for (const row of usage) assert.equal(new Date(String(row.last_verified)).toISOString(), '2026-12-03T00:00:00.000Z');
   assert.equal(JSON.stringify(unrelated), before);
   assert.equal(JSON.stringify(f.data.plans.filter(row => row.id !== plan.id)), otherPlans);
 });
@@ -726,8 +726,8 @@ test('pricing seed updates every duplicate usage row and prints each id', async 
   assert.equal(applied.code, 0, applied.output);
   for (const id of [583, 584, 585, 586, 587, 588]) {
     const row = f.data.usage_prices.find(entry => entry.id === id)!;
-    assert.equal(new Date(String(row.last_verified)).toISOString(), '2026-11-06T00:00:00.000Z', String(id));
-    assert.equal(row.price, id === 583 || id === 588 ? 17.5 : id === 585 || id === 587 ? 9 : 1.5);
+    assert.equal(new Date(String(row.last_verified)).toISOString(), '2026-12-03T00:00:00.000Z', String(id));
+    assert.equal(row.price, id === 583 || id === 588 ? 12 : id === 585 || id === 587 ? 9 : 1.5);
   }
   assert.equal(f.data.usage_prices.find(row => row.id === 586)!.plan_id, 2256);
   assert.equal(f.data.usage_prices.find(row => row.id === 587)!.plan_id, null);
