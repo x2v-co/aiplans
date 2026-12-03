@@ -75,7 +75,7 @@ function makeProduct(overrides: {
   };
 }
 
-test('defines all 6 high-intent calculator scenarios with complete bilingual copy and valid presets', () => {
+test('defines all 8 high-intent calculator scenarios with complete bilingual copy and valid presets', () => {
   assert.deepEqual(CALCULATOR_SCENARIO_SLUGS, [
     'rag-document-qa',
     'pdf-summarization',
@@ -83,6 +83,8 @@ test('defines all 6 high-intent calculator scenarios with complete bilingual cop
     'customer-support-bot',
     'batch-translation',
     'china-api-cost',
+    'mcp-agent-workflow',
+    'ocr-pdf-extraction',
   ]);
 
   for (const slug of CALCULATOR_SCENARIO_SLUGS) {
@@ -113,6 +115,8 @@ test('defines all 6 high-intent calculator scenarios with complete bilingual cop
   // Toolkit.fun strong bindings & China-only preset flags
   assert.equal(CALCULATOR_SCENARIOS['rag-document-qa'].strongToolkitFun, true);
   assert.equal(CALCULATOR_SCENARIOS['pdf-summarization'].strongToolkitFun, true);
+  assert.equal(CALCULATOR_SCENARIOS['mcp-agent-workflow'].strongToolkitFun, true);
+  assert.equal(CALCULATOR_SCENARIOS['ocr-pdf-extraction'].strongToolkitFun, true);
   assert.equal(CALCULATOR_SCENARIOS['china-api-cost'].defaults.chinaOnly, true);
 
   for (const bad of ['unknown-scenario', '', 'toString', 'constructor', '__proto__']) {

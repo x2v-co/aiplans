@@ -28,6 +28,7 @@ test('maps search-opportunity model families to their pricing guides', () => {
   assert.equal(guideForModelSlug('gpt-5'), 'openai-api-pricing');
   assert.equal(guideForModelSlug('openai-gpt-6-1-sol'), 'openai-api-pricing');
   assert.equal(guideForModelSlug('GPT-4.1'), 'openai-api-pricing');
+  assert.equal(guideForModelSlug('gemini-2.5-flash'), 'gemini-api-pricing');
   assert.equal(guideForModelSlug('deepseek-v3'), null);
   assert.equal(guideForModelSlug('cursor'), null);
 });
@@ -36,9 +37,10 @@ test('maps relevant providers and validates only own guide slugs', () => {
   assert.equal(guideForProviderSlug('anthropic'), 'claude-anthropic-pricing');
   assert.equal(guideForProviderSlug('moonshot-china'), 'kimi-api-pricing');
   assert.equal(guideForProviderSlug('openai'), 'openai-api-pricing');
+  assert.equal(guideForProviderSlug('google'), 'gemini-api-pricing');
   assert.equal(guideForProviderSlug('cursor'), null);
   assert.equal(guideForProviderSlug('xai'), 'cursor-x-subscription-pricing');
-  assert.equal(guideForProviderSlug('openrouter'), null);
+  assert.equal(guideForProviderSlug('openrouter'), 'openrouter-pricing-guide');
   assert.equal(isPricingGuideSlug('openai-api-pricing'), true);
   assert.equal(isPricingGuideSlug('grok-pricing'), true);
   for (const slug of ['not-a-guide', 'toString', 'constructor', '__proto__']) {
@@ -160,7 +162,10 @@ test('every guide has reviewed sources, at least three FAQs and complete bilingu
       : slug === 'deepseek-subscription' ? '2026-11-30'
       : slug === 'llm-document-parsing-token-cost'
         || slug === 'china-ai-api-providers-guide'
-        || slug === 'ai-coding-subscriptions-china' ? '2026-12-01' : '2026-10-13';
+        || slug === 'ai-coding-subscriptions-china' ? '2026-12-01'
+      : slug === 'gemini-api-pricing'
+        || slug === 'openrouter-pricing-guide'
+        || slug === 'mcp-agent-api-cost-guide' ? '2026-12-03' : '2026-10-13';
     assert.equal(guide.reviewedAt, reviewedAt);
     assert.ok(guide.reviewedAt && Number.isFinite(Date.parse(guide.reviewedAt)));
     assert.ok(guide.faqs && guide.faqs.length >= 3, `missing FAQs for ${slug}`);
@@ -591,4 +596,34 @@ test('P1 high-intent guides follow schema, stay factual, and guides/[slug] uses 
   assert.match(guidePage, /export const revalidate = 300;/);
   assert.match(guidePage, /export function generateStaticParams\(\)/);
   assert.doesNotMatch(guidePage, /force-dynamic/);
+});
+
+test('P3 wave-3 guides follow bilingual schema, live price table wiring, and sitemap/IndexNow registration', () => {
+  const wave3Slugs = [
+    'gemini-api-pricing',
+    'openrouter-pricing-guide',
+    'mcp-agent-api-cost-guide',
+  ] as const;
+
+  for (const slug of wave3Slugs) {
+    const guide = PRICING_GUIDES[slug];
+    assert.ok(guide, `missing guide ${slug}`);
+    assert.equal(guide.slug, slug);
+    assert.equal(guide.publishedAt, '2026-12-03');
+    assert.equal(guide.updatedAt, '2026-12-03');
+    assert.equal(guide.reviewedAt, '2026-12-03');
+    assert.notEqual(guide.priceTable, false, `${slug} should render live channel table & ToolkitFunCallout`);
+    assert.ok(guide.sections.length >= 3, `${slug} sections`);
+    assert.ok((guide.faqs?.length ?? 0) >= 3, `${slug} faqs`);
+    assert.ok((guide.sources?.length ?? 0) >= 2, `${slug} sources`);
+    assert.ok((guide.relatedLinks?.length ?? 0) >= 3, `${slug} relatedLinks`);
+    assert.ok(STATIC_PATHS.some((entry) => entry.path === `/guides/${slug}`), `${slug} in sitemap`);
+    for (const link of guide.relatedLinks ?? []) {
+      assert.match(link.url.en, /^\/en\//);
+      assert.match(link.url.zh, /^\/zh\//);
+      assert.equal(link.url.en, link.url.zh.replace(/^\/zh\//, '/en/'));
+    }
+  }
+  assert.match(JSON.stringify(PRICING_GUIDES['gemini-api-pricing']), /toolkit\.fun\/document-to-markdown/);
+  assert.match(JSON.stringify(PRICING_GUIDES['mcp-agent-api-cost-guide']), /toolkit\.fun\/document-to-markdown/);
 });

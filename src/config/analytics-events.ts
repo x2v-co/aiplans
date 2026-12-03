@@ -45,6 +45,9 @@ export const FUNNEL_GUIDE_SLUGS = [
   'llm-document-parsing-token-cost',
   'china-ai-api-providers-guide',
   'ai-coding-subscriptions-china',
+  'gemini-api-pricing',
+  'openrouter-pricing-guide',
+  'mcp-agent-api-cost-guide',
 ] as const;
 
 export type FunnelGuideSlug = (typeof FUNNEL_GUIDE_SLUGS)[number];
