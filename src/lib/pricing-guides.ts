@@ -164,7 +164,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
     },
     queryPatterns: OPENAI_MODEL_SLUG_PREFIXES.map((prefix) => `${prefix}%`),
     providerSlugs: ['openai'],
-    reviewedAt: '2026-12-05',
+    reviewedAt: '2026-10-13',
     publishedAt: '2026-10-13',
     updatedAt: '2026-12-05',
     summary: {
