@@ -19,6 +19,7 @@ import {
 } from './pricing-guides';
 import { buildMetadata, faqPage } from './seo';
 import { STATIC_PATHS } from './sitemap-static-paths';
+import { OPENAI_PRIVATE_INFERENCE_NOTE, OPENAI_PRIVATE_INFERENCE_SOURCES } from './openai-private-inference';
 
 test('maps search-opportunity model families to their pricing guides', () => {
   assert.equal(guideForModelSlug('chatglm-4-air'), 'glm-chatglm-api-pricing');
@@ -200,12 +201,33 @@ test('OpenAI guide has bilingual FAQ, official citations and locale metadata', (
     }
     guide.sources.forEach((source) => {
       assert.ok(source.label[locale]);
-      assert.equal(new URL(source.url).hostname, 'developers.openai.com');
+      if (source.url !== 'https://openai.com/business/private-intelligence/') {
+        assert.equal(new URL(source.url).hostname, 'developers.openai.com');
+      }
     });
     const metadata = buildMetadata({ locale, path: `/guides/${guide.slug}`, title: guide.title, description: guide.description });
     assert.equal(metadata.alternates?.canonical, `https://aiplans.dev/${locale}/guides/${guide.slug}`);
     assert.equal(metadata.alternates?.languages?.['zh-CN'], `https://aiplans.dev/zh/guides/${guide.slug}`);
     assert.equal(metadata.alternates?.languages?.en, `https://aiplans.dev/en/guides/${guide.slug}`);
+  }
+});
+
+test('OpenAI guide reuses the separate Private Inference footnote without adding price rows', () => {
+  const guide = PRICING_GUIDES['openai-api-pricing'];
+  const notes = guide.sections.filter(section => section.heading.en === OPENAI_PRIVATE_INFERENCE_NOTE.heading.en);
+  assert.deepEqual(notes, [OPENAI_PRIVATE_INFERENCE_NOTE]);
+  assert.equal(notes[0].table, undefined);
+  assert.equal(guide.planTable, undefined);
+  assert.deepEqual(guide.providerSlugs, ['openai']);
+  assert.deepEqual(guide.queryPatterns, OPENAI_MODEL_SLUG_PREFIXES.map(prefix => `${prefix}%`));
+  assert.equal(guide.updatedAt, '2026-12-05');
+  for (const source of OPENAI_PRIVATE_INFERENCE_SOURCES) assert.ok(guide.sources?.includes(source));
+  for (const locale of ['en', 'zh'] as const) {
+    const text = guide.sections.map(section => section.body[locale]).join('\n');
+    assert.doesNotMatch(text, /FedRAMP|10%|1\.4[×*]/i);
+    assert.match(notes[0].body[locale], /40%/);
+    assert.match(notes[0].body[locale], /account team/);
+    assert.match(notes[0].body[locale], /Private Inference \(Alpha\)/);
   }
 });
 

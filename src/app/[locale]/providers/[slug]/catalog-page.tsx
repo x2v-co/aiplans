@@ -35,6 +35,7 @@ import { buildProviderCopy, type ProviderCopyPlan } from "@/lib/provider-copy";
 import { getTranslations } from 'next-intl/server';
 import { getGroupedProducts } from '@/lib/grouped-products';
 import { ProviderApiModels } from '@/components/provider-api-models';
+import { OpenAIPrivateInferenceNote } from '@/components/openai-private-inference-note';
 import { ModelLifecycleBadge } from '@/components/model-lifecycle-badge';
 import { ProviderOutboundLink } from '@/components/provider-outbound-link';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -298,6 +299,7 @@ export default async function ProviderPage({
             <ProviderOutboundLink url={provider.pricing_url} providerSlug={providerSlug} locale={locale} label={t('pricing')} channelType={provider.type} />
             <ProviderOutboundLink url={provider.console_url} providerSlug={providerSlug} locale={locale} label={t('console')} channelType={provider.type} />
           </div>
+          {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>
 
