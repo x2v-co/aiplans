@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Impact Relay notes
+
+- Public endpoint `GET https://api.impact-relay.com/v1/models` (no auth). Prices are already USD per 1M tokens (`pricing.unit = usd_per_1m_tokens`).
+- One self-service group. Uncensored, abliterated, `*-free`, and the `auto` router row are skipped. Only canonical planprice slugs are mapped.
+- Provider row seeded by `npm run seed:impact-relay` (slug `impact-relay`, type aggregator, currency USD). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026

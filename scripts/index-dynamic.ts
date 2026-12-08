@@ -43,6 +43,7 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 
 import {
   upsertChannelPrice,
@@ -114,6 +115,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
 ];
 
 function printHelp(): void {
@@ -688,6 +690,7 @@ function getChannelProviderKey(source: string): string {
     'Anyscale': 'ANYSCALE',
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
+    'Impact Relay': 'IMPACT_RELAY',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
     'Grok': 'XAI',
@@ -725,6 +728,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     api_docs_url: 'https://docs.xyc.ai/',
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
+  },
+  'Impact Relay': {
+    name: 'Impact Relay',
+    slug: 'impact-relay',
+    website_url: 'https://impact-relay.com',
+    region: 'global',
+    type: 'aggregator',
+    access_from_china: null,
+    pricing_url: 'https://impact-relay.com/models',
+    api_docs_url: 'https://impact-relay.com/llms.txt',
+    notes: 'OpenAI-compatible multi-model aggregator. USD per 1M token rates come from the public GET https://api.impact-relay.com/v1/models catalog. One self-service group. access_from_china and payment methods are unknown.',
   },
 };
 
@@ -907,6 +921,7 @@ function getChannelWebsite(source: string): string {
     'Replicate': 'https://replicate.com',
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
+    'Impact Relay': 'https://impact-relay.com',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
     'Vertex-AI': 'https://cloud.google.com/vertex-ai',
