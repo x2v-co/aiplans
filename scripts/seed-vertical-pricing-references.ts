@@ -65,6 +65,7 @@ const UNIT_PATTERNS: Array<[Unit, RegExp]> = [
 ];
 
 function normalizeProviderSlug(item: AiCatalogItem): string {
+  if (item.pricingProviderSlug) return item.pricingProviderSlug;
   if (item.providerSlug) return item.providerSlug;
   return item.provider
     .toLowerCase()
@@ -208,7 +209,7 @@ async function upsertMapping(model: ModelRow, plan: PlanRow) {
 interface UsageReference { unit: string; priceKind: string; price: number | null | undefined }
 
 function usageReferences(item: AiCatalogItem): UsageReference[] {
-  if (item.kind === 'video-model' && item.usageRates?.length) {
+  if (['video-model', 'music-model'].includes(item.kind) && item.usageRates?.length) {
     return item.usageRates;
   }
   const unit = inferPrimaryUnit(item);
