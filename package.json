@@ -96,6 +96,8 @@
     "seed:catalog-2026-11-07-new-models:apply": "tsx scripts/seed-catalog-2026-11-07-new-models.ts --apply",
     "seed:catalog-2026-11-10-fable-nex-inkling": "tsx scripts/seed-catalog-2026-11-10-fable-nex-inkling.ts",
     "seed:catalog-2026-11-10-fable-nex-inkling:apply": "tsx scripts/seed-catalog-2026-11-10-fable-nex-inkling.ts --apply",
+    "seed:catalog-2026-12-08-qwen-token-plan": "tsx scripts/seed-catalog-2026-12-08-qwen-token-plan.ts",
+    "seed:catalog-2026-12-08-qwen-token-plan:apply": "tsx scripts/seed-catalog-2026-12-08-qwen-token-plan.ts --apply",
     "seed:catalog-2026-11-11-token-plan-h3-image": "tsx scripts/seed-catalog-2026-11-11-token-plan-h3-image.ts",
     "seed:catalog-2026-11-11-token-plan-h3-image:apply": "tsx scripts/seed-catalog-2026-11-11-token-plan-h3-image.ts --apply",
     "seed:catalog-2026-11-11-carbon-ernie": "tsx scripts/seed-catalog-2026-11-11-carbon-ernie.ts",
