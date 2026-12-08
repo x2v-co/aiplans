@@ -463,6 +463,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     priority: 2,
     notes: 'USD per 1M token retail rates. Clean site URL only; no referral channel parameter. Mainland access and payment methods are unknown.',
   },
+
+  beiluo: {
+    name: '北洛API',
+    slug: 'beiluo',
+    pricingType: 'API',
+    pricingUrl: 'https://beiluoxi.xyz/api/provider/pricing',
+    apiDocsUrl: 'https://beiluoxi.xyz/help/_full.html',
+    apiUrl: 'https://beiluoxi.xyz/api/provider/pricing',
+    website: 'https://beiluoxi.xyz',
+    type: 'reseller',
+    region: 'china',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'CNY per 1M token rates. Distill/crack, key-account, and image groups are not published. Mainland access and payment methods are unknown.',
+  },
 };
 
 /**

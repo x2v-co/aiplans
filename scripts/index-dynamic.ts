@@ -45,6 +45,7 @@ import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
+import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
 
 import {
   upsertChannelPrice,
@@ -118,6 +119,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
 ];
 
 function printHelp(): void {
@@ -694,6 +696,7 @@ function getChannelProviderKey(source: string): string {
     'XycAi': 'XYCAI',
     'Impact Relay': 'IMPACT_RELAY',
     'Qianliu': 'QIANLIU',
+    'Beiluo': 'BEILUO',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
     'Grok': 'XAI',
@@ -753,6 +756,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     pricing_url: 'https://www.plusapi.cn/pricing',
     api_docs_url: 'https://www.plusapi.cn/customersupport',
     notes: 'Third-party API reseller (千流 API). USD per 1M token retail rates come from the public prices.json feed. Group names are preserved. The site URL has no referral channel parameter. access_from_china and payment methods are unknown.',
+  },
+  Beiluo: {
+    name: '北洛API',
+    slug: 'beiluo',
+    website_url: 'https://beiluoxi.xyz',
+    region: 'china',
+    type: 'reseller',
+    access_from_china: null,
+    pricing_url: 'https://beiluoxi.xyz/api/provider/pricing',
+    api_docs_url: 'https://beiluoxi.xyz/help/_full.html',
+    notes: 'Third-party API reseller (北洛API). CNY per 1M token rates come from the public pricing JSON. Distill/crack, key-account, and image groups are not published. access_from_china and payment methods are unknown.',
   },
 };
 
@@ -937,6 +951,7 @@ function getChannelWebsite(source: string): string {
     'XiuRouter': 'https://router.xiu.ai',
     'Impact Relay': 'https://impact-relay.com',
     'Qianliu': 'https://www.plusapi.cn/',
+    'Beiluo': 'https://beiluoxi.xyz',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
     'Vertex-AI': 'https://cloud.google.com/vertex-ai',
