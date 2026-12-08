@@ -538,6 +538,7 @@
     "visionNote": "Vision lifecycle notice; no image-generation price.",
     "speech_to_speech": "Speech-to-speech",
     "text_to_speech": "Text-to-speech",
+    "transcription_promo": "Transcription (limited-time promo through 12/31/2026)",
     "transcription_batch": "STT batch",
     "transcription_streaming": "STT streaming",
     "audio_input": "Audio input",

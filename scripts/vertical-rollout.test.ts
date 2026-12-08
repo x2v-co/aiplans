@@ -11,6 +11,7 @@ import { DECISION_MODELS_2026_11_05 } from '../src/lib/decision-models-2026-11-0
 import { DECISION_MODELS_2026_11_12 } from '../src/lib/decision-models-2026-11-12';
 import { DECISION_MODELS_2026_11_13 } from '../src/lib/decision-models-2026-11-13';
 import { CATALOG_1114 } from '../src/lib/catalog-2026-11-14';
+import { MAI_TRANSCRIBE_CATALOG_1208, MAI_TRANSCRIBE_SEED_1208 } from '../src/lib/catalog-2026-12-08-mai-transcribe-2.5';
 import * as auditVertical from './data/catalog-audit-vertical';
 import * as catalog20261029 from './data/catalog-2026-10-29';
 import * as seedDiff from './utils/seed-diff';
@@ -275,6 +276,8 @@ test('new non-LLM catalog rows are soft during rollout, including partially seed
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-14-intel:apply`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-26-voyage:apply').map(item =>
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-26-voyage:apply`),
+      ...MAI_TRANSCRIBE_CATALOG_1208.map(item =>
+        `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run ${MAI_TRANSCRIBE_SEED_1208}`),
       'WARNING music-model:mureka: DB drift: missing models row; run npm run seed:catalog-2026-11-04:apply',
     ],
   );
@@ -318,6 +321,10 @@ test('deferred catalog rows point at their image, non-LLM or glimpse-decider see
   for (const item of CATALOG_1114) {
     assert.equal(item.deferredDbSeed, true, item.slug);
     assert.equal(item.deferredDbSeedScript, 'seed:catalog-2026-11-14-intel:apply', item.slug);
+  }
+  for (const item of MAI_TRANSCRIBE_CATALOG_1208) {
+    assert.equal(item.deferredDbSeed, true, item.slug);
+    assert.equal(item.deferredDbSeedScript, MAI_TRANSCRIBE_SEED_1208, item.slug);
   }
 });
 

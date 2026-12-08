@@ -538,6 +538,7 @@
     "visionNote": "视觉服务生命周期公告；未提供图像生成价格。",
     "speech_to_speech": "语音到语音",
     "text_to_speech": "文本转语音",
+    "transcription_promo": "转录（限时促销至 2026-12-31）",
     "transcription_batch": "批量语音识别",
     "transcription_streaming": "流式语音识别",
     "audio_input": "音频输入",
