@@ -448,6 +448,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     priority: 2,
     notes: 'USD per 1M tokens from the public models catalog. Payment methods and mainland access are unknown.',
   },
+
+  qianliu: {
+    name: '千流 API',
+    slug: 'qianliu',
+    pricingType: 'API',
+    pricingUrl: 'https://www.plusapi.cn/pricing',
+    apiDocsUrl: 'https://www.plusapi.cn/customersupport',
+    apiUrl: 'https://raw.githubusercontent.com/xiaodilj-dev/qianliu-public-pricing/refs/heads/main/prices.json',
+    website: 'https://www.plusapi.cn/',
+    type: 'reseller',
+    region: 'china',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'USD per 1M token retail rates. Clean site URL only; no referral channel parameter. Mainland access and payment methods are unknown.',
+  },
 };
 
 /**

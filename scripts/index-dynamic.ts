@@ -44,6 +44,7 @@ import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
+import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 
 import {
   upsertChannelPrice,
@@ -116,6 +117,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
 ];
 
 function printHelp(): void {
@@ -691,6 +693,7 @@ function getChannelProviderKey(source: string): string {
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
     'Impact Relay': 'IMPACT_RELAY',
+    'Qianliu': 'QIANLIU',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
     'Grok': 'XAI',
@@ -739,6 +742,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     pricing_url: 'https://impact-relay.com/models',
     api_docs_url: 'https://impact-relay.com/llms.txt',
     notes: 'OpenAI-compatible multi-model aggregator. USD per 1M token rates come from the public GET https://api.impact-relay.com/v1/models catalog. One self-service group. access_from_china and payment methods are unknown.',
+  },
+  Qianliu: {
+    name: '千流 API',
+    slug: 'qianliu',
+    website_url: 'https://www.plusapi.cn/',
+    region: 'china',
+    type: 'reseller',
+    access_from_china: null,
+    pricing_url: 'https://www.plusapi.cn/pricing',
+    api_docs_url: 'https://www.plusapi.cn/customersupport',
+    notes: 'Third-party API reseller (千流 API). USD per 1M token retail rates come from the public prices.json feed. Group names are preserved. The site URL has no referral channel parameter. access_from_china and payment methods are unknown.',
   },
 };
 
@@ -922,6 +936,7 @@ function getChannelWebsite(source: string): string {
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
     'Impact Relay': 'https://impact-relay.com',
+    'Qianliu': 'https://www.plusapi.cn/',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
     'Vertex-AI': 'https://cloud.google.com/vertex-ai',

@@ -91,6 +91,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
 - One self-service group. Uncensored, abliterated, `*-free`, and the `auto` router row are skipped. Only canonical planprice slugs are mapped.
 - Provider row seeded by `npm run seed:impact-relay` (slug `impact-relay`, type aggregator, currency USD). `access_from_china` stays unknown.
 
+#### Qianliu API notes
+
+- Public feed `GET https://raw.githubusercontent.com/xiaodilj-dev/qianliu-public-pricing/refs/heads/main/prices.json` (USD per 1M tokens).
+- Headline prefers Self-Deployed, then named cloud upstreams, then subscription-wrapper groups. Lower numeric suffix wins inside a family. The `channel=` register URL is not stored.
+- Provider row seeded by `npm run seed:qianliu` (slug `qianliu`, type reseller, currency USD, region china). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026
