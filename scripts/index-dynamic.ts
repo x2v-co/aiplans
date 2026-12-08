@@ -46,6 +46,7 @@ import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
+import { scrapeGikyDynamic } from './scrapers/giky-dynamic';
 
 import {
   upsertChannelPrice,
@@ -76,6 +77,8 @@ interface ScraperConfig {
   fullCatalog?: boolean;
   /** Resellers/aggregators must not create canonical model rows from channel data. */
   createProducts?: boolean;
+  /** Write usage_prices (per image / per second) instead of token channel rows. */
+  usage?: boolean;
 }
 
 /**
@@ -120,6 +123,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Giky', fn: scrapeGikyDynamic, priority: 2, createProducts: false, usage: true },
 ];
 
 function printHelp(): void {
@@ -697,6 +701,7 @@ function getChannelProviderKey(source: string): string {
     'Impact Relay': 'IMPACT_RELAY',
     'Qianliu': 'QIANLIU',
     'Beiluo': 'BEILUO',
+    'Giky': 'GIKY',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
     'Grok': 'XAI',
@@ -768,6 +773,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     api_docs_url: 'https://beiluoxi.xyz/help/_full.html',
     notes: 'Third-party API reseller (北洛API). CNY per 1M token rates come from the public pricing JSON. Distill/crack, key-account, and image groups are not published. access_from_china and payment methods are unknown.',
   },
+  Giky: {
+    name: 'Giky API',
+    slug: 'giky',
+    website_url: 'https://gikyapi.com/',
+    region: 'global',
+    type: 'aggregator',
+    access_from_china: null,
+    pricing_url: 'https://gikyapi.com/api/catalog',
+    api_docs_url: 'https://gikyapi.com/docs/',
+    notes: 'Image and video API aggregator. Native USD per-image and per-second rates come from the public catalog. They are not stored as token prices. access_from_china and payment methods are unknown.',
+  },
 };
 
 async function getChannelProviderId(source: string): Promise<number | null> {
@@ -812,6 +828,97 @@ async function getChannelProviderId(source: string): Promise<number | null> {
  * Playwright providers at once caused otherwise healthy pages (notably Vertex
  * and Anthropic) to hit their 30s navigation timeout.
  */
+/**
+ * Image/video channels publish native-unit rows on usage_prices. They never
+ * create model products and never write token channel prices.
+ */
+async function processUsageScraper(result: ScraperResult): Promise<ScraperRunResult> {
+  console.log(`\n🔄 Processing ${result.source} usage prices...`);
+  if (!result.success) {
+    const errs = result.errors?.length ? result.errors : ['failed without error message'];
+    for (const error of errs) {
+      console.error(`   ✗ [${result.source}] ${error}`);
+      recordError(result.source, error);
+    }
+    return { updated: 0, errors: errs.length, warnings: 0 };
+  }
+
+  const providerId = await getChannelProviderId(result.source);
+  if (!providerId) {
+    recordError(result.source, 'No provider ID found for channel');
+    return { updated: 0, errors: 1, warnings: 0 };
+  }
+
+  const rows = result.usagePrices ?? [];
+  const seen = new Set<string>();
+  let updated = 0;
+  let errors = 0;
+  const now = new Date().toISOString();
+
+  for (const row of rows) {
+    try {
+      const found = await db.from('models').select('id').eq('slug', row.modelSlug).single();
+      if (found.error && found.error.code !== 'PGRST116') throw found.error;
+      const modelId = found.data?.id as number | undefined;
+      if (!modelId) {
+        console.log(`⚠️ Skipping ${row.modelSlug} — no existing catalog row`);
+        continue;
+      }
+      const key = `${modelId}|${row.priceKind}|${row.unit}`;
+      seen.add(key);
+      const desired = {
+        price: row.price,
+        currency: row.currency ?? 'USD',
+        constraints_json: row.constraints ?? {},
+        source_url: row.sourceUrl ?? null,
+        is_available: true,
+        plan_id: null,
+        last_verified: now,
+        updated_at: now,
+      };
+      const existing = await db.from('usage_prices').select('id')
+        .eq('model_id', modelId)
+        .eq('provider_id', providerId)
+        .eq('price_kind', row.priceKind)
+        .eq('unit', row.unit);
+      if (existing.error) throw existing.error;
+      const matches = (existing.data ?? []) as Array<{ id: number }>;
+      if (matches.length === 0) {
+        const inserted = await db.from('usage_prices').insert({
+          model_id: modelId,
+          provider_id: providerId,
+          ...desired,
+        });
+        if (inserted.error) throw inserted.error;
+      } else {
+        for (const match of matches) {
+          const saved = await db.from('usage_prices').update(desired).eq('id', match.id);
+          if (saved.error) throw saved.error;
+        }
+      }
+      updated++;
+    } catch (error) {
+      console.error(`  ❌ usage ${row.modelSlug} ${row.priceKind}:`, error);
+      recordError(result.source, `${row.modelSlug}: ${errText(error)}`);
+      errors++;
+    }
+  }
+
+  if (errors === 0) {
+    const stored = await db.from('usage_prices').select('id, model_id, price_kind, unit, is_available').eq('provider_id', providerId);
+    if (stored.error) throw stored.error;
+    for (const row of (stored.data ?? []) as Array<{ id: number; model_id: number; price_kind: string; unit: string; is_available: boolean | null }>) {
+      const key = `${row.model_id}|${row.price_kind}|${row.unit}`;
+      if (seen.has(key) || row.is_available === false) continue;
+      const retired = await db.from('usage_prices').update({ is_available: false, updated_at: now }).eq('id', row.id);
+      if (retired.error) throw retired.error;
+    }
+  }
+
+  console.log(`✅ ${result.source} usage: wrote ${updated} rates, ${errors} errors`);
+  return { updated, errors, warnings: 0 };
+}
+
 async function runScraperQueue(
   scrapers: ScraperConfig[],
   concurrency = 4
@@ -828,7 +935,9 @@ async function runScraperQueue(
         results[index] = {
           status: 'fulfilled',
           value: await runWithTransientDegrade(scraper.name, scraper.fn,
-            result => processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts)),
+            result => scraper.usage
+              ? processUsageScraper(result)
+              : processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts)),
         };
       } catch (reason) {
         results[index] = { status: 'rejected', reason };
@@ -952,6 +1061,7 @@ function getChannelWebsite(source: string): string {
     'Impact Relay': 'https://impact-relay.com',
     'Qianliu': 'https://www.plusapi.cn/',
     'Beiluo': 'https://beiluoxi.xyz',
+    'Giky': 'https://gikyapi.com/',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
     'Vertex-AI': 'https://cloud.google.com/vertex-ai',

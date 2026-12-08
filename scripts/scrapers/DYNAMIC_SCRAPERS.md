@@ -103,6 +103,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
 - Headline prefers 正价 / 企业版 / 官key over 福利, 特价, and 砸盘. Distill, crack, key-account, customer-service-only, and image groups are not published. Group names are kept on variants.
 - Provider row seeded by `npm run seed:beiluo` (slug `beiluo`, type reseller, currency CNY). `access_from_china` stays unknown.
 
+#### Giky API notes
+
+- Public catalog `GET https://gikyapi.com/api/catalog` (USD per image or per second; not converted to tokens).
+- Rows land in `usage_prices` with operation, resolution, duration, `when`, revision, and the catalog `updatedAt` in the note. Only existing image/video catalog slugs are mapped. Kling 4.0, Seedance version ids, Happy Wan, and unavailable models are skipped.
+- Provider row seeded by `npm run seed:giky` (slug `giky`, type aggregator, currency USD). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026
