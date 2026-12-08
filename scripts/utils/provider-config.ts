@@ -433,6 +433,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     priority: 3,
     notes: '',
   },
+
+  'impact-relay': {
+    name: 'Impact Relay',
+    slug: 'impact-relay',
+    pricingType: 'API',
+    pricingUrl: 'https://impact-relay.com/models',
+    apiDocsUrl: 'https://impact-relay.com/llms.txt',
+    apiUrl: 'https://api.impact-relay.com/v1/models',
+    website: 'https://impact-relay.com',
+    type: 'aggregator',
+    region: 'global',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'USD per 1M tokens from the public models catalog. Payment methods and mainland access are unknown.',
+  },
 };
 
 /**
