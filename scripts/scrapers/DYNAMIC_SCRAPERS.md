@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Qianliu API notes
+
+- Public feed `GET https://raw.githubusercontent.com/xiaodilj-dev/qianliu-public-pricing/refs/heads/main/prices.json` (USD per 1M tokens).
+- Headline prefers Self-Deployed, then named cloud upstreams, then subscription-wrapper groups. Lower numeric suffix wins inside a family. The `channel=` register URL is not stored.
+- Provider row seeded by `npm run seed:qianliu` (slug `qianliu`, type reseller, currency USD, region china). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026

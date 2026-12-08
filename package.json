@@ -60,6 +60,7 @@
     "fetch-logos": "tsx scripts/fetch-provider-logos.ts",
     "fetch-logos:force": "tsx scripts/fetch-provider-logos.ts --force",
     "seed:xiurouter": "tsx scripts/seed-xiurouter-provider.ts",
+    "seed:qianliu": "tsx scripts/seed-qianliu-provider.ts",
     "seed:catalog-2026-10-20": "tsx scripts/seed-catalog-2026-10-20.ts",
     "seed:catalog-2026-10-20:apply": "tsx scripts/seed-catalog-2026-10-20.ts --apply",
     "seed:catalog-2026-10-31": "tsx scripts/seed-catalog-2026-10-31.ts",
