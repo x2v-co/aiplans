@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Beiluo API notes
+
+- Public feed `GET https://beiluoxi.xyz/api/provider/pricing` (CNY per 1M tokens; not FX-converted).
+- Headline prefers 正价 / 企业版 / 官key over 福利, 特价, and 砸盘. Distill, crack, key-account, customer-service-only, and image groups are not published. Group names are kept on variants.
+- Provider row seeded by `npm run seed:beiluo` (slug `beiluo`, type reseller, currency CNY). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026

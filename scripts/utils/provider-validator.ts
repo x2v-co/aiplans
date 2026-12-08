@@ -22,7 +22,8 @@ export interface ScrapedProvider {
   // Classification
   type: ChannelType;
   region: ProviderRegion;
-  accessFromChina: boolean;
+  /** null means reachability was not verified. */
+  accessFromChina: boolean | null;
 
   // Payment methods
   paymentMethods?: string[];

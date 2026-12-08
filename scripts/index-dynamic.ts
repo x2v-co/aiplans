@@ -43,6 +43,7 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
 
 import {
   upsertChannelPrice,
@@ -114,6 +115,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
 ];
 
 function printHelp(): void {
@@ -688,6 +690,7 @@ function getChannelProviderKey(source: string): string {
     'Anyscale': 'ANYSCALE',
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
+    'Beiluo': 'BEILUO',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
     'Grok': 'XAI',
@@ -725,6 +728,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     api_docs_url: 'https://docs.xyc.ai/',
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
+  },
+  Beiluo: {
+    name: '北洛API',
+    slug: 'beiluo',
+    website_url: 'https://beiluoxi.xyz',
+    region: 'china',
+    type: 'reseller',
+    access_from_china: null,
+    pricing_url: 'https://beiluoxi.xyz/api/provider/pricing',
+    api_docs_url: 'https://beiluoxi.xyz/help/_full.html',
+    notes: 'Third-party API reseller (北洛API). CNY per 1M token rates come from the public pricing JSON. Distill/crack, key-account, and image groups are not published. access_from_china and payment methods are unknown.',
   },
 };
 
@@ -907,6 +921,7 @@ function getChannelWebsite(source: string): string {
     'Replicate': 'https://replicate.com',
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
+    'Beiluo': 'https://beiluoxi.xyz',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
     'Vertex-AI': 'https://cloud.google.com/vertex-ai',
