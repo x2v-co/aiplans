@@ -12,6 +12,8 @@ import { isClaudeProQuotaModel } from '@/lib/claude-pro-opus55';
 import { LimitedTimeOfferMark } from '@/components/limited-time-offer';
 import { effectivePrice } from '@/lib/effective-price';
 import { billingRedirectNote } from '@/lib/billing-redirect';
+import { hasOpenAIStandardTokenQuote } from '@/lib/openai-private-inference';
+import { OpenAIPrivateInferenceNote } from '@/components/openai-private-inference-note';
 import { modelShutdownNotice } from '@/lib/model-shutdown';
 import { modelAvailabilityStatus, modelAnnouncementLabel } from '@/lib/model-announcement';
 import { getTranslations } from 'next-intl/server';
@@ -811,6 +813,7 @@ export default async function ModelPage({
               ) : officialUsagePrices.length === 0 ? (
                 <div className="text-zinc-500 mt-2">No official channel available</div>
               ) : null}
+              {hasOpenAIStandardTokenQuote(officialChannel) && <OpenAIPrivateInferenceNote locale={locale} />}
             </CardContent>
           </Card>
 

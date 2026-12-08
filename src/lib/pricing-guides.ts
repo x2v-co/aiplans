@@ -5,6 +5,7 @@ import type { CurrencyCode } from '@/lib/currency';
 import { formatModelName } from '@/lib/model-names';
 import type { Locale } from '@/lib/seo';
 import { deepseekSubscriptionGuide } from '@/lib/deepseek-subscription-guide';
+import { OPENAI_PRIVATE_INFERENCE_NOTE, OPENAI_PRIVATE_INFERENCE_SOURCES } from './openai-private-inference';
 import {
   aiCodingSubscriptionsChinaGuide,
   chinaAiApiProvidersGuide,
@@ -165,7 +166,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
     providerSlugs: ['openai'],
     reviewedAt: '2026-10-13',
     publishedAt: '2026-10-13',
-    updatedAt: '2026-10-13',
+    updatedAt: '2026-12-05',
     summary: {
       conclusion: { en: 'OpenAI API keys are metered per token; ChatGPT and Codex subscriptions are billed separately and do not offset API charges. Pick the model in the live table, then price your own input/output mix.', zh: 'OpenAI API Key 按 token 计费；ChatGPT / Codex 订阅单独计费，不能抵扣 API 账单。先在下方实时表选模型，再按自己的输入/输出比例算账。' },
     },
@@ -212,6 +213,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
           zh: '网页搜索、文件搜索和托管容器等工具，可能在基础文本 token 费用之外产生收费。图像、音频和实时语音也有各自的计价维度，区域处理还可能改变适用费率。制定生产预算前，应核对官方价格文档及渠道账单。先测量一批真实请求，再把重试、多步骤运行计入预测。',
         },
       },
+      OPENAI_PRIVATE_INFERENCE_NOTE,
     ],
     faqs: [
       {
@@ -244,10 +246,7 @@ export const PRICING_GUIDES: Record<PricingGuideSlug, PricingGuide> = {
       },
     ],
     sources: [
-      {
-        label: { en: 'OpenAI API pricing: token rates, processing modes and tools', zh: 'OpenAI API 官方价格：token、处理模式与工具费用' },
-        url: 'https://developers.openai.com/api/docs/pricing',
-      },
+      ...OPENAI_PRIVATE_INFERENCE_SOURCES,
       {
         label: { en: 'OpenAI Codex pricing: subscription usage versus API-key billing', zh: 'OpenAI Codex 官方计费：订阅用量与 API Key 的区别' },
         url: 'https://developers.openai.com/codex/pricing/',
