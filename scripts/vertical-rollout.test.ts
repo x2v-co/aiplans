@@ -275,6 +275,8 @@ test('new non-LLM catalog rows are soft during rollout, including partially seed
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-14-intel:apply`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-26-voyage:apply').map(item =>
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-26-voyage:apply`),
+      ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-12-08-magi-2:apply').map(item =>
+        `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-12-08-magi-2:apply`),
       'WARNING music-model:mureka: DB drift: missing models row; run npm run seed:catalog-2026-11-04:apply',
     ],
   );
@@ -295,6 +297,9 @@ test('deferred catalog rows point at their image, non-LLM or glimpse-decider see
     assert.equal(item.deferredDbSeedScript, expected, item.slug);
   }
   for (const item of NON_LLM_CATALOG) assert.equal(item.deferredDbSeedScript, undefined, item.slug);
+  const magi2 = catalog.catalogForKind('video-model').find(item => item.slug === 'magi-2')!;
+  assert.equal(magi2.deferredDbSeed, true);
+  assert.equal(magi2.deferredDbSeedScript, 'seed:catalog-2026-12-08-magi-2:apply');
   for (const item of PERPLEXITY_DECIDER_CATALOG) {
     assert.equal(item.deferredDbSeed, true, item.slug);
     assert.equal(item.deferredDbSeedScript, 'seed:glimpse-decider:apply', item.slug);

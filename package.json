@@ -20,6 +20,8 @@
     "audit:verbose": "tsx scripts/audit-data.ts --verbose",
     "audit:json": "tsx scripts/audit-data.ts --json",
     "audit:alert": "tsx scripts/audit-alert.ts",
+    "seed:catalog-2026-12-08-magi-2": "tsx scripts/seed-catalog-2026-12-08-magi-2.ts",
+    "seed:catalog-2026-12-08-magi-2:apply": "tsx scripts/seed-catalog-2026-12-08-magi-2.ts --apply",
     "seed:quota-payg": "tsx scripts/seed-quota-payg.ts",
     "seed:quota-payg:db-dry-run": "tsx scripts/seed-quota-payg.ts --db-dry-run",
     "seed:quota-payg:apply": "tsx scripts/seed-quota-payg.ts --apply",

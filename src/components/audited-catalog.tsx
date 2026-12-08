@@ -12,7 +12,7 @@ export function auditedPrice(item: AiCatalogItem, locale: string): string {
   if (item.priceStatus === 'not-public') return locale === 'zh' ? '未公开价格' : 'Price not public';
   if (item.priceStatus !== 'priced') return locale === 'zh' ? '待核验' : 'Needs verification';
   if (['decision-model', 'embedding-model', 'rerank-model'].includes(item.kind)) return item.pricing;
-  if (item.pricePerUnit == null) return '—';
+  if (item.pricePerUnit == null) return item.usageRates?.some(rate => rate.currency) ? item.pricing : '—';
   const money = (value: number) => formatCurrencyAmount(value.toLocaleString('en-US', {
     useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4,
   }), item.currency);
@@ -50,7 +50,7 @@ export function AuditedPricingFacts({ item, locale }: { item: AiCatalogItem; loc
     {item.usageRates?.length ? <dl className="mt-4 grid gap-3 sm:grid-cols-2">
       {item.usageRates.map(rate => <div key={`${rate.priceKind}/${rate.unit}`}>
         <dt>{labelNonLlmPriceKey(rate.priceKind, locale)}</dt>
-        <dd>{priced && Number.isFinite(rate.price) ? `${rate.approximate ? '≈' : ''}${formatCurrencyAmount(rate.price, item.currency)} / ${labelNonLlmPriceKey(rate.unit, locale)}` : (zh ? '待核验' : 'Needs verification')}</dd>
+        <dd>{priced && Number.isFinite(rate.price) ? `${rate.approximate ? '≈' : ''}${formatCurrencyAmount(rate.price, rate.currency ?? item.currency)} / ${labelNonLlmPriceKey(rate.unit, locale)}` : (zh ? '待核验' : 'Needs verification')}</dd>
       </div>)}
     </dl> : null}
     <dl className="mt-4 grid gap-3 sm:grid-cols-2">

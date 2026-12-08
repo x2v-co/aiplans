@@ -193,11 +193,12 @@ function hasAuditedStaticPrices(item: AiCatalogItem): boolean {
     return Boolean(item.verifiedAt && ISO_DATE.test(item.verifiedAt) && item.sourceUrls?.length) &&
       item.planTiers.every(tier => isPrice(tier.price) && Boolean(tier.currency));
   }
-  if (item.priceStatus !== 'priced' || !item.currency || !item.pricingUnit ||
+  if (item.priceStatus !== 'priced' || !item.pricingUnit ||
       !item.verifiedAt || !ISO_DATE.test(item.verifiedAt) || !item.sourceUrls?.length) return false;
 
   // Free output (0) is a price; null/undefined task prices stay unknown.
-  if (item.usageRates?.length) return item.usageRates.every(rate => isPrice(rate.price));
+  if (item.usageRates?.length) return item.usageRates.every(rate => isPrice(rate.price) && Boolean(rate.currency ?? item.currency));
+  if (!item.currency) return false;
   return item.kind === 'decision-model'
     ? isPrice(item.inputPricePer1M) && isPrice(item.outputPricePer1M)
     : Boolean(item.billingUnit) && isPrice(item.pricePerUnit);

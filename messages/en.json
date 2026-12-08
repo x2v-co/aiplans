@@ -544,6 +544,8 @@
     "text_output": "Text output",
     "transcription_estimate": "Transcription (per-minute estimate)",
     "connected_audio": "Connected audio",
+    "magi_2_standard_domestic_cny_1080p": "Standard domestic (CNY, 1080p)",
+    "magi_2_standard_international_usd_1080p": "Standard international (USD, 1080p)",
     "video_second": "Video (per second)",
     "input_tokens": "Input tokens",
     "output_tokens": "Output tokens",
