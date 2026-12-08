@@ -43,6 +43,9 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
+import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
+import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
 import { scrapeGikyDynamic } from './scrapers/giky-dynamic';
 
 import {
@@ -117,6 +120,9 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Giky', fn: scrapeGikyDynamic, priority: 2, createProducts: false, usage: true },
 ];
 
@@ -692,6 +698,9 @@ function getChannelProviderKey(source: string): string {
     'Anyscale': 'ANYSCALE',
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
+    'Impact Relay': 'IMPACT_RELAY',
+    'Qianliu': 'QIANLIU',
+    'Beiluo': 'BEILUO',
     'Giky': 'GIKY',
     'StepFun': 'STEPFUN',
     'DMXAPI': 'DMXAPI',
@@ -730,6 +739,39 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     api_docs_url: 'https://docs.xyc.ai/',
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
+  },
+  'Impact Relay': {
+    name: 'Impact Relay',
+    slug: 'impact-relay',
+    website_url: 'https://impact-relay.com',
+    region: 'global',
+    type: 'aggregator',
+    access_from_china: null,
+    pricing_url: 'https://impact-relay.com/models',
+    api_docs_url: 'https://impact-relay.com/llms.txt',
+    notes: 'OpenAI-compatible multi-model aggregator. USD per 1M token rates come from the public GET https://api.impact-relay.com/v1/models catalog. One self-service group. access_from_china and payment methods are unknown.',
+  },
+  Qianliu: {
+    name: '千流 API',
+    slug: 'qianliu',
+    website_url: 'https://www.plusapi.cn/',
+    region: 'china',
+    type: 'reseller',
+    access_from_china: null,
+    pricing_url: 'https://www.plusapi.cn/pricing',
+    api_docs_url: 'https://www.plusapi.cn/customersupport',
+    notes: 'Third-party API reseller (千流 API). USD per 1M token retail rates come from the public prices.json feed. Group names are preserved. The site URL has no referral channel parameter. access_from_china and payment methods are unknown.',
+  },
+  Beiluo: {
+    name: '北洛API',
+    slug: 'beiluo',
+    website_url: 'https://beiluoxi.xyz',
+    region: 'china',
+    type: 'reseller',
+    access_from_china: null,
+    pricing_url: 'https://beiluoxi.xyz/api/provider/pricing',
+    api_docs_url: 'https://beiluoxi.xyz/help/_full.html',
+    notes: 'Third-party API reseller (北洛API). CNY per 1M token rates come from the public pricing JSON. Distill/crack, key-account, and image groups are not published. access_from_china and payment methods are unknown.',
   },
   Giky: {
     name: 'Giky API',
@@ -1016,6 +1058,9 @@ function getChannelWebsite(source: string): string {
     'Replicate': 'https://replicate.com',
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
+    'Impact Relay': 'https://impact-relay.com',
+    'Qianliu': 'https://www.plusapi.cn/',
+    'Beiluo': 'https://beiluoxi.xyz',
     'Giky': 'https://gikyapi.com/',
     'DMXAPI': 'https://www.dmxapi.cn',
     'AWS-Bedrock': 'https://aws.amazon.com/bedrock',
