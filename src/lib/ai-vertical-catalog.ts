@@ -1,3 +1,4 @@
+import { HAPPYWAN_CATALOG_1208 } from './catalog-2026-12-08-happywan';
 import { CATALOG_1104, MUREKA_1104 } from './catalog-2026-11-04';
 import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
@@ -134,6 +135,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...DECISION_MODELS_2026_11_13,
   ...CATALOG_1114,
   ...VOYAGE_CATALOG_1126,
+  ...HAPPYWAN_CATALOG_1208,
   // Agent / coding-agent plans
   {
     kind: 'agent',
