@@ -85,6 +85,18 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Impact Relay notes
+
+- Public endpoint `GET https://api.impact-relay.com/v1/models` (no auth). Prices are already USD per 1M tokens (`pricing.unit = usd_per_1m_tokens`).
+- One self-service group. Uncensored, abliterated, `*-free`, and the `auto` router row are skipped. Only canonical planprice slugs are mapped.
+- Provider row seeded by `npm run seed:impact-relay` (slug `impact-relay`, type aggregator, currency USD). `access_from_china` stays unknown.
+
+#### Qianliu API notes
+
+- Public feed `GET https://raw.githubusercontent.com/xiaodilj-dev/qianliu-public-pricing/refs/heads/main/prices.json` (USD per 1M tokens).
+- Headline prefers Self-Deployed, then named cloud upstreams, then subscription-wrapper groups. Lower numeric suffix wins inside a family. The `channel=` register URL is not stored.
+- Provider row seeded by `npm run seed:qianliu` (slug `qianliu`, type reseller, currency USD, region china). `access_from_china` stays unknown.
+
 #### Beiluo API notes
 
 - Public feed `GET https://beiluoxi.xyz/api/provider/pricing` (CNY per 1M tokens; not FX-converted).

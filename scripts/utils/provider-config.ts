@@ -434,6 +434,36 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     notes: '',
   },
 
+  'impact-relay': {
+    name: 'Impact Relay',
+    slug: 'impact-relay',
+    pricingType: 'API',
+    pricingUrl: 'https://impact-relay.com/models',
+    apiDocsUrl: 'https://impact-relay.com/llms.txt',
+    apiUrl: 'https://api.impact-relay.com/v1/models',
+    website: 'https://impact-relay.com',
+    type: 'aggregator',
+    region: 'global',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'USD per 1M tokens from the public models catalog. Payment methods and mainland access are unknown.',
+  },
+
+  qianliu: {
+    name: '千流 API',
+    slug: 'qianliu',
+    pricingType: 'API',
+    pricingUrl: 'https://www.plusapi.cn/pricing',
+    apiDocsUrl: 'https://www.plusapi.cn/customersupport',
+    apiUrl: 'https://raw.githubusercontent.com/xiaodilj-dev/qianliu-public-pricing/refs/heads/main/prices.json',
+    website: 'https://www.plusapi.cn/',
+    type: 'reseller',
+    region: 'china',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'USD per 1M token retail rates. Clean site URL only; no referral channel parameter. Mainland access and payment methods are unknown.',
+  },
+
   beiluo: {
     name: '北洛API',
     slug: 'beiluo',
