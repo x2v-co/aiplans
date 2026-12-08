@@ -47,6 +47,7 @@ import SiteHeader from '@/components/SiteHeader';
 import { CouponBadge } from '@/components/coupon-badge';
 import { getActiveCouponMap } from '@/lib/coupons';
 import { XUltraQuota } from '@/components/x-ultra-quota';
+import { QoderMiniMaxM4FreeNote } from '@/components/qoder-minimax-m4-free-note';
 import { guideForProviderSlug, PRICING_GUIDES } from '@/lib/pricing-guides';
 import {
   featureLooksEstimated,
@@ -271,6 +272,7 @@ export default async function ProviderPage({
         </section>
 
         {providerSlug === 'xai' && <XUltraQuota locale={locale} />}
+        {providerSlug === 'qoder' && <QoderMiniMaxM4FreeNote locale={locale} now={now} />}
 
         {comparisons.length > 0 && (
           <section aria-labelledby="provider-subscriptions-heading" className="mb-10 rounded-xl border p-6">
