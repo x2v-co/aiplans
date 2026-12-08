@@ -63,11 +63,26 @@ export interface ScrapedPriceVariant {
   notes?: string;
 }
 
+/** Native-unit rate (per image, per second, …). Not a token price. */
+export interface ScrapedUsagePrice {
+  modelName: string;
+  modelSlug: string;
+  priceKind: string;
+  unit: string;
+  price: number;
+  currency?: CurrencyCode;
+  constraints?: Record<string, unknown>;
+  sourceUrl?: string;
+  notes?: string;
+}
+
 export interface ScraperResult {
   source: string;
   success: boolean;
   prices: ScrapedPrice[];
   variants?: ScrapedPriceVariant[];
+  /** Image/video (and other non-token) rates. Empty for token scrapers. */
+  usagePrices?: ScrapedUsagePrice[];
   /** Explicitly unknown official base prices; never represent these as zero. */
   unverifiedPrices?: Array<{ modelName: string; modelSlug: string; notes: string }>;
   errors?: string[];

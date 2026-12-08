@@ -433,6 +433,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     priority: 3,
     notes: '',
   },
+
+  giky: {
+    name: 'Giky API',
+    slug: 'giky',
+    pricingType: 'API',
+    pricingUrl: 'https://gikyapi.com/api/catalog',
+    apiDocsUrl: 'https://gikyapi.com/docs/',
+    apiUrl: 'https://gikyapi.com/api/catalog',
+    website: 'https://gikyapi.com/',
+    type: 'aggregator',
+    region: 'global',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'USD per image and per second from the public catalog. Not stored as token prices. Mainland access and payment methods are unknown.',
+  },
 };
 
 /**

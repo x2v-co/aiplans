@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Giky API notes
+
+- Public catalog `GET https://gikyapi.com/api/catalog` (USD per image or per second; not converted to tokens).
+- Rows land in `usage_prices` with operation, resolution, duration, `when`, revision, and the catalog `updatedAt` in the note. Only existing image/video catalog slugs are mapped. Kling 4.0, Seedance version ids, Happy Wan, and unavailable models are skipped.
+- Provider row seeded by `npm run seed:giky` (slug `giky`, type aggregator, currency USD). `access_from_china` stays unknown.
+
 ## Latest Pricing Data
 
 ### OpenAI (USD per 1M tokens) - UPDATED March 2026
