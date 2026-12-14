@@ -47,6 +47,8 @@ const INPUT_ONLY_1103 = new Map(DECISION_1103_SPECS.filter(spec => spec.inputOnl
   .map(spec => [spec.slug, new Set(decision1103ChannelProviders(spec))]));
 
 export function isVerifiedFreeOutput(modelSlug: string | undefined, providerSlug: string | undefined, input: number | null) {
+  // Cloudflare changelog 2026-12-11: Clef 2 has the same $0.24/M input-only tariff.
+  if (modelSlug === 'cloudflare-clef-2' && providerSlug === 'cloudflare' && input === 0.24) return true;
   // https://openrouter.ai/morph/reflex, verified 2026-11-05: decisions bill input only.
   if (modelSlug === MORPH_REFLEX_SPEC.slug && providerSlug === MORPH_REFLEX_SPEC.channel && input != null && input > 0) return true;
   // Google pricing #gemini-decision and Vercel /v1/models/google/gemini-decision-1, verified 2026-11-12: input-only, $0.10 / 1M, 0 output tokens.
