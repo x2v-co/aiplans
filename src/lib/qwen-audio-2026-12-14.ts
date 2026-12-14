@@ -21,8 +21,6 @@ export const QWEN_AUDIO_CATALOG: AiCatalogItem = {
   usageRates: [
     { priceKind: 'singapore_input_tokens', unit: 'per_1m_tokens', price: 0.9 },
     { priceKind: 'singapore_output_tokens', unit: 'per_1m_tokens', price: 0.41 },
-    { priceKind: 'beijing_input_tokens', unit: 'per_1m_tokens', price: 0.848 },
-    { priceKind: 'beijing_output_tokens', unit: 'per_1m_tokens', price: 0.382 },
   ],
   bestFor: 'Audio understanding and speaker-labelled transcription on Alibaba Cloud Model Studio.',
   notes: QWEN_AUDIO_NOTE,
