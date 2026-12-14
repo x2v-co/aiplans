@@ -4,7 +4,7 @@ import { NON_LLM_CATALOG, MOONDREAM_SHUTDOWN } from '../../src/lib/non-llm-catal
 import { H3_IMAGE_SLUGS, IMAGE26_SLUGS, IMAGE_MODEL_CATALOG } from '../../src/lib/image-model-catalog';
 import type { AiCatalogItem } from '../../src/lib/ai-vertical-catalog';
 
-type Row = Record<string, unknown> & { id: number };
+type Row = Record<string, unknown> & { id: number; is_available?: boolean | null; availability_locked?: boolean | null; notes?: string | null };
 type Table = 'providers' | 'models' | 'plans' | 'model_plan_mapping' | 'usage_prices';
 export interface NonLlmStep { table: Table; target: string; changes: Record<string, unknown> }
 
