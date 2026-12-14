@@ -251,6 +251,8 @@ test('new non-LLM catalog rows are soft during rollout, including partially seed
   assert.deepEqual(
     seeded.output.split('\n').filter(line => /WARNING|CRITICAL/.test(line)),
     [
+      ...catalog.AI_VERTICAL_CATALOG.filter(item => item.slug === 'qwen-audio-3.1-understanding').map(item =>
+        `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run ${item.deferredDbSeedScript}`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-04:apply' && item.kind !== 'music-model').map(item =>
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-04:apply`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-06-embeddings:apply').map(item =>

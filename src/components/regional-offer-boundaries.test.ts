@@ -41,8 +41,8 @@ const protectedHashes: Record<string, string> = {
   "src/lib/price-offers/read.ts": "abb543752b3d867fb55e68adf9f48859a5bff8bb40c9bf5dd4e27f817022d3d0",
   "src/lib/price-offers/postgres.ts": "4353a21d04f7caddd085c2d28cd9fb064d114f29441ebcba13e4eb2d08388065",
   "src/lib/price-offers/writer.ts": "cab3a7666dfff1a141b92f1547352d764ae18326c0c3dda3a911b4ad6f745ffb",
-  // Rebound for the isolated Nano Banana 3 and Muse Ember manual commands; dependencies/lock unchanged.
-  "package.json": "fa291dd8b21c02fbd9cef98c9f6ea709aba6cd3b7b6084bda7552f7c28723333",
+  // Rebound for three isolated 2026-12-14 manual commands; dependencies/lock unchanged.
+  "package.json": "bac037825428f6ab0996e0dfaae274da4c6242eca4c48c72f4ea8fc40bf95660",
   "package-lock.json": "9a16d112adbeba2b5b76eeaae1b9d5105b7f923abed6935d6bf45f1ec6c3eb54"
 };
 test('deployed cache/mobile/promotion sources, immutable PR1 modules and integrated loader remain hash-pinned', () => {
