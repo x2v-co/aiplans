@@ -96,7 +96,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "capabilities": [],
     "bestFor": "Gemini Transcribe 1 official pricing.",
     "pricingUnit": "per_1m_tokens",
-    "billingUnit": "per_token",
+    "billingUnit": "per_1m_tokens",
     "currency": "USD",
     "priceStatus": "priced",
     "pricingConfidence": "verified",
@@ -119,6 +119,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "verifiedAt": "2026-12-14",
     "deferredDbSeed": true,
     "inputPricePer1M": 1.25,
+    "pricePerUnit": 1.25,
     "outputPricePer1M": 7.5,
     "costPerMinute": 0.0032,
     "usageRates": [
@@ -157,7 +158,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "capabilities": [],
     "bestFor": "Gemini Transcribe Live 1 official pricing.",
     "pricingUnit": "per_1m_tokens",
-    "billingUnit": "per_token",
+    "billingUnit": "per_1m_tokens",
     "currency": "USD",
     "priceStatus": "priced",
     "pricingConfidence": "verified",
@@ -180,6 +181,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "verifiedAt": "2026-12-14",
     "deferredDbSeed": true,
     "inputPricePer1M": 2.5,
+    "pricePerUnit": 2.5,
     "outputPricePer1M": 15,
     "costPerMinute": 0.0064,
     "usageRates": [

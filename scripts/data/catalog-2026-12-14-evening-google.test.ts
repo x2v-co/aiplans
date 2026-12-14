@@ -67,3 +67,13 @@ test('wrong persisted currency or rate unit fails before any fake writes', async
     await assert.rejects(seedEvening(f.tx, true), /usage unit/); assert.equal(f.writes(), count);
   }
 });
+
+import { auditedPrice } from '../../src/components/audited-catalog';
+test('token voice headlines show the published input price per million tokens in both locales', () => {
+  for (const i of EVENING_CATALOG) {
+    assert.equal(i.billingUnit, 'per_1m_tokens'); assert.equal(i.pricePerUnit, i.inputPricePer1M);
+    assert.match(auditedPrice(i, 'zh'), /百万 tokens/);
+    assert.match(auditedPrice(i, 'en'), /1M tokens/);
+    assert.ok(auditedPrice(i, 'zh').startsWith(i.currency === 'CNY' ? '¥' : '$'));
+  }
+});
