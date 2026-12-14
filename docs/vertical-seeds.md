@@ -41,3 +41,9 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 | `meta.txt` / `exit_code.txt` | 模式、slug、git sha、退出码 |
 
 上线后按 [launch-sample-checklist.md](./launch-sample-checklist.md) 抽样。页面与库不一致就停，不要在同一轮里再写一次。
+
+## 2026-12-14 Lyria RealTime 下线提示
+
+官方来源：https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp （核对 2026-12-14）。`lyria-realtime-exp` 于 2026-12-15 下线，无实时替代；非实时可用 `lyria-3.5` / `lyria-3-clip-preview`。在 `google-lyria` 家族页与 `lyria-3-5` 页的 notes 标明具体停用型号，不给整个家族或仍可用的 3.5 写 shutdown_date。
+
+如需同步数据库描述，先 `npm run seed:vertical-models -- --slug google-lyria,lyria-3-5` 预览，另行批准后才加 `--apply`。本次未连接生产、未 apply。
