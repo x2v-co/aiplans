@@ -84,3 +84,21 @@ test('six original-currency TTS regions and Beijing Ling official channel are di
   assert.match(localizedModelDescription(ling.slug, ling.description, 'zh'), /无免费额度.*1M/);
   assert.match(localizedModelDescription(ling.slug, ling.description, 'en'), /no free quota.*1M/);
 });
+
+import { labelNonLlmPriceKey } from '../../src/lib/non-llm-price-labels';
+test('all twelve persisted regional price dimensions have Chinese and English labels', () => {
+  for (const r of SEED_MODELS[0].rates!) {
+    assert.match(labelNonLlmPriceKey(r.kind, 'zh'), /[\u4e00-\u9fff]/);
+    assert.ok(!labelNonLlmPriceKey(r.kind, 'en').includes('_'));
+  }
+});
+
+import { auditedPrice } from '../../src/components/audited-catalog';
+test('token voice headlines show the published input price per million tokens in both locales', () => {
+  for (const i of EVENING_CATALOG) {
+    assert.equal(i.billingUnit, 'per_1m_tokens'); assert.equal(i.pricePerUnit, i.inputPricePer1M);
+    assert.match(auditedPrice(i, 'zh'), /百万 tokens/);
+    assert.match(auditedPrice(i, 'en'), /1M tokens/);
+    assert.ok(auditedPrice(i, 'zh').startsWith(i.currency === 'CNY' ? '¥' : '$'));
+  }
+});

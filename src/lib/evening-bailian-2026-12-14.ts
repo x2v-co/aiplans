@@ -191,7 +191,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "capabilities": [],
     "bestFor": "Qwen-Audio-3.1-TTS-Flash official pricing.",
     "pricingUnit": "per_1m_tokens",
-    "billingUnit": "per_token",
+    "billingUnit": "per_1m_tokens",
     "currency": "CNY",
     "priceStatus": "priced",
     "pricingConfidence": "verified",
@@ -214,6 +214,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "verifiedAt": "2026-12-14",
     "deferredDbSeed": true,
     "inputPricePer1M": 1.5,
+    "pricePerUnit": 1.5,
     "outputPricePer1M": 12,
     "usageRates": [
       {
