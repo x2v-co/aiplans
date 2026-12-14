@@ -619,6 +619,7 @@
     "beijing_output_tokens": "北京 输出 tokens",
     "beijing_cny_input_tokens": "国内北京 CNY 输入 tokens",
     "beijing_cny_output_tokens": "国内北京 CNY 输出 tokens",
+    "image_8k": "8K 图像",
     "image_4k": "4K 图像",
     "image_4k_text_to_image_reference": "4K 文生图参考价（仅供参考）",
     "image_1k_2k": "1K–2K 图像",

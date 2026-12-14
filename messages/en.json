@@ -619,6 +619,7 @@
     "beijing_output_tokens": "Beijing output tokens",
     "beijing_cny_input_tokens": "Domestic Beijing CNY input tokens",
     "beijing_cny_output_tokens": "Domestic Beijing CNY output tokens",
+    "image_8k": "8K image",
     "image_4k": "4K image",
     "image_4k_text_to_image_reference": "4K text-to-image (approximate reference)",
     "image_1k_2k": "1K–2K image",
