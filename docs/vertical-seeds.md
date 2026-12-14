@@ -41,3 +41,9 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 | `meta.txt` / `exit_code.txt` | 模式、slug、git sha、退出码 |
 
 上线后按 [launch-sample-checklist.md](./launch-sample-checklist.md) 抽样。页面与库不一致就停，不要在同一轮里再写一次。
+
+## 2026-12-14 Muse Ember 1.1 官方刊例与限免
+
+`npm run seed:catalog-2026-12-14-muse-ember` 默认离线 fixture 预览；`-- --db` 显式 DATABASE_URL 回滚演练；`-- --apply` 另行批准后写入。只复用 `meta-muse-ember-1-1-free` 模型，补 Meta 官方 channel，保留 OpenRouter 价格及 URL。没有注册到部署或全目录 seed。
+
+2026-12-14 核对 https://dev.meta.ai/docs/pricing-rate-limits 及官方 Markdown https://dev.meta.ai/docs/pricing-rate-limits.md ：Standard USD/百万 tokens 缓存输入 $0.002、输入 $0.07、输出 $0.35。限免 12-08 至 2026-12-15 23:59 Pacific（北京 12-16 15:59），150 RPM / 3M TPM。`promo_ends_at` 使用末分钟之后的排他截止 2026-12-16T08:00:00Z，由既有 effectivePrice 在到期读取时恢复刊例，seed 过期后执行也直接写恢复价。
