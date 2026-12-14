@@ -37,7 +37,7 @@ test('input-only policy covers exactly the 8 verified specs on their verified ch
   // Earlier exceptions are unchanged.
   assert.equal(isVerifiedFreeOutput('scaledown-extract', 'openrouter', 0.1), true);
   assert.equal(isVerifiedFreeOutput('perplexity-pplx-decider-v1-2', 'vercel-ai-gateway', 0.02), true);
-  assert.equal(isVerifiedFreeOutput('subq-snap', 'subq', 0.05), true);
+  assert.equal(isVerifiedFreeOutput('subq-snap', 'subq', 0.04), true);
 });
 
 async function auditFindings(tables: Record<string, FakeRow[]>) {

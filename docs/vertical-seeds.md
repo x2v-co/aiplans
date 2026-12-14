@@ -57,3 +57,9 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 官方来源：https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp （核对 2026-12-14）。`lyria-realtime-exp` 于 2026-12-15 下线，无实时替代；非实时可用 `lyria-3.5` / `lyria-3-clip-preview`。在 `google-lyria` 家族页与 `lyria-3-5` 页的 notes 标明具体停用型号，不给整个家族或仍可用的 3.5 写 shutdown_date。
 
 如需同步数据库描述，先 `npm run seed:vertical-models -- --slug google-lyria,lyria-3-5` 预览，另行批准后才加 `--apply`。本次未连接生产、未 apply。
+
+## 2026-12-14 SubQ Snap 1.3
+
+保持 `subq-snap` 页面 slug，默认 API 型号为 `subq-snap-1.3`（`subq-snap-latest`）。2026-12-07 起文本输入 $0.04/M、图像输入 $0.08/M、输出免费。核对 2026-12-14：https://subq.ai/subq-snap-1-3 、https://docs.subq.ai/using-the-api/release-notes 。目录、现有 catalog-audit seed、vertical-pricing seed、DB audit 和输出免费审计规则已同步，历史独立 P0 修复 SQL 的 SubQ 价格也同步；无需运行整个历史 SQL。
+
+`npx tsx scripts/seed-catalog-2026-12-14-subq-snap.ts` 默认离线 fixture 预览，限定 `subq-snap`；`--db` 显式 DATABASE_URL 回滚演练，另行批准后 `--apply` 才写入官方 text channel 和 plan-less token 明细。如需 reference plan 同步，`npm run seed:vertical-models -- --slug subq-snap` 与 `npm run seed:vertical-pricing -- --slug subq-snap` 默认只预览，另行批准后才加 `--apply`。没有生产 apply 或部署。

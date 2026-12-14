@@ -70,7 +70,7 @@ export async function seedCatalogAudit(tx: Sql, apply: boolean, slugs: Set<strin
       type: existing?.type ?? (category === 'text' || slug === 'subq-snap' ? 'llm' : 'multimodal'),
       model_category: category, ...extras }, slug);
   };
-  const channel = async (modelId: number, providerId: number, input: number | null, output: number | null, notes: string) => {
+  const channel = async (modelId: number, providerId: number, input: number | null, output: number | null, notes: string, verifiedAt = AUDIT_TIMESTAMP) => {
     const existing = one('api_channel_prices', rows.api_channel_prices.filter(r => r.model_id === modelId && r.provider_id === providerId), `${modelId}/${providerId}`);
     // OpenRouter -1 / null list prices (jev-router, switchyard, …) are not payg-usable: keep the
     // row for catalog identity but mark unavailable. last_verified still records the audit check.
@@ -81,7 +81,7 @@ export async function seedCatalogAudit(tx: Sql, apply: boolean, slugs: Set<strin
       is_available: !variable, notes }, existing as Parameters<typeof keepUnavailableForSeed>[1]);
     return save('api_channel_prices', existing, { model_id: modelId, provider_id: providerId,
       input_price_per_1m: input, output_price_per_1m: output, currency: 'USD', price_unit: 'per_1m_tokens',
-      is_available: guarded.is_available, notes: guarded.notes, last_verified: AUDIT_TIMESTAMP }, `${modelId}/${providerId}`);
+      is_available: guarded.is_available, notes: guarded.notes, last_verified: verifiedAt }, `${modelId}/${providerId}`);
   };
   const additions = OPENROUTER_ADDITIONS.filter(([id]) => selected(auditedModelSlug(id)));
   const or = additions.length || selected('mistral-large') ? await provider('openrouter', 'OpenRouter') : null;
@@ -147,10 +147,16 @@ export async function seedCatalogAudit(tx: Sql, apply: boolean, slugs: Set<strin
     const owner = await provider(ownerSlug, item.provider);
     // Snap's decision catalog view shares the P0 token API row and its identity.
     const isSnap = item.slug === 'subq-snap';
+    if (isSnap) {
+      const existingModel = rows.models.find(row => row.slug === item.slug);
+      const evidence = rows.api_channel_prices.filter(row => row.model_id === existingModel?.id && row.provider_id === owner.id);
+      if (evidence.some(row => row.last_verified && new Date(String(row.last_verified)).getTime() > new Date(item.lastVerified!).getTime())) throw new Error('Newer SubQ evidence; transaction aborted.');
+    }
     const fields = auditVerticalModelFields(item);
     // subq-snap shares the P0 SQL row: never flip its taxonomy here (deploy seed owns it).
     const snapCategory = isSnap ? rows.models.find(r => r.slug === item.slug)?.model_category as string | undefined : undefined;
     const m = await model(item.slug!, item.name, owner?.id ?? null, snapCategory ?? fields.model_category, {
+      ...(isSnap ? { input_type: item.inputModalities, output_type: item.outputModalities, input_modalities: item.inputModalities, output_modalities: item.outputModalities } : {}),
       pricing_unit: fields.pricing_unit,
       offical_link: item.url ?? item.sourceUrls?.[0]?.url,
       ...(item.contextWindow != null ? { context_window: item.contextWindow } : item.contextWindowLabel ? { context_window: null } : {}),
@@ -158,10 +164,11 @@ export async function seedCatalogAudit(tx: Sql, apply: boolean, slugs: Set<strin
     });
     if (isSnap && owner) {
       await channel(m.id, owner.id, item.inputPricePer1M ?? null, item.outputPricePer1M ?? null,
-        `Public Preview. Source: ${item.url}`);
+        `${item.notes} Sources: ${item.sourceUrls?.map(source => source.url).join(" ; ")}`, new Date(item.lastVerified!));
     }
     const units = item.kind === 'decision-model'
-      ? [['input_tokens', 'per_1m_tokens', item.inputPricePer1M ?? null], ['output_tokens', 'per_1m_tokens', item.outputPricePer1M ?? null], ['tasks', 'per_1m_tasks', null]] as const
+      ? [...(item.usageRates?.length ? item.usageRates.map(rate => [rate.priceKind, rate.unit, rate.price] as const)
+        : [['input_tokens', 'per_1m_tokens', item.inputPricePer1M ?? null], ['output_tokens', 'per_1m_tokens', item.outputPricePer1M ?? null]] as const), ['tasks', 'per_1m_tasks', null] as const]
       : item.kind === 'video-model' && item.usageRates?.length
         ? item.usageRates.map(rate => [rate.priceKind, rate.unit, rate.price] as const)
         : [auditVerticalUsage(item)] as const;
@@ -172,9 +179,9 @@ export async function seedCatalogAudit(tx: Sql, apply: boolean, slugs: Set<strin
         const legacy = legacyVideoUsageKeys(item);
         existing = one('usage_prices', owned.filter(r => legacy.some(([k, u]) => r.price_kind === k && r.unit === u)), `${item.slug}/legacy-video-price`);
       }
-      const seedPrice = item.kind === 'decision-model'
+      const seedPrice = item.usageRates?.find(rate => rate.priceKind === kind)?.price ?? (item.kind === 'decision-model'
         ? kind === 'input_tokens' ? item.inputPricePer1M : kind === 'output_tokens' ? item.outputPricePer1M : item.pricePer1MTasks
-        : item.usageRates?.find(rate => rate.priceKind === kind)?.price ?? item.pricePerUnit;
+        : item.pricePerUnit);
       await save('usage_prices', existing, { model_id: m.id, provider_id: owner?.id ?? null, plan_id: null,
         price_kind: kind, unit, price: seedPrice, currency: item.currency, is_available: item.status !== 'discontinued',
         constraints_json: { price_status: seedPrice === undefined ? undefined : price == null ? 'needs-verification' : item.priceStatus,

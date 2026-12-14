@@ -126,15 +126,15 @@ test('decision models distinguish free output from unknown task prices in en/zh'
   assert.ok(!items.some(item => item.slug === 'decision-1'));
   for (const item of items) assert.equal(item.pricePer1MTasks, null);
   const snap = items.find(i => i.slug === 'subq-snap')!;
-  assert.equal(snap.inputPricePer1M, 0.05);
+  assert.equal(snap.inputPricePer1M, 0.04);
   assert.equal(snap.outputPricePer1M, 0);
   assert.equal(snap.contextWindowLabel, '384K');
-  assert.equal(snap.status, 'preview');
+  assert.equal(snap.status, 'available');
   for (const locale of ['en', 'zh']) {
     const html = renderToStaticMarkup(createElement(DecisionModelCatalog, { items, locale }));
     for (const item of items) assert.ok(html.includes(`/decision-models/${item.slug}`));
     assert.match(html, /\$0.04/);
-    assert.match(html, /\$0.05/);
+    assert.match(html, /\$0.04/);
     assert.match(html, /384K/);
     assert.match(html, /—/);
     assert.equal(items.find(i => i.slug === 'scaledown-classify-1')!.inputPricePer1M, 0.04);
@@ -176,6 +176,7 @@ test('audited entries have factual modalities and the static audit passes withou
   const multimodal: Record<string, string[]> = {
     'cloudflare-clef': ['text', 'image'], 'cloudflare-clef-omni': ['text', 'image', 'audio', 'video'],
     'cloudflare-clef-flash': ['text', 'image'], 'cloudflare-clairic': ['text', 'image'],
+    'subq-snap': ['text', 'image'],
     'liquid-d1': ['text', 'image'], 'liquid-d1-ultra': ['text', 'image'],
     'morph-reflex': ['text', 'image'], 'gemini-decision-1': ['text', 'image', 'video', 'audio'],
     'perplexity-pplx-decider-v1-3': ['text', 'image'], 'perplexity-pplx-decider-flash-v1-3': ['text', 'image'],
