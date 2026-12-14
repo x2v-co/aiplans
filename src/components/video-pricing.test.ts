@@ -52,7 +52,7 @@ test('video list and detail show token headline and a resolution-specific estima
     const detail = renderToStaticMarkup(createElement(Detail, { locale, kind: 'video-model', detail: {
       item, plans: [], usagePrices: [], benchmarks: [], source: 'catalog',
     } }));
-    assert.match(detail, locale === 'zh' ? /2026-12-03 起自动路由到 1\.2/ : /automatically route to gemini-omni-1\.2-flash/);
+    assert.match(detail, locale === 'zh' ? /2026-12-10 起自动路由到 1\.2/ : /automatically route to gemini-omni-1\.2-flash/);
     assert.match(detail, /\$17\.50/);
     const facts = auditedPrice(seedance, locale);
     assert.match(facts, /^¥46\.00–¥51\.00 \/ /);
