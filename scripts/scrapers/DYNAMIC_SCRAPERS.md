@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Ofox
+
+- The daily runner creates the global aggregator automatically. Check without database writes using `npx tsx scripts/scrapers/ofox-dynamic.ts`.
+- [Catalog](https://api.ofox.ai/v1/models) prompt, completion and cache-read rates are USD per token. Compare [Kimi K3](https://ofox.ai/models/moonshotai/kimi-k3) against the converted USD per million rates.
+- Only reviewed vendor IDs map to existing text models. Exclude separate Hosted routes, promotions and media. Review the mapping if fewer than 80% of mapped prices remain valid.
+
 #### Impact Relay notes
 
 - Public endpoint `GET https://api.impact-relay.com/v1/models` (no auth). Prices are already USD per 1M tokens (`pricing.unit = usd_per_1m_tokens`).

@@ -47,3 +47,8 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 `npm run seed:catalog-2026-12-14-nano-banana-3` 默认只在内存 fixture 预览；`-- --db` 才连接显式 DATABASE_URL 并回滚演练。另行批准后 `-- --apply` 才写库，不接入部署或全目录 seed。复用 `gemini-nano-banana-3` 模型 ID，修正图像类别/描述，补官方 USD token 刊例和 1K/2K/4K/8K 参考价。
 
 官方核对日期：2026-12-14；来源：https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3 。Batch 半价，无免费档；文本输出含 thinking。
+## 2026-12-14 Lyria RealTime 下线提示
+
+官方来源：https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp （核对 2026-12-14）。`lyria-realtime-exp` 于 2026-12-15 下线，无实时替代；非实时可用 `lyria-3.5` / `lyria-3-clip-preview`。在 `google-lyria` 家族页与 `lyria-3-5` 页的 notes 标明具体停用型号，不给整个家族或仍可用的 3.5 写 shutdown_date。
+
+如需同步数据库描述，先 `npm run seed:vertical-models -- --slug google-lyria,lyria-3-5` 预览，另行批准后才加 `--apply`。本次未连接生产、未 apply。
