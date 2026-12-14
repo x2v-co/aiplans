@@ -5,7 +5,7 @@ import { SEED_MODELS, SEED_PROVIDERS } from '../../src/lib/evening-google-2026-1
 import { seedChanges } from './gemini-4-argon';
 import { retainLockedUnavailable } from '../utils/manual-unavailable';
 
-const VERIFIED = new Date('2026-12-14T12:00:00Z');
+const VERIFIED = new Date('2026-12-14T00:00:00Z');
 const TABLES = ['providers', 'models', 'model_offical', 'api_channel_prices', 'usage_prices'] as const;
 type Table = typeof TABLES[number];
 type Row = Record<string, unknown> & { id: number; is_available?: boolean; availability_locked?: boolean };
