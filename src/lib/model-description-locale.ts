@@ -7,6 +7,7 @@ import { publicModelDescription } from './public-catalog-copy';
  * the source links are kept, with a localized label.
  */
 export function localizedModelDescription(slug: string, dbDescription: string | null | undefined, locale: string, displayedPriceNotes: readonly string[] = []): string {
+  if (locale === 'zh' && slug === "minimax-minimax-m4-highspeed") return "MiniMax-M4-Highspeed 仅对按量付费开放。国内 CNY/百万 tokens：输入 ¥10.00、输出 ¥40.00、缓存读取 ¥0.60。国际 USD/百万 tokens：输入 $1.60、输出 $6.20、缓存读取 $0.10。来源：https://platform.minimax.cn/docs/guides/pricing.md | https://platform.minimax.io/docs/pricing/overview.md | https://platform.minimax.cn/docs/guides/models-intro.md";
   if (locale === 'zh') {
     const item = AI_VERTICAL_CATALOG.find(entry => entry.slug === slug && entry.descriptionZh);
     if (item?.descriptionZh) {

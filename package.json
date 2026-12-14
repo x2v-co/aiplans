@@ -216,7 +216,8 @@
     "seed:deepseek-official-v41": "tsx scripts/seed-deepseek-official-v41-2026-10-22.ts",
     "seed:deepseek-official-v41:apply": "tsx scripts/seed-deepseek-official-v41-2026-10-22.ts --apply",
     "seed:supported-regions-2026-11-05": "tsx scripts/seed-supported-regions-2026-11-05.ts",
-    "seed:supported-regions-2026-11-05:apply": "tsx scripts/seed-supported-regions-2026-11-05.ts --apply"
+    "seed:supported-regions-2026-11-05:apply": "tsx scripts/seed-supported-regions-2026-11-05.ts --apply",
+    "seed:catalog-2026-12-14-evening-minimax": "tsx scripts/seed-catalog-2026-12-14-evening-minimax.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
