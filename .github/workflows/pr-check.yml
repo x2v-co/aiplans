@@ -64,6 +64,9 @@ jobs:
       - name: Quota schema type-check
         if: steps.changes.outputs.relevant == 'true'
         run: npx tsc --noEmit -p scripts/tsconfig.quota.json
+      - name: Manual catalog seed type-check
+        if: steps.changes.outputs.relevant == 'true'
+        run: npx tsc --noEmit -p scripts/tsconfig.catalog-20261214.json
       - name: Unit tests
         if: steps.changes.outputs.relevant == 'true'
         run: npm test

@@ -63,6 +63,16 @@ export const IMAGE26_SLUGS = ['gpt-image-2.6-sunburst', 'gpt-image-2.6-flare'] a
 const IMAGE26_SEED: Partial<AiCatalogItem> = { lastVerified: '2026-11-05', verifiedAt: '2026-11-05', deferredDbSeedScript: `${IMAGE26_SEED_SCRIPT} -- --apply` };
 
 export const IMAGE_MODEL_CATALOG_GOOGLE_OPENAI: AiCatalogItem[] = [
+  {
+    ...gemini('gemini-nano-banana-3', 'Nano Banana 3 (gemini-nano-banana-3)', 1.5, 7.5, 30,
+      [img('image_1k', 0.0336, true), img('image_2k', 0.0504, true), img('image_4k', 0.113, true), img('image_8k', 0.3402, true)],
+      { source: [GEMINI], resolutionTier: '1K / 2K / 4K / 8K',
+        notes: 'Image generation and conversational editing; input includes text/image/video, text output includes thinking. Standard rates; Batch 50% off. No free tier. Per-image prices are approximate references. Verified 2026-12-14.' }),
+    inputModalities: ['text', 'image', 'video'],
+    descriptionZh: 'Nano Banana 3（gemini-nano-banana-3）是图像生成与对话式编辑模型。输入 $1.50/百万 tokens；文本及思考输出 $7.50/百万 tokens；图像输出 $30/百万 tokens。每张约：1K $0.0336、2K $0.0504、4K $0.113、8K $0.3402。Batch 半价，无免费档。核对日期 2026-12-14。',
+    lastVerified: '2026-12-14', verifiedAt: '2026-12-14',
+    deferredDbSeedScript: 'seed:catalog-2026-12-14-nano-banana-3 -- --apply',
+  },
   gemini('gemini-nano-banana-2.1', 'Nano Banana 2.1 (gemini-nano-banana-2.1)', 1.5, 7.5, 30,
     [img('image_1k', 0.0336, true), img('image_2k', 0.0504, true), img('image_4k', 0.113, true)],
     { notes: 'Update to Nano Banana 2 (Gemini 3.1 Flash Image). Batch 50% off. Reuses the existing LLM-table row if present.' }),

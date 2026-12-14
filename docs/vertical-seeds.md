@@ -42,6 +42,11 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 
 上线后按 [launch-sample-checklist.md](./launch-sample-checklist.md) 抽样。页面与库不一致就停，不要在同一轮里再写一次。
 
+## 2026-12-14 Nano Banana 3（独立手动 seed）
+
+`npm run seed:catalog-2026-12-14-nano-banana-3` 默认只在内存 fixture 预览；`-- --db` 才连接显式 DATABASE_URL 并回滚演练。另行批准后 `-- --apply` 才写库，不接入部署或全目录 seed。复用 `gemini-nano-banana-3` 模型 ID，修正图像类别/描述，补官方 USD token 刊例和 1K/2K/4K/8K 参考价。
+
+官方核对日期：2026-12-14；来源：https://ai.google.dev/gemini-api/docs/pricing#gemini-nano-banana-3 。Batch 半价，无免费档；文本输出含 thinking。
 ## 2026-12-14 Muse Ember 1.1 官方刊例与限免
 
 `npm run seed:catalog-2026-12-14-muse-ember` 默认离线 fixture 预览；`-- --db` 显式 DATABASE_URL 回滚演练；`-- --apply` 另行批准后写入。只复用 `meta-muse-ember-1-1-free` 模型，补 Meta 官方 channel，保留 OpenRouter 价格及 URL。没有注册到部署或全目录 seed。

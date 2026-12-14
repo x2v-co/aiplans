@@ -48,7 +48,7 @@ export async function seedMuseEmber(tx: Sql, apply = false, now = new Date()) {
   ];
   const steps = operations.map(op => ({ ...op, changes: seedChanges(op.existing, op.values) })).filter(op => Object.keys(op.changes).length);
   if (apply) for (const op of steps) {
-    const payload = { ...op.values, updated_at: new Date() };
+    const payload: Record<string, unknown> = { ...op.values, updated_at: new Date() };
     if (op.existing) await tx`UPDATE ${tx(op.table)} SET ${tx(payload, ...Object.keys(payload))} WHERE id = ${op.existing.id}`;
     else await tx`INSERT INTO ${tx(op.table)} ${tx(payload, ...Object.keys(payload))} RETURNING id`;
   }

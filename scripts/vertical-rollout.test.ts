@@ -259,6 +259,8 @@ test('new non-LLM catalog rows are soft during rollout, including partially seed
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-05-intel:apply`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-13-audit-fixes:apply').map(item =>
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-13-audit-fixes:apply`),
+      ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-12-14-nano-banana-3 -- --apply').map(item =>
+        `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run ${item.deferredDbSeedScript}`),
       ...catalog.AI_VERTICAL_CATALOG.filter(item => item.deferredDbSeedScript === 'seed:catalog-2026-11-11-token-plan-h3-image:apply').map(item =>
         `WARNING ${item.kind}:${item.slug}: DB drift: missing models row; run npm run seed:catalog-2026-11-11-token-plan-h3-image:apply`),
       ...PERPLEXITY_DECIDER_CATALOG.map(item =>
@@ -287,7 +289,9 @@ test('deferred catalog rows point at their image, non-LLM or glimpse-decider see
   const { IMAGE_MODEL_CATALOG } = await import('../src/lib/image-model-catalog');
   const { NON_LLM_CATALOG } = await import('../src/lib/non-llm-catalog');
   for (const item of IMAGE_MODEL_CATALOG) {
-    const expected = item.slug!.startsWith('gpt-image-2.6-')
+    const expected = item.slug === 'gemini-nano-banana-3'
+      ? 'seed:catalog-2026-12-14-nano-banana-3 -- --apply'
+      : item.slug!.startsWith('gpt-image-2.6-')
       ? 'seed:catalog-2026-11-05-image26 -- --apply'
       : item.slug!.startsWith('minimax-h3-image')
         ? 'seed:catalog-2026-11-11-token-plan-h3-image:apply'
