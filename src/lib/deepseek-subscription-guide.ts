@@ -9,12 +9,12 @@ const text = (zh: string, en: string) => ({ zh, en });
 export const deepseekSubscriptionGuide: PricingGuide = {
   slug: 'deepseek-subscription',
   title: text(
-    'DeepSeek订阅、套餐与包月：官方无订阅，第三方套餐含 V4.1-Flash-1017',
-    'DeepSeek subscription, plans, and monthly billing: no official subscription; third-party plans include V4.1-Flash-1017',
+    'DeepSeek订阅、套餐与包月：官方无订阅，最新 Flash 为 V4.1-Flash-1214',
+    'DeepSeek subscription, plans, and monthly billing: no official subscription; latest Flash is V4.1-Flash-1214',
   ),
   description: text(
-    'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1017。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go 的官方页写明包含 1017。官方 API 先充值、按量计费。',
-    'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1017. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. The official pages of Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, and OpenCode Go list 1017. The official API is prepaid and billed by usage.',
+    'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1214。官方于 2026-12-14 把 Web、App 与 API 同步到该版本；调用名仍是 deepseek-flash，价格不变。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。2026-12-14 晚间核对各渠道官方页时，尚未见到写明包含 1214 的订阅；阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go、Vercel Token Pass 等仍写明 1017 或路由到 1017。官方 API 先充值、按量计费。',
+    'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1214. On 2026-12-14 DeepSeek updated Web, App, and API to that version; the API model name remains deepseek-flash and pricing is unchanged. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. On the evening of 2026-12-14, none of the channel pages checked for this update listed 1214; Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, OpenCode Go, and Vercel Token Pass still list 1017 or route to 1017. The official API is prepaid and billed by usage.',
   ),
   intro: text(
     '搜索「DeepSeek 订阅」「DeepSeek 套餐」时，容易把三件不同的事混在一起：官方对话产品、官方 API，以及第三方渠道里带有 DeepSeek 模型的订阅。本指南先把这三类分开，再给出已核验的官方 API 价格。第三方渠道的月费与额度，请到站内比较页按该渠道自己的条款查看。第三方渠道包含的模型版本见下文 2026-12-14 的核对，本文不写入第三方价格。计费规则核验于 2026-11-30 17:02 SGT（UTC+8）。',
@@ -46,8 +46,8 @@ export const deepseekSubscriptionGuide: PricingGuide = {
         'Help-center original: 「目前我们实行统一的 API 收费标准，暂无分级套餐。」 English rendering: a single API price schedule applies for now, and there is no tiered plan.',
       ),
       text(
-        '计费模型名使用 deepseek-flash（DeepSeek-V4.1-Flash-1017）与 deepseek-v4-pro（DeepSeek-V4-Pro-0813）。人民币价目表与美元价目表分开列出，不按汇率互算。',
-        'Billable model names are deepseek-flash (DeepSeek-V4.1-Flash-1017) and deepseek-v4-pro (DeepSeek-V4-Pro-0813). The renminbi rate card and the US dollar rate card are listed separately and are not converted with an exchange rate.',
+        '计费模型名使用 deepseek-flash（DeepSeek-V4.1-Flash-1214）与 deepseek-v4-pro（DeepSeek-V4-Pro-0813）。人民币价目表与美元价目表分开列出，不按汇率互算。',
+        'Billable model names are deepseek-flash (DeepSeek-V4.1-Flash-1214) and deepseek-v4-pro (DeepSeek-V4-Pro-0813). The renminbi rate card and the US dollar rate card are listed separately and are not converted with an exchange rate.',
       ),
       text(
         'www.deepseek.com/platform/ 与 API 文档价格页不一致，请以 API 文档为准，不要用营销页数字做预算。核验时间 2026-11-30 17:02 SGT。',
@@ -56,6 +56,13 @@ export const deepseekSubscriptionGuide: PricingGuide = {
     ],
   },
   sections: [
+    {
+      heading: text('当前 Flash 版本', 'Current Flash version'),
+      body: text(
+        '2026-12-14，DeepSeek 官方更新日志发布 DeepSeek-V4.1-Flash-1214，并写明这是 V4.1 Flash 的最新版本；官方网页端、App 与 API 已同步。API 仍使用模型名 `deepseek-flash`，调用方式与价格不变。官方价目表「模型版本」栏现为 DeepSeek-V4.1-Flash-1214；旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 的请求由 1214 提供服务，并按 Flash 价格计费。此前的 DeepSeek-V4.1-Flash-1017 是 2026-10-17 的迭代，已被本次更新取代为最新 Flash。',
+        'On 2026-12-14, DeepSeek’s changelog released DeepSeek-V4.1-Flash-1214 and describes it as the latest V4.1 Flash. Web, App, and API were updated together. The API model name remains `deepseek-flash`; calling method and pricing are unchanged. The official pricing table’s model-version field is now DeepSeek-V4.1-Flash-1214; legacy names `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are served by 1214 at Flash rates. DeepSeek-V4.1-Flash-1017 was the 2026-10-17 iteration and is no longer the latest Flash.',
+      ),
+    },
     {
       heading: text('先分清三种产品', 'Separate the three products first'),
       body: text(
@@ -116,15 +123,15 @@ export const deepseekSubscriptionGuide: PricingGuide = {
     {
       heading: text('第三方渠道里包含 DeepSeek 的订阅', 'Third-party subscriptions that include DeepSeek'),
       body: text(
-        '第三方渠道里包含 DeepSeek 的订阅，按 2026-12-14 核对的各渠道官方页面分成三类。这些套餐的收款方是相应渠道，不是 DeepSeek 官方会员。月费、额度和可用的模型版本，以渠道自己的说明为准。\n\n写明包含 DeepSeek-V4.1-Flash-1017 的，有阿里云百炼 Token Plan 个人版和团队版、腾讯云 TokenHub 通用 Token Plan 个人版、百度千帆 Token Plan 个人版（1017 仅积分制可用）、华为云 MaaS Token Plan 个人版、OpenCode Go 和 Go Plus。Vercel Token Pass 的 DeepSeek V4.1 Flash 当前路由到 1017，但它面向 Pro 团队，且是 Early Access。\n\nQoder Lite 的 10 月 21 日上线公告写明 DeepSeek-V4.1-Flash-1017 限时免费，但当前模型选择页只列出 DeepSeek-V4-Pro 和 DeepSeek-Flash，没有标注 1017，并写明以客户端选择器为准。DeepSeek-Flash 是否就是 1017，页面没有说明。\n\n列出 DeepSeek V4.1 Flash、但没有标注 1017 的，有火山方舟 Coding Plan 个人版、火山方舟 Agent Plan 个人版、MiniMax M Plan、TRAE 国内版会员。这些渠道实际提供的是不是 1017，页面没有说明。\n\n只包含旧版 DeepSeek 的，是讯飞星辰 Astron Coding Plan。它 2026-07-22 更新的文档列出 DeepSeek-V4-Pro、DeepSeek-V4-Flash 和 DeepSeek-V3.2。',
-        'Subscriptions on third-party channels that include DeepSeek fall into three groups, based on each channel’s official pages checked on 2026-12-14. The merchant for these plans is the channel, not a DeepSeek official membership. Monthly fees, allowances, and available model versions follow that channel’s own terms.\n\nThe channels whose official pages state that they include DeepSeek-V4.1-Flash-1017 are Alibaba Cloud Model Studio Token Plan Personal and Team, Tencent Cloud TokenHub general Token Plan Personal, Baidu Qianfan Token Plan Personal (1017 is available only on the credit-based plan), Huawei Cloud MaaS Token Plan Personal, and OpenCode Go and Go Plus. On Vercel Token Pass, DeepSeek V4.1 Flash currently routes to 1017, but Token Pass is for Pro teams and is in Early Access.\n\nThe Qoder Lite launch announcement of October 21 states that DeepSeek-V4.1-Flash-1017 is free for a limited time, but the current model selector lists only DeepSeek-V4-Pro and DeepSeek-Flash, does not mark 1017, and says the selector in the client is authoritative. The pages do not say whether DeepSeek-Flash is 1017.\n\nThe channels that list DeepSeek V4.1 Flash without marking 1017 are Volcengine Ark Coding Plan Personal, Volcengine Ark Agent Plan Personal, MiniMax M Plan, and TRAE China membership. Those pages do not say whether the version they actually provide is 1017.\n\nThe channel that includes only older DeepSeek versions is iFlytek Astron Coding Plan. Its documentation, updated on 2026-07-22, lists DeepSeek-V4-Pro, DeepSeek-V4-Flash, and DeepSeek-V3.2.',
+        '第三方渠道里包含 DeepSeek 的订阅，按 2026-12-14 晚间核对的各渠道官方页面分成四类。这些套餐的收款方是相应渠道，不是 DeepSeek 官方会员。月费、额度和可用的模型版本，以渠道自己的说明为准。官方已发布 DeepSeek-V4.1-Flash-1214，但下列渠道页今晚均未写明 1214。\n\n写明仍包含 DeepSeek-V4.1-Flash-1017，或写明路由到 1017 的，有阿里云百炼 Token Plan 个人版和团队版、腾讯云 TokenHub 通用 Token Plan 个人版、百度千帆 Token Plan 个人版（1017 仅积分制可用）、华为云 MaaS Token Plan 个人版、OpenCode Go 和 Go Plus。Vercel Token Pass 的 DeepSeek V4.1 Flash 当前仍写明路由到 1017，但它面向 Pro 团队，且是 Early Access。\n\nQoder Lite 单独说明：10 月 21 日上线公告仍写明 DeepSeek-V4.1-Flash-1017 限时免费；当前模型选择页只列出 DeepSeek-V4-Pro 和 DeepSeek-Flash，没有标注 1017 或 1214，并写明以客户端选择器为准。DeepSeek-Flash 实际对应哪一版，页面没有说明。\n\n列出 DeepSeek V4.1 Flash、但没有标注 1017 或 1214 的，有火山方舟 Coding Plan 个人版、火山方舟 Agent Plan 个人版、MiniMax M Plan、TRAE 国内版会员。这些渠道实际提供的是不是 1214，页面没有说明。\n\n只包含旧版 DeepSeek 的，是讯飞星辰 Astron Coding Plan。它标注最后更新 2026 年 7 月 22 日，列出 DeepSeek-V4-Pro、DeepSeek-V4-Flash 和 DeepSeek-V3.2。',
+        'Subscriptions on third-party channels that include DeepSeek fall into four groups, based on each channel’s official pages checked on the evening of 2026-12-14. The merchant for these plans is the channel, not a DeepSeek official membership. Monthly price, quota, and which model build you get are defined by the channel. DeepSeek has released DeepSeek-V4.1-Flash-1214, but none of the channel pages below listed 1214 in this evening’s check.\n\nThe channels whose pages still state DeepSeek-V4.1-Flash-1017, or that they route to 1017, are Alibaba Cloud Model Studio Token Plan Personal and Team, Tencent Cloud TokenHub general Token Plan Personal, Baidu Qianfan Token Plan Personal (1017 on the points plan only), Huawei Cloud MaaS Token Plan Personal, and OpenCode Go and Go Plus. Vercel Token Pass still says DeepSeek V4.1 Flash currently routes to 1017; it is Early Access for Pro teams.\n\nQoder Lite is separate: the October 21 launch announcement still states that DeepSeek-V4.1-Flash-1017 is free for a limited time, but the current model selector lists only DeepSeek-V4-Pro and DeepSeek-Flash, marks neither 1017 nor 1214, and says the client selector is authoritative. The pages do not say which Flash build DeepSeek-Flash is.\n\nThe channels that list DeepSeek V4.1 Flash without marking 1017 or 1214 are Volcengine Ark Coding Plan Personal, Volcengine Ark Agent Plan Personal, MiniMax M Plan, and TRAE China membership. Those pages do not say whether the served build is 1214.\n\nThe channel that includes only older DeepSeek versions is iFlytek Astron Coding Plan. Its documentation is marked last updated 22 July 2026 and lists DeepSeek-V4-Pro, DeepSeek-V4-Flash, and DeepSeek-V3.2.',
       ),
     },
     {
       heading: text('官方 API 价格（人民币价目表）', 'Official API prices (renminbi rate card)'),
       body: text(
-        '单位：元 / 百万 tokens。来源：DeepSeek API 文档 · 模型与价格（中文）https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ ，本轮核验时间 2026-11-30 17:02 SGT。该页 HTTP Last-Modified 为 2026-11-27 07:29:06 UTC（合 15:29 SGT）。这是官方中文价目表，不是按汇率从美元换算出来的数字。\n\n计费模型名称请使用 deepseek-flash 或 deepseek-v4-pro。对应模型版本分别为 DeepSeek-V4.1-Flash-1017、DeepSeek-V4-Pro-0813。两个模型的上下文长度均为 1M tokens，最大输出 384K tokens，默认支持思考模式，也可切换为非思考模式。图像理解仅 Flash 支持，Pro 不支持。',
-        'Unit: yuan per million tokens. Source: DeepSeek API docs, Models & Pricing (Chinese), https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ , checked at 2026-11-30 17:02 SGT. That page’s HTTP Last-Modified is 2026-11-27 07:29:06 UTC (15:29 SGT). This is the official Chinese rate card, not a figure converted from US dollars with an exchange rate.\n\nUse the billable model names deepseek-flash or deepseek-v4-pro. The model versions are DeepSeek-V4.1-Flash-1017 and DeepSeek-V4-Pro-0813. Both models have a 1M-token context and a maximum output of 384K tokens. Thinking mode is on by default and can be switched to non-thinking mode. Image understanding is supported on Flash only, not on Pro.',
+        '单位：元 / 百万 tokens。来源：DeepSeek API 文档 · 模型与价格（中文）https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ ，本轮核验时间 2026-11-30 17:02 SGT。该页 HTTP Last-Modified 为 2026-11-27 07:29:06 UTC（合 15:29 SGT）。这是官方中文价目表，不是按汇率从美元换算出来的数字。\n\n计费模型名称请使用 deepseek-flash 或 deepseek-v4-pro。对应模型版本分别为 DeepSeek-V4.1-Flash-1214、DeepSeek-V4-Pro-0813。两个模型的上下文长度均为 1M tokens，最大输出 384K tokens，默认支持思考模式，也可切换为非思考模式。图像理解仅 Flash 支持，Pro 不支持。',
+        'Unit: yuan per million tokens. Source: DeepSeek API docs, Models & Pricing (Chinese), https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ , checked at 2026-11-30 17:02 SGT. That page’s HTTP Last-Modified is 2026-11-27 07:29:06 UTC (15:29 SGT). This is the official Chinese rate card, not a figure converted from US dollars with an exchange rate.\n\nUse the billable model names deepseek-flash or deepseek-v4-pro. The model versions are DeepSeek-V4.1-Flash-1214 and DeepSeek-V4-Pro-0813. Both models have a 1M-token context and a maximum output of 384K tokens. Thinking mode is on by default and can be switched to non-thinking mode. Image understanding is supported on Flash only, not on Pro.',
       ),
       table: {
         caption: text(
@@ -142,7 +149,7 @@ export const deepseekSubscriptionGuide: PricingGuide = {
         ],
         rows: [
           [
-            text('deepseek-flash / DeepSeek-V4.1-Flash-1017', 'deepseek-flash / DeepSeek-V4.1-Flash-1017'),
+            text('deepseek-flash / DeepSeek-V4.1-Flash-1214', 'deepseek-flash / DeepSeek-V4.1-Flash-1214'),
             text('空闲', 'Off-peak'),
             text('0.02 元', 'CNY 0.02'),
             text('1 元', 'CNY 1'),
@@ -150,7 +157,7 @@ export const deepseekSubscriptionGuide: PricingGuide = {
             text('2500', '2500'),
           ],
           [
-            text('deepseek-flash / DeepSeek-V4.1-Flash-1017', 'deepseek-flash / DeepSeek-V4.1-Flash-1017'),
+            text('deepseek-flash / DeepSeek-V4.1-Flash-1214', 'deepseek-flash / DeepSeek-V4.1-Flash-1214'),
             text('高峰', 'Peak'),
             text('0.04 元', 'CNY 0.04'),
             text('2 元', 'CNY 2'),
@@ -176,8 +183,8 @@ export const deepseekSubscriptionGuide: PricingGuide = {
         ],
       },
       after: text(
-        '峰谷条件（官方中文价格页脚注）：空闲时段价格为高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00–12:00、14:00–18:00 为高峰时段；其余时段，包括周末及中国法定节假日全天，均为空闲时段。\n\n旧模型名 deepseek-v4-flash、deepseek-v4-flash-vision-exp 仍可调用，但对应模型已下线，请求由 DeepSeek-V4.1-Flash-1017 提供服务，并按 Flash 价格计费。\n\n同一官方文档站点的英文价格页 https://api-docs.deepseek.com/quick_start/pricing/ 另有美元价目表，供按美元余额结算时使用（余额接口文档列出的币种为 CNY 与 USD）。不要用即时汇率把上表换算成美元后，当作官方美元价。美元表见下一节。\n\n官网营销页 https://www.deepseek.com/platform/ 在本轮核验时仍展示另一组更低的数字（例如中文页把 Flash 输出写成 2 元/百万 tokens，并把峰谷定价写成「预计 7 月中旬开始」）。这与 2026-08-17 起已生效的官方文档价目表不一致。请以 API 文档价格页为准，不要用营销页上的数字做预算。',
-        'Peak and off-peak condition (footnote on the official Chinese pricing page): the off-peak price is half the peak price. Peak hours are 9:00–12:00 and 14:00–18:00 Beijing time, Monday to Friday, excluding mainland China public holidays. Every other window, including all day on weekends and on mainland China public holidays, is off-peak.\n\nThe old model names deepseek-v4-flash and deepseek-v4-flash-vision-exp can still be called, but those models are retired. Requests are served by DeepSeek-V4.1-Flash-1017 and billed at the Flash price.\n\nThe English pricing page on the same official docs site, https://api-docs.deepseek.com/quick_start/pricing/ , has a separate US dollar rate card for accounts settled in US dollars. The balance API documents the currencies CNY and USD. Do not convert the table above with a spot exchange rate and treat the result as the official US dollar price. The US dollar table is in the next section.\n\nDuring this check, the marketing page https://www.deepseek.com/platform/ still showed a different, lower set of figures (for example, the Chinese page writes Flash output as 2 yuan per million tokens, and writes peak/off-peak pricing as “预计 7 月中旬开始”). That does not match the official docs rate card, which has been in effect since 2026-08-17. Use the API docs pricing page as the quote. Do not budget from the numbers on the marketing page.',
+        '峰谷条件（官方中文价格页脚注）：空闲时段价格为高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00–12:00、14:00–18:00 为高峰时段；其余时段，包括周末及中国法定节假日全天，均为空闲时段。\n\n旧模型名 deepseek-v4-flash、deepseek-v4-flash-vision-exp 仍可调用，但对应模型已下线，请求由 DeepSeek-V4.1-Flash-1214 提供服务，并按 Flash 价格计费。\n\n同一官方文档站点的英文价格页 https://api-docs.deepseek.com/quick_start/pricing/ 另有美元价目表，供按美元余额结算时使用（余额接口文档列出的币种为 CNY 与 USD）。不要用即时汇率把上表换算成美元后，当作官方美元价。美元表见下一节。\n\n官网营销页 https://www.deepseek.com/platform/ 在本轮核验时仍展示另一组更低的数字（例如中文页把 Flash 输出写成 2 元/百万 tokens，并把峰谷定价写成「预计 7 月中旬开始」）。这与 2026-08-17 起已生效的官方文档价目表不一致。请以 API 文档价格页为准，不要用营销页上的数字做预算。',
+        'Peak and off-peak condition (footnote on the official Chinese pricing page): the off-peak price is half the peak price. Peak hours are 9:00–12:00 and 14:00–18:00 Beijing time, Monday to Friday, excluding mainland China public holidays. Every other window, including all day on weekends and on mainland China public holidays, is off-peak.\n\nThe old model names deepseek-v4-flash and deepseek-v4-flash-vision-exp can still be called, but those models are retired. Requests are served by DeepSeek-V4.1-Flash-1214 and billed at the Flash price.\n\nThe English pricing page on the same official docs site, https://api-docs.deepseek.com/quick_start/pricing/ , has a separate US dollar rate card for accounts settled in US dollars. The balance API documents the currencies CNY and USD. Do not convert the table above with a spot exchange rate and treat the result as the official US dollar price. The US dollar table is in the next section.\n\nDuring this check, the marketing page https://www.deepseek.com/platform/ still showed a different, lower set of figures (for example, the Chinese page writes Flash output as 2 yuan per million tokens, and writes peak/off-peak pricing as “预计 7 月中旬开始”). That does not match the official docs rate card, which has been in effect since 2026-08-17. Use the API docs pricing page as the quote. Do not budget from the numbers on the marketing page.',
       ),
     },
     {
@@ -201,14 +208,14 @@ export const deepseekSubscriptionGuide: PricingGuide = {
         ],
         rows: [
           [
-            text('deepseek-flash / DeepSeek-V4.1-Flash-1017', 'deepseek-flash / DeepSeek-V4.1-Flash-1017'),
+            text('deepseek-flash / DeepSeek-V4.1-Flash-1214', 'deepseek-flash / DeepSeek-V4.1-Flash-1214'),
             text('空闲（off-peak）', 'Off-peak'),
             text('$0.003', '$0.003'),
             text('$0.15', '$0.15'),
             text('$0.60', '$0.60'),
           ],
           [
-            text('deepseek-flash / DeepSeek-V4.1-Flash-1017', 'deepseek-flash / DeepSeek-V4.1-Flash-1017'),
+            text('deepseek-flash / DeepSeek-V4.1-Flash-1214', 'deepseek-flash / DeepSeek-V4.1-Flash-1214'),
             text('高峰（peak）', 'Peak'),
             text('$0.006', '$0.006'),
             text('$0.30', '$0.30'),
@@ -234,8 +241,8 @@ export const deepseekSubscriptionGuide: PricingGuide = {
     {
       heading: text('官方对话产品：不是包月会员', 'The official chat product is not a monthly membership'),
       body: text(
-        '2026-08-13，官方更新说明《DeepSeek-V4-Pro 正式版上线》写明：正式版已同步在 App、网页端和 API 上线；用户可以通过 App 或网页端选择「专家模式」使用 V4 Pro 正式版，API 模型名仍为 deepseek-v4-pro。同一篇说明里的价格调整，针对的是 API 峰谷定价，生效时间为北京时间 2026-08-17 0 时，并没有宣布一项聊天会员。\n\n2026-10-17 的更新还写明：官方网页端与 App 的模型已同步到 DeepSeek-V4.1-Flash-1017。下载页在本轮核验时仍然把官方客户端写成可免费使用。综合这些公开页面，当前更准确的说法是：\n\n没有在官方价格页或帮助中心看到「DeepSeek Plus / 会员 / 包月套餐」这类面向聊天用户的商品。\n\n「Pro」在官方文档里首先是模型名 deepseek-v4-pro / DeepSeek-V4-Pro-0813，不是订阅档的名字。\n\n若有人按月向你出售「DeepSeek 官方会员」，这与本轮能核验到的官方商品目录不符；钱不会按照官方 API 充值规则进入开放平台余额。\n\n官方桌面端 DeepSeek Harness 已在下载页提供 macOS（Apple 芯片、macOS 13+）与 Windows 下载，页面没有列出售价或订阅档。Harness 是否需要使用开放平台 API 余额、是否另有桌面端付费项，本轮未核验。',
-        'The official update “DeepSeek-V4-Pro 正式版上线” on 2026-08-13 says the release is available on the app, the website, and the API. Users can select Expert mode in the app or on the web to use the V4 Pro release, and the API model name remains deepseek-v4-pro. The price change in that same note is the API peak/off-peak schedule, effective 00:00 Beijing time on 2026-08-17. It does not announce a chat membership.\n\nThe 2026-10-17 update also says the official website and app models were updated to DeepSeek-V4.1-Flash-1017. At the time of this check, the download page still described the official client as free to use. Read together, the more accurate statement is:\n\nThe official pricing page and help center do not show a chat product named “DeepSeek Plus”, a membership, or a monthly plan.\n\nIn the official docs, “Pro” is first the model name deepseek-v4-pro / DeepSeek-V4-Pro-0813, not the name of a subscription tier.\n\nIf someone sells you a monthly “official DeepSeek membership”, that does not match the official catalog this round could verify. The payment does not enter the platform balance under the official API top-up rules.\n\nThe official desktop app DeepSeek Harness is offered on the download page for macOS (Apple silicon, macOS 13+) and Windows. The page lists no sale price and no subscription tier. Whether Harness draws on the platform API balance, and whether the desktop app has a separate paid item, was not checked in this round.',
+        '2026-08-13，官方更新说明《DeepSeek-V4-Pro 正式版上线》写明：正式版已同步在 App、网页端和 API 上线；用户可以通过 App 或网页端选择「专家模式」使用 V4 Pro 正式版，API 模型名仍为 deepseek-v4-pro。同一篇说明里的价格调整，针对的是 API 峰谷定价，生效时间为北京时间 2026-08-17 0 时，并没有宣布一项聊天会员。\n\n2026-10-17 的更新还写明：官方网页端与 App 的模型已同步到 DeepSeek-V4.1-Flash-1017。2026-12-14 已再升级到 1214。下载页在本轮核验时仍然把官方客户端写成可免费使用。综合这些公开页面，当前更准确的说法是：\n\n没有在官方价格页或帮助中心看到「DeepSeek Plus / 会员 / 包月套餐」这类面向聊天用户的商品。\n\n「Pro」在官方文档里首先是模型名 deepseek-v4-pro / DeepSeek-V4-Pro-0813，不是订阅档的名字。\n\n若有人按月向你出售「DeepSeek 官方会员」，这与本轮能核验到的官方商品目录不符；钱不会按照官方 API 充值规则进入开放平台余额。\n\n官方桌面端 DeepSeek Harness 已在下载页提供 macOS（Apple 芯片、macOS 13+）与 Windows 下载，页面没有列出售价或订阅档。Harness 是否需要使用开放平台 API 余额、是否另有桌面端付费项，本轮未核验。',
+        'The official update “DeepSeek-V4-Pro 正式版上线” on 2026-08-13 says the release is available on the app, the website, and the API. Users can select Expert mode in the app or on the web to use the V4 Pro release, and the API model name remains deepseek-v4-pro. The price change in that same note is the API peak/off-peak schedule, effective 00:00 Beijing time on 2026-08-17. It does not announce a chat membership.\n\nThe 2026-10-17 update also says the official website and app models were updated to DeepSeek-V4.1-Flash-1017. On 2026-12-14 they were upgraded again to 1214. At the time of this check, the download page still described the official client as free to use. Read together, the more accurate statement is:\n\nThe official pricing page and help center do not show a chat product named “DeepSeek Plus”, a membership, or a monthly plan.\n\nIn the official docs, “Pro” is first the model name deepseek-v4-pro / DeepSeek-V4-Pro-0813, not the name of a subscription tier.\n\nIf someone sells you a monthly “official DeepSeek membership”, that does not match the official catalog this round could verify. The payment does not enter the platform balance under the official API top-up rules.\n\nThe official desktop app DeepSeek Harness is offered on the download page for macOS (Apple silicon, macOS 13+) and Windows. The page lists no sale price and no subscription tier. Whether Harness draws on the platform API balance, and whether the desktop app has a separate paid item, was not checked in this round.',
       ),
     },
     {
@@ -248,8 +255,8 @@ export const deepseekSubscriptionGuide: PricingGuide = {
     {
       heading: text('用量示例（演算，不是官方套餐额度）', 'Usage examples (arithmetic, not an official plan allowance)'),
       body: text(
-        '下面只用来演示怎么代入官方单价，不是对「典型用户一个月要花多少钱」的预测，也不是官方赠送额度。\n\n假设有一批全部按缓存未命中计费的文本请求，合计输入 100 万 tokens、输出 25 万 tokens，模型为 deepseek-flash（DeepSeek-V4.1-Flash-1017），不含工具费、重试和语音/文件接口。\n\n空闲时段：输入 1 × 1 元 + 输出 0.25 × 4 元 = 2 元。\n\n高峰时段：输入 1 × 2 元 + 输出 0.25 × 8 元 = 4 元。\n\n同样用量、改用 deepseek-v4-pro（DeepSeek-V4-Pro-0813）：\n\n空闲时段：输入 1 × 4.5 元 + 输出 0.25 × 13.5 元 = 7.875 元。\n\n高峰时段：输入 1 × 9.0 元 + 输出 0.25 × 27.0 元 = 15.75 元。\n\n如果上述 100 万输入里有 50 万命中缓存、50 万未命中，其余假设不变，则 deepseek-flash 在空闲时段为 0.5 × 0.02 + 0.5 × 1 + 0.25 × 4 = 1.51 元。缓存命中比例必须来自实际 usage，不能用这个假设去推测自己的账单。',
-        'The figures below only show how to apply the official unit prices. They are not a forecast of what a typical user spends in a month, and they are not an official granted allowance.\n\nAssume a batch of text requests billed entirely as cache misses, totaling 1 million input tokens and 250,000 output tokens, on deepseek-flash (DeepSeek-V4.1-Flash-1017), with no tool fees, retries, or speech/file APIs.\n\nOff-peak: input 1 × CNY 1 + output 0.25 × CNY 4 = CNY 2.\n\nPeak: input 1 × CNY 2 + output 0.25 × CNY 8 = CNY 4.\n\nThe same volume on deepseek-v4-pro (DeepSeek-V4-Pro-0813):\n\nOff-peak: input 1 × CNY 4.5 + output 0.25 × CNY 13.5 = CNY 7.875.\n\nPeak: input 1 × CNY 9.0 + output 0.25 × CNY 27.0 = CNY 15.75.\n\nIf 500,000 of that 1 million input tokens are cache hits and 500,000 are misses, with the other assumptions unchanged, deepseek-flash off-peak is 0.5 × 0.02 + 0.5 × 1 + 0.25 × 4 = CNY 1.51. The cache-hit share has to come from actual usage. This assumption cannot be used to infer your own bill.',
+        '下面只用来演示怎么代入官方单价，不是对「典型用户一个月要花多少钱」的预测，也不是官方赠送额度。\n\n假设有一批全部按缓存未命中计费的文本请求，合计输入 100 万 tokens、输出 25 万 tokens，模型为 deepseek-flash（DeepSeek-V4.1-Flash-1214），不含工具费、重试和语音/文件接口。\n\n空闲时段：输入 1 × 1 元 + 输出 0.25 × 4 元 = 2 元。\n\n高峰时段：输入 1 × 2 元 + 输出 0.25 × 8 元 = 4 元。\n\n同样用量、改用 deepseek-v4-pro（DeepSeek-V4-Pro-0813）：\n\n空闲时段：输入 1 × 4.5 元 + 输出 0.25 × 13.5 元 = 7.875 元。\n\n高峰时段：输入 1 × 9.0 元 + 输出 0.25 × 27.0 元 = 15.75 元。\n\n如果上述 100 万输入里有 50 万命中缓存、50 万未命中，其余假设不变，则 deepseek-flash 在空闲时段为 0.5 × 0.02 + 0.5 × 1 + 0.25 × 4 = 1.51 元。缓存命中比例必须来自实际 usage，不能用这个假设去推测自己的账单。',
+        'The figures below only show how to apply the official unit prices. They are not a forecast of what a typical user spends in a month, and they are not an official granted allowance.\n\nAssume a batch of text requests billed entirely as cache misses, totaling 1 million input tokens and 250,000 output tokens, on deepseek-flash (DeepSeek-V4.1-Flash-1214), with no tool fees, retries, or speech/file APIs.\n\nOff-peak: input 1 × CNY 1 + output 0.25 × CNY 4 = CNY 2.\n\nPeak: input 1 × CNY 2 + output 0.25 × CNY 8 = CNY 4.\n\nThe same volume on deepseek-v4-pro (DeepSeek-V4-Pro-0813):\n\nOff-peak: input 1 × CNY 4.5 + output 0.25 × CNY 13.5 = CNY 7.875.\n\nPeak: input 1 × CNY 9.0 + output 0.25 × CNY 27.0 = CNY 15.75.\n\nIf 500,000 of that 1 million input tokens are cache hits and 500,000 are misses, with the other assumptions unchanged, deepseek-flash off-peak is 0.5 × 0.02 + 0.5 × 1 + 0.25 × 4 = CNY 1.51. The cache-hit share has to come from actual usage. This assumption cannot be used to infer your own bill.',
       ),
     },
     {
@@ -411,7 +418,7 @@ export const deepseekSubscriptionGuide: PricingGuide = {
     { label: text('错误码（含 402 余额不足）', 'Error codes (including 402 insufficient balance)'), url: 'https://api-docs.deepseek.com/zh-cn/quick_start/error_codes/' },
     { label: text('查询余额', 'Get user balance'), url: 'https://api-docs.deepseek.com/zh-cn/api/get-user-balance/' },
     { label: text('DeepSeek-V4-Pro 正式版上线（2026-08-13，专家模式说明与 API 峰谷定价生效时间）', 'DeepSeek-V4-Pro release note (2026-08-13, Expert mode and the API peak/off-peak effective time)'), url: 'https://api-docs.deepseek.com/zh-cn/news/news260813/' },
-    { label: text('更新日志（含 2026-10-17 网页端与 App 同步至 V4.1-Flash-1017）', 'Changelog (including the 2026-10-17 web and app update to V4.1-Flash-1017)'), url: 'https://api-docs.deepseek.com/zh-cn/updates/' },
+    { label: text('更新日志（含 2026-12-14 的 V4.1-Flash-1214 条目与 2026-10-17 的 V4.1-Flash-1017 历史条目）', 'Changelog (including the 2026-12-14 V4.1-Flash-1214 entry and the historical 2026-10-17 V4.1-Flash-1017 entry)'), url: 'https://api-docs.deepseek.com/zh-cn/updates/' },
     { label: text('官方帮助中心「是否有限速更高的套餐」', 'Official help center: higher rate-limit plans'), url: 'https://static.deepseek.com/faq/index.html?lang=zh#rate-limits' },
     { label: text('官方帮助中心「如何充值」「余额是否会过期」等', 'Official help center: top-up, balance expiry, and related entries'), url: 'https://static.deepseek.com/faq/index.html?lang=zh' },
     { label: text('DeepSeek 下载页（中文）', 'DeepSeek download page (Chinese)'), url: 'https://www.deepseek.com/download/' },
