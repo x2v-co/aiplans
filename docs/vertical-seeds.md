@@ -41,3 +41,9 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 | `meta.txt` / `exit_code.txt` | 模式、slug、git sha、退出码 |
 
 上线后按 [launch-sample-checklist.md](./launch-sample-checklist.md) 抽样。页面与库不一致就停，不要在同一轮里再写一次。
+
+## 2026-12-14 Qwen-Audio-3.1-Understanding
+
+新增既有语音目录路由 `/zh|en/voice-models/qwen-audio-3.1-understanding`，模型页复用同一 slug。国际站 https://www.alibabacloud.com/help/en/model-studio/model-pricing ：Singapore USD 0.9/0.41（100 万免费 tokens），Beijing USD 0.848/0.382；国内站 https://help.aliyun.com/zh/model-studio/model-pricing ：北京 CNY 6/2.7（100 万免费 tokens），均为每百万输入/输出 tokens。免费额度有效期为开通/发布/申请通过较晚日期起 90 天。核对 2026-12-14。
+
+`npm run seed:catalog-2026-12-14-qwen-audio` 默认离线、只读内存 fixture；`-- --db` 显式 DATABASE_URL 回滚演练。另行批准后 `-- --apply`，不接入部署或全目录 seed。分三份官方 reference plan，六项 usage rates 保留原币种及区域，不转换为新加坡人民币刊例。本次未 apply。
