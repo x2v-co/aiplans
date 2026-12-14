@@ -1,4 +1,5 @@
 import type { Sql } from 'postgres';
+import { retainLockedUnavailable } from '../utils/manual-unavailable';
 import { NON_LLM_CATALOG, MOONDREAM_SHUTDOWN } from '../../src/lib/non-llm-catalog';
 import { H3_IMAGE_SLUGS, IMAGE26_SLUGS, IMAGE_MODEL_CATALOG } from '../../src/lib/image-model-catalog';
 import type { AiCatalogItem } from '../../src/lib/ai-vertical-catalog';
@@ -45,7 +46,7 @@ export async function seedNonLlm(tx: Sql, apply = false): Promise<NonLlmStep[]> 
  */
 export async function seedImageModels(tx: Sql, apply = false): Promise<NonLlmStep[]> {
   // H3 has regional CNY/USD rows and its own manual seed; the legacy helper is USD-only.
-  return seedCatalogItems(tx, apply, IMAGE_MODEL_CATALOG.filter(item => !(H3_IMAGE_SLUGS as readonly string[]).includes(item.slug!)), { moondream: false, preserveExisting: true });
+  return seedCatalogItems(tx, apply, IMAGE_MODEL_CATALOG.filter(item => !(H3_IMAGE_SLUGS as readonly string[]).includes(item.slug!) && item.slug !== 'gemini-nano-banana-3'), { moondream: false, preserveExisting: true });
 }
 
 /** 2026-11-05: only gpt-image-2.6-sunburst / -flare (manual seed:catalog-2026-11-05-image26). */
@@ -54,6 +55,13 @@ export const IMAGE26_CATALOG = IMAGE_MODEL_CATALOG.filter(item => (IMAGE26_SLUGS
 export const IMAGE26_LAST_VERIFIED = '2026-11-05T00:00:00.000Z';
 export async function seedImage26Models(tx: Sql, apply = false): Promise<NonLlmStep[]> {
   return seedCatalogItems(tx, apply, IMAGE26_CATALOG, { moondream: false, preserveExisting: true, lastVerified: IMAGE26_LAST_VERIFIED });
+}
+
+/** Isolated manual seed: repair the scraper's generic LLM description, reusing its slug/ID. */
+export async function seedNanoBanana3(tx: Sql, apply = false): Promise<NonLlmStep[]> {
+  const items = IMAGE_MODEL_CATALOG.filter(item => item.slug === 'gemini-nano-banana-3');
+  if (items.length !== 1) throw new Error('Expected exactly one Nano Banana 3 catalog entry');
+  return seedCatalogItems(tx, apply, items, { moondream: false, lastVerified: '2026-12-14T00:00:00.000Z' });
 }
 
 async function seedCatalogItems(tx: Sql, apply: boolean, items: AiCatalogItem[],
@@ -68,6 +76,11 @@ async function seedCatalogItems(tx: Sql, apply: boolean, items: AiCatalogItem[],
   const save = async (table: Table, matches: Row[], values: Record<string, unknown>, target: string) => {
     if (matches.length > 1) throw new Error(`Ambiguous ${table}/${target}; transaction aborted.`);
     const existing = matches[0];
+    if (options.lastVerified && existing?.last_verified && new Date(String(existing.last_verified)).getTime() > new Date(lastVerified).getTime()) throw new Error(`Newer evidence on ${table}/${target}; transaction aborted.`);
+    if (table === 'usage_prices' && options.lastVerified) {
+      if (existing) values.plan_id = existing.plan_id ?? null;
+      Object.assign(values, retainLockedUnavailable(values as { is_available: boolean }, existing));
+    }
     const changes = Object.fromEntries(Object.entries(values)
       .filter(([key, value]) => !existing || !sameColumnValue(key, existing[key], value))
       .map(([key, value]) => [key, { from: existing?.[key] ?? null, to: value }]));

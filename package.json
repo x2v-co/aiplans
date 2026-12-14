@@ -124,6 +124,7 @@
     "seed:catalog-2026-11-05-1800:apply": "tsx scripts/seed-catalog-2026-11-05-1800.ts --apply",
     "seed:google-ai-plus-2026-11-05": "tsx scripts/seed-google-ai-plus-2026-11-05.ts",
     "seed:google-ai-plus-2026-11-05:apply": "tsx scripts/seed-google-ai-plus-2026-11-05.ts --apply",
+    "seed:catalog-2026-12-14-nano-banana-3": "tsx scripts/seed-catalog-2026-12-14-nano-banana-3.ts",
     "seed:catalog-2026-11-05-image26": "tsx scripts/seed-catalog-2026-11-05-image26.ts",
     "seed:hy4-2026-11-04": "tsx scripts/seed-hy4-2026-11-04.ts",
     "seed:hy4-2026-11-04:apply": "tsx scripts/seed-hy4-2026-11-04.ts --apply",
