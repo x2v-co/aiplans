@@ -122,7 +122,7 @@ test('only audited video/music values are numeric; range and approximation are e
 
 test('decision models distinguish free output from unknown task prices in en/zh', () => {
   const items = catalogForKind('decision-model');
-  assert.equal(items.length, 23); // 9 audited 2026-10-15 + 8 from 2026-11-03 + Sarvam Prism + Morph Reflex + Gemini Decision 1 + Decider v1.3 / Flash v1.3 + Parallel Decisions Fast
+  assert.equal(items.length, 24); // 9 audited 2026-10-15 + 8 from 2026-11-03 + Sarvam Prism + Morph Reflex + Gemini Decision 1 + Decider v1.3 / Flash v1.3 + Parallel Decisions Fast + Clef 2
   assert.ok(!items.some(item => item.slug === 'decision-1'));
   for (const item of items) assert.equal(item.pricePer1MTasks, null);
   const snap = items.find(i => i.slug === 'subq-snap')!;
@@ -174,7 +174,7 @@ test('audited entries have factual modalities and the static audit passes withou
   assert.deepEqual(lyria.inputModalities, ['text']);
   assert.deepEqual(lyria.outputModalities, ['audio']);
   const multimodal: Record<string, string[]> = {
-    'cloudflare-clef': ['text', 'image'], 'cloudflare-clef-omni': ['text', 'image', 'audio', 'video'],
+    'cloudflare-clef-2': ['text', 'image'], 'cloudflare-clef': ['text', 'image'], 'cloudflare-clef-omni': ['text', 'image', 'audio', 'video'],
     'cloudflare-clef-flash': ['text', 'image'], 'cloudflare-clairic': ['text', 'image'],
     'subq-snap': ['text', 'image'],
     'liquid-d1': ['text', 'image'], 'liquid-d1-ultra': ['text', 'image'],
