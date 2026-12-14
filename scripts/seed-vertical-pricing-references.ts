@@ -212,6 +212,9 @@ function usageReferences(item: AiCatalogItem): UsageReference[] {
   if (['video-model', 'music-model'].includes(item.kind) && item.usageRates?.length) {
     return item.usageRates;
   }
+  if (item.kind === 'decision-model' && item.usageRates?.length) return [
+    ...item.usageRates, { unit: 'per_1m_tasks', priceKind: 'tasks', price: item.pricePer1MTasks },
+  ];
   const unit = inferPrimaryUnit(item);
   const references: UsageReference[] = [{
     unit,
