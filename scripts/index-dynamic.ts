@@ -43,6 +43,7 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
@@ -120,6 +121,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -698,6 +700,7 @@ function getChannelProviderKey(source: string): string {
     'Anyscale': 'ANYSCALE',
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
+    Ofox: 'OFOX',
     'Impact Relay': 'IMPACT_RELAY',
     'Qianliu': 'QIANLIU',
     'Beiluo': 'BEILUO',
@@ -739,6 +742,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     api_docs_url: 'https://docs.xyc.ai/',
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
+  },
+  Ofox: {
+    name: 'Ofox',
+    slug: 'ofox',
+    website_url: 'https://ofox.ai',
+    region: 'global',
+    type: 'aggregator',
+    access_from_china: null,
+    pricing_url: 'https://ofox.ai/models',
+    api_docs_url: 'https://ofox.ai/docs',
+    notes: 'OpenAI-compatible gateway. Public catalog rates for vendor-qualified model IDs, excluding separate Ofox Hosted routes.',
   },
   'Impact Relay': {
     name: 'Impact Relay',
@@ -1058,6 +1072,7 @@ function getChannelWebsite(source: string): string {
     'Replicate': 'https://replicate.com',
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
+    Ofox: 'https://ofox.ai',
     'Impact Relay': 'https://impact-relay.com',
     'Qianliu': 'https://www.plusapi.cn/',
     'Beiluo': 'https://beiluoxi.xyz',
