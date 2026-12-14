@@ -527,12 +527,12 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
   assert.equal(guide.updatedAt, '2026-12-14');
   assert.equal(guide.reviewedAt, '2026-12-14');
   assert.deepEqual(guide.title, {
-    zh: 'DeepSeek订阅、套餐与包月：官方无订阅，第三方套餐含 V4.1-Flash-1017',
-    en: 'DeepSeek subscription, plans, and monthly billing: no official subscription; third-party plans include V4.1-Flash-1017',
+    zh: 'DeepSeek订阅、套餐与包月：官方无订阅，最新 Flash 为 V4.1-Flash-1214',
+    en: 'DeepSeek subscription, plans, and monthly billing: no official subscription; latest Flash is V4.1-Flash-1214',
   });
   assert.deepEqual(guide.description, {
-    zh: 'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1017。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go 的官方页写明包含 1017。官方 API 先充值、按量计费。',
-    en: 'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1017. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. The official pages of Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, and OpenCode Go list 1017. The official API is prepaid and billed by usage.',
+    zh: 'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1214。官方于 2026-12-14 把 Web、App 与 API 同步到该版本；调用名仍是 deepseek-flash，价格不变。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。2026-12-14 晚间核对各渠道官方页时，尚未见到写明包含 1214 的订阅；阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go、Vercel Token Pass 等仍写明 1017 或路由到 1017。官方 API 先充值、按量计费。',
+    en: 'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1214. On 2026-12-14 DeepSeek updated Web, App, and API to that version; the API model name remains deepseek-flash and pricing is unchanged. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. On the evening of 2026-12-14, none of the channel pages checked for this update listed 1214; Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, OpenCode Go, and Vercel Token Pass still list 1017 or route to 1017. The official API is prepaid and billed by usage.',
   });
   assert.doesNotMatch(`${guide.title.en} ${guide.title.zh} ${guide.description.en} ${guide.description.zh}`, /\| aiplans\.dev/);
   assert.deepEqual(await getPricingGuideModels(guide), []);
@@ -560,11 +560,21 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
       en: '/en/compare/plans/deepseek-v4-pro',
     },
   });
-  const channels = guide.sections[1];
-  assert.equal(guide.sections[0].heading.zh, '先分清三种产品');
+  const currentFlash = guide.sections[0];
+  assert.deepEqual(currentFlash.heading, { zh: '当前 Flash 版本', en: 'Current Flash version' });
+  assert.deepEqual(currentFlash.body, {
+    zh: '2026-12-14，DeepSeek 官方更新日志发布 DeepSeek-V4.1-Flash-1214，并写明这是 V4.1 Flash 的最新版本；官方网页端、App 与 API 已同步。API 仍使用模型名 `deepseek-flash`，调用方式与价格不变。官方价目表「模型版本」栏现为 DeepSeek-V4.1-Flash-1214；旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 的请求由 1214 提供服务，并按 Flash 价格计费。此前的 DeepSeek-V4.1-Flash-1017 是 2026-10-17 的迭代，已被本次更新取代为最新 Flash。',
+    en: 'On 2026-12-14, DeepSeek’s changelog released DeepSeek-V4.1-Flash-1214 and describes it as the latest V4.1 Flash. Web, App, and API were updated together. The API model name remains `deepseek-flash`; calling method and pricing are unchanged. The official pricing table’s model-version field is now DeepSeek-V4.1-Flash-1214; legacy names `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` are served by 1214 at Flash rates. DeepSeek-V4.1-Flash-1017 was the 2026-10-17 iteration and is no longer the latest Flash.',
+  });
+  const channels = guide.sections[2];
+  assert.equal(guide.sections[1].heading.zh, '先分清三种产品');
   assert.deepEqual(channels.heading, {
     zh: '第三方渠道里包含 DeepSeek 的订阅',
     en: 'Third-party subscriptions that include DeepSeek',
+  });
+  assert.deepEqual(channels.body, {
+    zh: '第三方渠道里包含 DeepSeek 的订阅，按 2026-12-14 晚间核对的各渠道官方页面分成四类。这些套餐的收款方是相应渠道，不是 DeepSeek 官方会员。月费、额度和可用的模型版本，以渠道自己的说明为准。官方已发布 DeepSeek-V4.1-Flash-1214，但下列渠道页今晚均未写明 1214。\n\n写明仍包含 DeepSeek-V4.1-Flash-1017，或写明路由到 1017 的，有阿里云百炼 Token Plan 个人版和团队版、腾讯云 TokenHub 通用 Token Plan 个人版、百度千帆 Token Plan 个人版（1017 仅积分制可用）、华为云 MaaS Token Plan 个人版、OpenCode Go 和 Go Plus。Vercel Token Pass 的 DeepSeek V4.1 Flash 当前仍写明路由到 1017，但它面向 Pro 团队，且是 Early Access。\n\nQoder Lite 单独说明：10 月 21 日上线公告仍写明 DeepSeek-V4.1-Flash-1017 限时免费；当前模型选择页只列出 DeepSeek-V4-Pro 和 DeepSeek-Flash，没有标注 1017 或 1214，并写明以客户端选择器为准。DeepSeek-Flash 实际对应哪一版，页面没有说明。\n\n列出 DeepSeek V4.1 Flash、但没有标注 1017 或 1214 的，有火山方舟 Coding Plan 个人版、火山方舟 Agent Plan 个人版、MiniMax M Plan、TRAE 国内版会员。这些渠道实际提供的是不是 1214，页面没有说明。\n\n只包含旧版 DeepSeek 的，是讯飞星辰 Astron Coding Plan。它标注最后更新 2026 年 7 月 22 日，列出 DeepSeek-V4-Pro、DeepSeek-V4-Flash 和 DeepSeek-V3.2。',
+    en: 'Subscriptions on third-party channels that include DeepSeek fall into four groups, based on each channel’s official pages checked on the evening of 2026-12-14. The merchant for these plans is the channel, not a DeepSeek official membership. Monthly price, quota, and which model build you get are defined by the channel. DeepSeek has released DeepSeek-V4.1-Flash-1214, but none of the channel pages below listed 1214 in this evening’s check.\n\nThe channels whose pages still state DeepSeek-V4.1-Flash-1017, or that they route to 1017, are Alibaba Cloud Model Studio Token Plan Personal and Team, Tencent Cloud TokenHub general Token Plan Personal, Baidu Qianfan Token Plan Personal (1017 on the points plan only), Huawei Cloud MaaS Token Plan Personal, and OpenCode Go and Go Plus. Vercel Token Pass still says DeepSeek V4.1 Flash currently routes to 1017; it is Early Access for Pro teams.\n\nQoder Lite is separate: the October 21 launch announcement still states that DeepSeek-V4.1-Flash-1017 is free for a limited time, but the current model selector lists only DeepSeek-V4-Pro and DeepSeek-Flash, marks neither 1017 nor 1214, and says the client selector is authoritative. The pages do not say which Flash build DeepSeek-Flash is.\n\nThe channels that list DeepSeek V4.1 Flash without marking 1017 or 1214 are Volcengine Ark Coding Plan Personal, Volcengine Ark Agent Plan Personal, MiniMax M Plan, and TRAE China membership. Those pages do not say whether the served build is 1214.\n\nThe channel that includes only older DeepSeek versions is iFlytek Astron Coding Plan. Its documentation is marked last updated 22 July 2026 and lists DeepSeek-V4-Pro, DeepSeek-V4-Flash, and DeepSeek-V3.2.',
   });
   for (const locale of ['en', 'zh'] as const) {
     assert.equal(channels.body[locale].split('\n\n').length, 5);
@@ -574,9 +584,9 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
     assert.doesNotMatch(channels.body[locale], /[$￥¥]|\d+(?:\.\d+)?\s*(?:元|USD|CNY)/i);
   }
   assert.match(channels.body.zh, /1017 仅积分制可用/);
-  assert.match(channels.body.en, /1017 is available only on the credit-based plan/);
-  assert.match(channels.body.zh, /DeepSeek-Flash 是否就是 1017，页面没有说明/);
-  assert.match(channels.body.en, /The pages do not say whether DeepSeek-Flash is 1017/);
+  assert.match(channels.body.en, /1017 on the points plan only/);
+  assert.match(channels.body.zh, /DeepSeek-Flash 实际对应哪一版，页面没有说明/);
+  assert.match(channels.body.en, /The pages do not say which Flash build DeepSeek-Flash is/);
   for (const needle of [
     '2026-11-30 17:02 SGT',
     'www.deepseek.com/platform/',
@@ -611,6 +621,7 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
     '7.875 元',
     '15.75 元',
     '1.51 元',
+    'DeepSeek-V4.1-Flash-1214',
     'DeepSeek-V4.1-Flash-1017',
     'DeepSeek-V4-Pro-0813',
     '9:00–12:00、14:00–18:00',
@@ -625,17 +636,28 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
   const cny = guide.sections.find((section) => section.heading.zh.startsWith('官方 API 价格（人民币'));
   const usd = guide.sections.find((section) => section.heading.zh.startsWith('官方 API 价格（美元'));
   assert.ok(cny?.table && usd?.table);
+  const examples = guide.sections.find((section) => section.heading.zh.startsWith('用量示例'))!;
+  const chat = guide.sections.find((section) => section.heading.zh.startsWith('官方对话产品'))!;
+  const changelog = guide.sources!.find((source) => source.url.endsWith('/updates/'))!;
+  for (const locale of ['en', 'zh'] as const) {
+    for (const copy of [JSON.stringify(guide.summary!.keyFacts), cny.body[locale], cny.after![locale], examples.body[locale]]) {
+      assert.match(copy, /DeepSeek-V4\.1-Flash-1214/);
+      assert.doesNotMatch(copy, /DeepSeek-V4\.1-Flash-1017/);
+    }
+    assert.match(chat.body[locale], /2026-10-17[^\n]*DeepSeek-V4\.1-Flash-1017[。.]\s*(?:On )?2026-12-14/);
+    assert.match(changelog.label[locale], /2026-12-14.*V4\.1-Flash-1214/);
+  }
   assert.equal(cny!.table!.columns.length, 6);
   assert.equal(usd!.table!.columns.length, 5);
   assert.deepEqual(cny!.table!.rows.map((row) => row.map((cell) => cell.zh)), [
-    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '空闲', '0.02 元', '1 元', '4 元', '2500'],
-    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '高峰', '0.04 元', '2 元', '8 元', '2500'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1214', '空闲', '0.02 元', '1 元', '4 元', '2500'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1214', '高峰', '0.04 元', '2 元', '8 元', '2500'],
     ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '空闲', '0.15 元', '4.5 元', '13.5 元', '500'],
     ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '高峰', '0.30 元', '9.0 元', '27.0 元', '500'],
   ]);
   assert.deepEqual(usd!.table!.rows.map((row) => row.map((cell) => cell.zh)), [
-    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '空闲（off-peak）', '$0.003', '$0.15', '$0.60'],
-    ['deepseek-flash / DeepSeek-V4.1-Flash-1017', '高峰（peak）', '$0.006', '$0.30', '$1.20'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1214', '空闲（off-peak）', '$0.003', '$0.15', '$0.60'],
+    ['deepseek-flash / DeepSeek-V4.1-Flash-1214', '高峰（peak）', '$0.006', '$0.30', '$1.20'],
     ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '空闲（off-peak）', '$0.022', '$0.66', '$1.98'],
     ['deepseek-v4-pro / DeepSeek-V4-Pro-0813', '高峰（peak）', '$0.044', '$1.32', '$3.96'],
   ]);
@@ -668,6 +690,9 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
       title: { en: `${guide.title.en} | aiplans.dev`, zh: `${guide.title.zh} | aiplans.dev` },
       description: guide.description,
     });
+    assert.equal(metadata.description, guide.description[locale]);
+    assert.equal(metadata.openGraph?.description, guide.description[locale]);
+    assert.equal(metadata.twitter?.description, guide.description[locale]);
     assert.equal(metadata.alternates?.canonical, `https://aiplans.dev/${locale}/guides/${guide.slug}`);
     assert.equal(metadata.alternates?.languages?.['zh-CN'], `https://aiplans.dev/zh/guides/${guide.slug}`);
     assert.equal(metadata.alternates?.languages?.en, `https://aiplans.dev/en/guides/${guide.slug}`);
