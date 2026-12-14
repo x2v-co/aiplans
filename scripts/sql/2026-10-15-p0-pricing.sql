@@ -24,14 +24,14 @@ END $$;
 
 -- SubQ Snap is an API, not a monthly subscription. No access/release specs inferred.
 INSERT INTO providers (name, slug, website, pricing_url, type, region, currency, access_from_china, notes)
-VALUES ('SubQ', 'subq', 'https://subq.ai', 'https://subq.ai/introducing-subq-snap', 'official', NULL, 'USD', NULL,
-        'Public Preview. Source: https://subq.ai/introducing-subq-snap')
+VALUES ('SubQ', 'subq', 'https://subq.ai', 'https://subq.ai/subq-snap-1-3', 'official', NULL, 'USD', NULL,
+        'Default subq-snap-1.3 since 2026-12-07. Text input $0.04/M; image input $0.08/M; output free. Sources: https://subq.ai/subq-snap-1-3 ; https://docs.subq.ai/using-the-api/release-notes')
 ON CONFLICT (slug) DO UPDATE SET website = EXCLUDED.website, pricing_url = EXCLUDED.pricing_url,
   type = EXCLUDED.type, notes = EXCLUDED.notes;
 
 INSERT INTO models (name, slug, type, model_category, context_window, provider_ids, offical_link, description)
 SELECT 'SubQ Snap', 'subq-snap', 'llm', 'text', 384000, ARRAY[id],
-       'https://subq.ai/introducing-subq-snap', 'Public Preview; API input $0.05/M, output free.'
+       'https://subq.ai/subq-snap-1-3', 'Default subq-snap-1.3 since 2026-12-07; text input $0.04/M, image input $0.08/M, output free.'
 FROM providers WHERE slug = 'subq'
 -- The rollout seed may already own this slug's decision taxonomy, modalities,
 -- capabilities and official references. Reuse its ID and preserve that metadata.
@@ -52,13 +52,13 @@ DO $$ BEGIN
     RAISE EXCEPTION 'Duplicate target channels; review before applying';
   END IF;
 END $$;
-UPDATE api_channel_prices cp SET input_price_per_1m = 0.05, output_price_per_1m = 0,
+UPDATE api_channel_prices cp SET input_price_per_1m = 0.04, output_price_per_1m = 0,
   currency = 'USD', price_unit = 'per_1m_tokens', is_available = true,
-  notes = 'Public Preview. Source: https://subq.ai/introducing-subq-snap', last_verified = '2026-10-15'
+  notes = 'Default subq-snap-1.3 since 2026-12-07. Text input $0.04/M; image input $0.08/M; output free. Sources: https://subq.ai/subq-snap-1-3 ; https://docs.subq.ai/using-the-api/release-notes', last_verified = '2026-12-14'
 FROM models m, providers p WHERE cp.model_id = m.id AND cp.provider_id = p.id AND m.slug = 'subq-snap' AND p.slug = 'subq';
 INSERT INTO api_channel_prices (model_id, provider_id, input_price_per_1m, output_price_per_1m, currency, price_unit, is_available, notes, last_verified)
-SELECT m.id, p.id, 0.05, 0, 'USD', 'per_1m_tokens', true,
-       'Public Preview. Source: https://subq.ai/introducing-subq-snap', '2026-10-15'
+SELECT m.id, p.id, 0.04, 0, 'USD', 'per_1m_tokens', true,
+       'Default subq-snap-1.3 since 2026-12-07. Text input $0.04/M; image input $0.08/M; output free. Sources: https://subq.ai/subq-snap-1-3 ; https://docs.subq.ai/using-the-api/release-notes', '2026-12-14'
 FROM models m, providers p WHERE m.slug = 'subq-snap' AND p.slug = 'subq'
   AND NOT EXISTS (SELECT 1 FROM api_channel_prices cp WHERE cp.model_id = m.id AND cp.provider_id = p.id);
 

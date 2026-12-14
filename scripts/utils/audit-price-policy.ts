@@ -55,7 +55,7 @@ export function isVerifiedFreeOutput(modelSlug: string | undefined, providerSlug
   // Official Sarvam pricing, verified 2026-11-04: ₹4/M input, free probability output.
   if (modelSlug === 'sarvam-prism' && providerSlug === 'sarvam' && input === 4) return true;
   if (INPUT_ONLY_1103.get(modelSlug ?? '')?.has(providerSlug ?? '') && input != null && input > 0) return true;
-  if (modelSlug === 'subq-snap' && providerSlug === 'subq' && input === 0.05) return true;
+  if (modelSlug === 'subq-snap' && providerSlug === 'subq' && input === 0.04) return true;
   // Vercel Decider announcement, verified 2026-10-17: input-only billing.
   if (providerSlug === 'vercel' || providerSlug === 'vercel-ai-gateway') {
     if (modelSlug === 'perplexity-pplx-decider-v1-2' && input === 0.02) return true;
