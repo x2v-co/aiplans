@@ -47,3 +47,8 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 新增既有语音目录路由 `/zh|en/voice-models/qwen-audio-3.1-understanding`，模型页复用同一 slug。国际站 https://www.alibabacloud.com/help/en/model-studio/model-pricing ：Singapore USD 0.9/0.41（100 万免费 tokens），Beijing USD 0.848/0.382；国内站 https://help.aliyun.com/zh/model-studio/model-pricing ：北京 CNY 6/2.7（100 万免费 tokens），均为每百万输入/输出 tokens。免费额度有效期为开通/发布/申请通过较晚日期起 90 天。核对 2026-12-14。
 
 `npm run seed:catalog-2026-12-14-qwen-audio` 默认离线、只读内存 fixture；`-- --db` 显式 DATABASE_URL 回滚演练。另行批准后 `-- --apply`，不接入部署或全目录 seed。分三份官方 reference plan，六项 usage rates 保留原币种及区域，不转换为新加坡人民币刊例。本次未 apply。
+## 2026-12-14 Lyria RealTime 下线提示
+
+官方来源：https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp （核对 2026-12-14）。`lyria-realtime-exp` 于 2026-12-15 下线，无实时替代；非实时可用 `lyria-3.5` / `lyria-3-clip-preview`。在 `google-lyria` 家族页与 `lyria-3-5` 页的 notes 标明具体停用型号，不给整个家族或仍可用的 3.5 写 shutdown_date。
+
+如需同步数据库描述，先 `npm run seed:vertical-models -- --slug google-lyria,lyria-3-5` 预览，另行批准后才加 `--apply`。本次未连接生产、未 apply。

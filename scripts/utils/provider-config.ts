@@ -434,6 +434,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     notes: '',
   },
 
+  ofox: {
+    name: 'Ofox',
+    slug: 'ofox',
+    pricingType: 'API',
+    pricingUrl: 'https://ofox.ai/models',
+    apiDocsUrl: 'https://ofox.ai/docs',
+    apiUrl: 'https://api.ofox.ai/v1/models',
+    website: 'https://ofox.ai',
+    type: 'aggregator',
+    region: 'global',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'Public catalog rates in USD per token, excluding separate Ofox Hosted routes.',
+  },
+
   'impact-relay': {
     name: 'Impact Relay',
     slug: 'impact-relay',
