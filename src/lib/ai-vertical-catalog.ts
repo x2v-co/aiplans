@@ -1,3 +1,4 @@
+import { EVENING_CATALOG } from './evening-agnes-2026-12-14';
 import { CATALOG_1104, MUREKA_1104 } from './catalog-2026-11-04';
 import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
@@ -122,6 +123,7 @@ const VERIFIED_AT = '2026-09-15';
  * logos and benchmark summaries for these static entries.
  */
 export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
+  ...EVENING_CATALOG,
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
