@@ -1,3 +1,4 @@
+import { gemini4CacheWriteNote, GEMINI_4_CACHE_WRITE_SOURCE } from '@/lib/gemini-4-cache-write-note';
 import { deriveProviderRegions, shouldShowChinaBadge, chinaAccessMark } from '@/lib/supported-regions';
 import { getSeoIndexCatalog } from '@/lib/seo-index-data';
 import { modelCanonicalSlug, modelShouldIndex } from '@/lib/seo-index-policy';
@@ -623,6 +624,12 @@ export default async function ModelPage({
           </div>
           <p className="mb-3 text-sm text-zinc-500">{isZh ? '也称' : 'Also known as'}: {pricing.aliases.join(' · ')}</p>
           {!announcementLabel && <ModelPricingSummary pricing={pricing} locale={locale} now={now} officialUsagePrices={officialUsagePrices} />}
+          {gemini4CacheWriteNote(product.slug, locale) && (
+            <p className="my-3 text-sm text-zinc-600 dark:text-zinc-400">
+              {gemini4CacheWriteNote(product.slug, locale)}{' '}
+              <a href={GEMINI_4_CACHE_WRITE_SOURCE} target="_blank" rel="noopener noreferrer" className="underline">{isZh ? 'Google 官方说明' : 'Google documentation'}</a>
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             {product.context_window && (
               <Badge variant="outline" className="text-sm">
