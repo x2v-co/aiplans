@@ -85,7 +85,7 @@ test('only audited video/music values are numeric; range and approximation are e
       // 2026-11-03: Veo 3.1 rows are re-verified against Vertex AI, where they are still sold.
       const vertex = item.slug!.startsWith('veo-3-1');
       const rechecked = vertex || item.slug === 'gemini-omni-flash';
-      assert.equal(item.verifiedAt, vertex ? '2026-11-03' : rechecked ? '2026-10-29' : '2026-10-15');
+      assert.equal(item.verifiedAt, item.slug === 'lyria-3-5' ? '2026-12-14' : vertex ? '2026-11-03' : rechecked ? '2026-10-29' : '2026-10-15');
       assert.equal(item.sourceUrls?.[0].url, vertex
         ? 'https://cloud.google.com/vertex-ai/generative-ai/pricing'
         : rechecked ? 'https://ai.google.dev/gemini-api/docs/deprecations'

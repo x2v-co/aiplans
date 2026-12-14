@@ -47,3 +47,8 @@ sudo -n env DOCKER_CMD=/usr/bin/docker LOCK_PATH=/opt/x2v/planprice \
 `npm run seed:catalog-2026-12-14-muse-ember` 默认离线 fixture 预览；`-- --db` 显式 DATABASE_URL 回滚演练；`-- --apply` 另行批准后写入。只复用 `meta-muse-ember-1-1-free` 模型，补 Meta 官方 channel，保留 OpenRouter 价格及 URL。没有注册到部署或全目录 seed。
 
 2026-12-14 核对 https://dev.meta.ai/docs/pricing-rate-limits 及官方 Markdown https://dev.meta.ai/docs/pricing-rate-limits.md ：Standard USD/百万 tokens 缓存输入 $0.002、输入 $0.07、输出 $0.35。限免 12-08 至 2026-12-15 23:59 Pacific（北京 12-16 15:59），150 RPM / 3M TPM。`promo_ends_at` 使用末分钟之后的排他截止 2026-12-16T08:00:00Z，由既有 effectivePrice 在到期读取时恢复刊例，seed 过期后执行也直接写恢复价。
+## 2026-12-14 Lyria RealTime 下线提示
+
+官方来源：https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp （核对 2026-12-14）。`lyria-realtime-exp` 于 2026-12-15 下线，无实时替代；非实时可用 `lyria-3.5` / `lyria-3-clip-preview`。在 `google-lyria` 家族页与 `lyria-3-5` 页的 notes 标明具体停用型号，不给整个家族或仍可用的 3.5 写 shutdown_date。
+
+如需同步数据库描述，先 `npm run seed:vertical-models -- --slug google-lyria,lyria-3-5` 预览，另行批准后才加 `--apply`。本次未连接生产、未 apply。
