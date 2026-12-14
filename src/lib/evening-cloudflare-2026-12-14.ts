@@ -94,6 +94,7 @@ export const EVENING_CATALOG: AiCatalogItem[] = [
     "verifiedAt": "2026-12-14",
     "deferredDbSeed": true,
     "inputPricePer1M": 0.24,
+    "pricePer1MTasks": null,
     "outputPricePer1M": 0,
     "usageRates": [
       {
