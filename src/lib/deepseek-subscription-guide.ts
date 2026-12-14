@@ -9,24 +9,32 @@ const text = (zh: string, en: string) => ({ zh, en });
 export const deepseekSubscriptionGuide: PricingGuide = {
   slug: 'deepseek-subscription',
   title: text(
-    'DeepSeek订阅与套餐如何区分：官方对话免费、API 按量计费',
-    'How to tell DeepSeek subscriptions apart: official chat is free, the API is metered',
+    'DeepSeek订阅、套餐与包月：官方无订阅，第三方套餐含 V4.1-Flash-1017',
+    'DeepSeek subscription, plans, and monthly billing: no official subscription; third-party plans include V4.1-Flash-1017',
   ),
   description: text(
-    '说明 DeepSeek 官方网页/App 对话与开放平台 API 是不同产品。当前官方帮助中心写明暂无分级套餐，下载页写明官方助手可免费使用；文内按官方人民币与美元价目表核对模型版本、峰谷时段与计费条件。',
-    'Official DeepSeek web and app chat is a different product from the platform API. The current help center says there is no tiered plan, and the download page says the official assistant can be used free of charge. Model versions, peak and off-peak windows, and billing conditions are checked against the official renminbi and US dollar rate cards.',
+    'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1017。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go 的官方页写明包含 1017。官方 API 先充值、按量计费。',
+    'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1017. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. The official pages of Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, and OpenCode Go list 1017. The official API is prepaid and billed by usage.',
   ),
   intro: text(
-    '搜索「DeepSeek 订阅」「DeepSeek 套餐」时，容易把三件不同的事混在一起：官方对话产品、官方 API，以及第三方渠道里带有 DeepSeek 模型的订阅。本指南先把这三类分开，再给出已核验的官方 API 价格。第三方渠道的月费与额度，请到站内比较页按该渠道自己的条款查看，本文不转述未在本轮核验的第三方报价。计费规则核验于 2026-11-30 17:02 SGT（UTC+8）。',
-    'Searches for a DeepSeek subscription or plan mix up three different things: the official chat product, the official API, and subscriptions on third-party channels that include a DeepSeek model. This guide separates those three, then gives the official API prices checked in this round. Monthly fees and allowances on third-party channels belong on the on-site comparison pages and on that channel’s own terms. This article does not repeat third-party quotes that were not checked in this round. Billing rules were checked at 2026-11-30 17:02 SGT (UTC+8).',
+    '搜索「DeepSeek 订阅」「DeepSeek 套餐」时，容易把三件不同的事混在一起：官方对话产品、官方 API，以及第三方渠道里带有 DeepSeek 模型的订阅。本指南先把这三类分开，再给出已核验的官方 API 价格。第三方渠道的月费与额度，请到站内比较页按该渠道自己的条款查看。第三方渠道包含的模型版本见下文 2026-12-14 的核对，本文不写入第三方价格。计费规则核验于 2026-11-30 17:02 SGT（UTC+8）。',
+    'Searches for a DeepSeek subscription or plan mix up three different things: the official chat product, the official API, and subscriptions on third-party channels that include a DeepSeek model. This guide separates those three, then gives the official API prices checked in this round. Monthly fees and allowances on third-party channels belong on the on-site comparison pages and on that channel’s own terms. The model versions included by third-party channels are checked below as of 2026-12-14. This article does not list third-party prices. Billing rules were checked at 2026-11-30 17:02 SGT (UTC+8).',
   ),
+  introLink: {
+    text: text(
+      '第三方渠道里包含 DeepSeek 的套餐，见',
+      'For third-party plans that include DeepSeek, see the',
+    ),
+    label: text('DeepSeek V4 Pro 订阅套餐对比', 'DeepSeek V4 Pro subscription comparison'),
+    url: text('/zh/compare/plans/deepseek-v4-pro', '/en/compare/plans/deepseek-v4-pro'),
+  },
   queryPatterns: [],
   priceTable: false,
   badge: text('官方产品与 API 价目', 'Official products and API rate cards'),
   providerSlugs: ['deepseek'],
-  reviewedAt: '2026-11-30',
+  reviewedAt: '2026-12-14',
   publishedAt: '2026-11-30',
-  updatedAt: '2026-11-30',
+  updatedAt: '2026-12-14',
   summary: {
     conclusion: text(
       '官方网页版和官方 App 目前按下载页可以免费使用，并不是按月订阅的会员产品。「DeepSeek Pro / V4 Pro」是模型名称，可在 App 或网页的「专家模式」里使用，不是付费档位。官方真正收费的是开放平台 API：先充值，再按 token 或按次扣费，帮助中心写明「暂无分级套餐」。下面的价格只引用官方价目表，并写明模型版本、币种和峰谷条件。',
@@ -90,8 +98,8 @@ export const deepseekSubscriptionGuide: PricingGuide = {
             text('第三方渠道中的「含 DeepSeek 的订阅」', 'A “subscription that includes DeepSeek” sold by a third party'),
             text('向该渠道付费的用户', 'People paying that channel'),
             text(
-              '收款方是该渠道，不是 DeepSeek 官方会员。价格、额度、能否使用哪一个模型版本，以该渠道官方说明为准。本轮未逐条核验这些第三方报价，故不写入价格表。',
-              'The merchant is that channel, not a DeepSeek official membership. Price, allowance, and which model version is included follow that channel’s own terms. Those third-party quotes were not checked line by line in this round, so they are not copied into a price table.',
+              '收款方是该渠道，不是 DeepSeek 官方会员。价格、额度、能否使用哪一个模型版本，以该渠道官方说明为准。各渠道包含的 DeepSeek 模型版本已于 2026-12-14 核对，见下一节；本文不写入第三方价格。',
+              'The merchant is that channel, not a DeepSeek official membership. Price, allowance, and which model version is included follow that channel’s own terms. The DeepSeek model versions included by each channel were checked on 2026-12-14; see the next section. This article does not list third-party prices.',
             ),
             text(
               '见文末延伸阅读中的站内比较页，并回到该渠道自己的定价页。',
@@ -103,6 +111,13 @@ export const deepseekSubscriptionGuide: PricingGuide = {
       after: text(
         '2025 年 2 月 6 日，DeepSeek 微信公众号《关于 DeepSeek 官方信息发布及服务渠道的说明》还写过：「DeepSeek 官方网页端与官方正版 App 内不包含任何广告和付费项目。」这是当时的官方声明，不是 2026 年的价目表。本轮在 2026-11-30 核验时，仍未在官方价格页、帮助中心或现行下载页看到面向聊天用户的付费套餐；也未逐条核验 Apple App Store 与 Google Play 的应用内购买列表，此项记为未核验。\n\nchat.deepseek.com/pricing 本轮用 curl 访问时返回 AWS WAF 质询（HTTP 202），未能读取正文。该路径上是否另有登录后可见的商品，标记为未核验，不以猜想补写。',
         'On 6 February 2025, the DeepSeek WeChat account post “关于 DeepSeek 官方信息发布及服务渠道的说明” said: 「DeepSeek 官方网页端与官方正版 App 内不包含任何广告和付费项目。」 That is a statement from that date, not a 2026 rate card. On the 2026-11-30 check, the official pricing page, help center, and current download page still did not list a paid plan for chat users. The Apple App Store and Google Play in-app purchase lists were not checked item by item, so that point stays unverified.\n\nA curl request to chat.deepseek.com/pricing in this round returned an AWS WAF challenge (HTTP 202), and the body could not be read. Whether that path has additional products visible after sign-in is unverified and is not filled in by guesswork.',
+      ),
+    },
+    {
+      heading: text('第三方渠道里包含 DeepSeek 的订阅', 'Third-party subscriptions that include DeepSeek'),
+      body: text(
+        '第三方渠道里包含 DeepSeek 的订阅，按 2026-12-14 核对的各渠道官方页面分成三类。这些套餐的收款方是相应渠道，不是 DeepSeek 官方会员。月费、额度和可用的模型版本，以渠道自己的说明为准。\n\n写明包含 DeepSeek-V4.1-Flash-1017 的，有阿里云百炼 Token Plan 个人版和团队版、腾讯云 TokenHub 通用 Token Plan 个人版、百度千帆 Token Plan 个人版（1017 仅积分制可用）、华为云 MaaS Token Plan 个人版、OpenCode Go 和 Go Plus。Vercel Token Pass 的 DeepSeek V4.1 Flash 当前路由到 1017，但它面向 Pro 团队，且是 Early Access。\n\nQoder Lite 的 10 月 21 日上线公告写明 DeepSeek-V4.1-Flash-1017 限时免费，但当前模型选择页只列出 DeepSeek-V4-Pro 和 DeepSeek-Flash，没有标注 1017，并写明以客户端选择器为准。DeepSeek-Flash 是否就是 1017，页面没有说明。\n\n列出 DeepSeek V4.1 Flash、但没有标注 1017 的，有火山方舟 Coding Plan 个人版、火山方舟 Agent Plan 个人版、MiniMax M Plan、TRAE 国内版会员。这些渠道实际提供的是不是 1017，页面没有说明。\n\n只包含旧版 DeepSeek 的，是讯飞星辰 Astron Coding Plan。它 2026-07-22 更新的文档列出 DeepSeek-V4-Pro、DeepSeek-V4-Flash 和 DeepSeek-V3.2。',
+        'Subscriptions on third-party channels that include DeepSeek fall into three groups, based on each channel’s official pages checked on 2026-12-14. The merchant for these plans is the channel, not a DeepSeek official membership. Monthly fees, allowances, and available model versions follow that channel’s own terms.\n\nThe channels whose official pages state that they include DeepSeek-V4.1-Flash-1017 are Alibaba Cloud Model Studio Token Plan Personal and Team, Tencent Cloud TokenHub general Token Plan Personal, Baidu Qianfan Token Plan Personal (1017 is available only on the credit-based plan), Huawei Cloud MaaS Token Plan Personal, and OpenCode Go and Go Plus. On Vercel Token Pass, DeepSeek V4.1 Flash currently routes to 1017, but Token Pass is for Pro teams and is in Early Access.\n\nThe Qoder Lite launch announcement of October 21 states that DeepSeek-V4.1-Flash-1017 is free for a limited time, but the current model selector lists only DeepSeek-V4-Pro and DeepSeek-Flash, does not mark 1017, and says the selector in the client is authoritative. The pages do not say whether DeepSeek-Flash is 1017.\n\nThe channels that list DeepSeek V4.1 Flash without marking 1017 are Volcengine Ark Coding Plan Personal, Volcengine Ark Agent Plan Personal, MiniMax M Plan, and TRAE China membership. Those pages do not say whether the version they actually provide is 1017.\n\nThe channel that includes only older DeepSeek versions is iFlytek Astron Coding Plan. Its documentation, updated on 2026-07-22, lists DeepSeek-V4-Pro, DeepSeek-V4-Flash, and DeepSeek-V3.2.',
       ),
     },
     {

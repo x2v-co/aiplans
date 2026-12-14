@@ -30,7 +30,7 @@ test('maps search-opportunity model families to their pricing guides', () => {
   assert.equal(guideForModelSlug('openai-gpt-6-1-sol'), 'openai-api-pricing');
   assert.equal(guideForModelSlug('GPT-4.1'), 'openai-api-pricing');
   assert.equal(guideForModelSlug('gemini-2.5-flash'), 'gemini-api-pricing');
-  assert.equal(guideForModelSlug('deepseek-v3'), null);
+  assert.equal(guideForModelSlug('deepseek-v3'), 'deepseek-subscription');
   assert.equal(guideForModelSlug('cursor'), null);
 });
 
@@ -160,7 +160,7 @@ test('every guide has reviewed sources, at least three FAQs and complete bilingu
       : slug === 'claude-pro-opus-5-5-quota' ? '2026-11-04'
       : slug === 'claude-anthropic-pricing' ? '2026-10-18'
       : slug === 'cursor-x-subscription-pricing' ? '2026-11-06'
-      : slug === 'deepseek-subscription' ? '2026-11-30'
+      : slug === 'deepseek-subscription' ? '2026-12-14'
       : slug === 'llm-document-parsing-token-cost'
         || slug === 'china-ai-api-providers-guide'
         || slug === 'ai-coding-subscriptions-china' ? '2026-12-01'
@@ -524,21 +524,59 @@ test('DeepSeek subscription guide quotes official rate cards and does not export
   assert.deepEqual(guide.providerSlugs, ['deepseek']);
   assert.equal(guide.planTable, undefined);
   assert.equal(guide.publishedAt, '2026-11-30');
-  assert.equal(guide.updatedAt, '2026-11-30');
-  assert.equal(guide.reviewedAt, '2026-11-30');
-  assert.equal(guide.title.zh, 'DeepSeek订阅与套餐如何区分：官方对话免费、API 按量计费');
-  assert.equal(guide.description.zh, '说明 DeepSeek 官方网页/App 对话与开放平台 API 是不同产品。当前官方帮助中心写明暂无分级套餐，下载页写明官方助手可免费使用；文内按官方人民币与美元价目表核对模型版本、峰谷时段与计费条件。');
+  assert.equal(guide.updatedAt, '2026-12-14');
+  assert.equal(guide.reviewedAt, '2026-12-14');
+  assert.deepEqual(guide.title, {
+    zh: 'DeepSeek订阅、套餐与包月：官方无订阅，第三方套餐含 V4.1-Flash-1017',
+    en: 'DeepSeek subscription, plans, and monthly billing: no official subscription; third-party plans include V4.1-Flash-1017',
+  });
+  assert.deepEqual(guide.description, {
+    zh: 'DeepSeek 官方没有订阅，当前最新的 Flash 版本是 DeepSeek-V4.1-Flash-1017。搜索「DeepSeek 订阅」「套餐」「包月」时，能买到的是第三方渠道自己的订阅。阿里云百炼 Token Plan、腾讯云通用 Token Plan、百度千帆 Token Plan、华为云 Token Plan、OpenCode Go 的官方页写明包含 1017。官方 API 先充值、按量计费。',
+    en: 'DeepSeek has no official subscription, and its latest Flash release is DeepSeek-V4.1-Flash-1017. Searches for a DeepSeek subscription, plan, or monthly billing lead to subscriptions sold by third-party channels. The official pages of Alibaba Cloud Model Studio Token Plan, Tencent Cloud general Token Plan, Baidu Qianfan Token Plan, Huawei Cloud Token Plan, and OpenCode Go list 1017. The official API is prepaid and billed by usage.',
+  });
   assert.doesNotMatch(`${guide.title.en} ${guide.title.zh} ${guide.description.en} ${guide.description.zh}`, /\| aiplans\.dev/);
   assert.deepEqual(await getPricingGuideModels(guide), []);
-  assert.equal(guideForModelSlug('deepseek-v4-pro'), null);
-  assert.equal(guideForModelSlug('deepseek-v3'), null);
+  assert.equal(guideForModelSlug('deepseek-v4-pro'), 'deepseek-subscription');
+  assert.equal(guideForModelSlug('deepseek-v3'), 'deepseek-subscription');
+  assert.equal(guideForModelSlug('deepseek-v4.1-flash'), 'deepseek-subscription');
   assert.equal(guideForProviderSlug('deepseek'), 'deepseek-subscription');
 
   const serialized = JSON.stringify(guide);
-  assert.doesNotMatch(serialized, /最低价|lowest price|cheapest/i);
+  assert.doesNotMatch(serialized, /最火|最低价|lowest price|cheapest/i);
   assert.doesNotMatch(serialized, /待发布|未发布稿|do_not_publish|尚未上线/);
   assert.doesNotMatch(serialized, /\[[^\]]+\]\([^)]+\)/);
-  assert.doesNotMatch(serialized, /OpenCode|Qoder|opencode/i);
+  assert.doesNotMatch(serialized, /本轮未逐条核验这些第三方报价|未在本轮核验的第三方报价|third-party quotes (?:were not checked|that were not checked)/i);
+  assert.deepEqual(guide.introLink, {
+    text: {
+      zh: '第三方渠道里包含 DeepSeek 的套餐，见',
+      en: 'For third-party plans that include DeepSeek, see the',
+    },
+    label: {
+      zh: 'DeepSeek V4 Pro 订阅套餐对比',
+      en: 'DeepSeek V4 Pro subscription comparison',
+    },
+    url: {
+      zh: '/zh/compare/plans/deepseek-v4-pro',
+      en: '/en/compare/plans/deepseek-v4-pro',
+    },
+  });
+  const channels = guide.sections[1];
+  assert.equal(guide.sections[0].heading.zh, '先分清三种产品');
+  assert.deepEqual(channels.heading, {
+    zh: '第三方渠道里包含 DeepSeek 的订阅',
+    en: 'Third-party subscriptions that include DeepSeek',
+  });
+  for (const locale of ['en', 'zh'] as const) {
+    assert.equal(channels.body[locale].split('\n\n').length, 5);
+    for (const name of ['2026-12-14', 'OpenCode Go', 'Go Plus', 'Vercel Token Pass', 'Early Access', 'Qoder Lite', 'MiniMax M Plan', 'TRAE', 'Astron Coding Plan']) {
+      assert.ok(channels.body[locale].includes(name), `${locale}: ${name}`);
+    }
+    assert.doesNotMatch(channels.body[locale], /[$￥¥]|\d+(?:\.\d+)?\s*(?:元|USD|CNY)/i);
+  }
+  assert.match(channels.body.zh, /1017 仅积分制可用/);
+  assert.match(channels.body.en, /1017 is available only on the credit-based plan/);
+  assert.match(channels.body.zh, /DeepSeek-Flash 是否就是 1017，页面没有说明/);
+  assert.match(channels.body.en, /The pages do not say whether DeepSeek-Flash is 1017/);
   for (const needle of [
     '2026-11-30 17:02 SGT',
     'www.deepseek.com/platform/',

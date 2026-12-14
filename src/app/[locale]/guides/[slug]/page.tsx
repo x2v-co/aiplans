@@ -164,6 +164,15 @@ export default async function PricingGuidePage({
           <h1 className="mt-4 text-3xl font-bold md:text-4xl">{guide.title[locale]}</h1>
           <GuideDates publishedAt={guide.publishedAt} updatedAt={guide.updatedAt} locale={locale} />
           <GuideSummaryCard summary={guide.summary} locale={locale} />
+          {guide.introLink && (
+            <p className="mt-4 text-base leading-7 text-zinc-600 dark:text-zinc-400">
+              {guide.introLink.text[locale]}{locale === 'en' ? ' ' : ''}
+              <Link href={guide.introLink.url[locale]} className="text-blue-600 hover:underline dark:text-blue-400">
+                {guide.introLink.label[locale]}
+              </Link>
+              {locale === 'zh' ? '。' : '.'}
+            </p>
+          )}
           <p className="mt-4 text-base leading-7 text-zinc-600 dark:text-zinc-400">{guide.intro[locale]}</p>
         </header>
 

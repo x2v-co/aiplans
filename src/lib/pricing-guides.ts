@@ -50,6 +50,7 @@ export type PricingGuide = {
   title: LocalizedText;
   description: LocalizedText;
   intro: LocalizedText;
+  introLink?: { text: LocalizedText; label: LocalizedText; url: LocalizedText };
   queryPatterns: string[];
   priceTable?: false;
   /** Replaces the default badge derived from `priceTable`. */
@@ -1216,6 +1217,7 @@ export function guideForModelSlug(modelSlug: string): PricingGuideSlug | null {
   if (slug.includes('kimi') || slug.includes('moonshot')) return 'kimi-api-pricing';
   if (slug.includes('gemini')) return 'gemini-api-pricing';
   if (isOpenAIModelSlug(slug)) return 'openai-api-pricing';
+  if (slug.includes('deepseek')) return 'deepseek-subscription';
   return null;
 }
 
