@@ -125,3 +125,23 @@ test('summary keeps official and three lowest rows visible and offers remaining 
     assert.doesNotMatch(render(locale, 'token'), /aria-expanded/);
   }
 });
+
+test('unranked output and cache quotes follow ranked channels without inflating the count', () => {
+  const partial = [
+    { id: 5, providers: { name: 'Output only' }, input_price_per_1m: null, output_price_per_1m: 10 },
+    { id: 6, providers: { name: 'Cache only' }, cached_input_price_per_1m: 0 },
+    { id: 7, providers: { name: 'Missing prices' }, output_price_per_1m: null },
+    { id: 8, providers: { name: 'Unavailable' }, output_price_per_1m: 1, is_available: false },
+  ];
+  const ranked = [4, 2, 3, 1].map(id => ({ id, providers: { name: 'Rank ' + id }, input_price_per_1m: id }));
+  const html = render('en', 'token', [...partial, ...ranked]);
+  assert.match(html, /View all 6 channels/);
+  assert.match(html, /Rank 1.*Lowest input.*Rank 2.*Rank 3.*<\/tbody>.*Rank 4.*Output only.*USD 10.*Cache only.*USD 0/);
+  assert.doesNotMatch(html, /Missing prices|Unavailable/);
+  const only = render('en', 'token', partial);
+  assert.match(only, /Output only.*Cache only/);
+  assert.doesNotMatch(only, /No channel quotes available|Lowest input|aria-expanded/);
+  const official = render('en', 'token', [...ranked, { ...partial[0], providers: { type: 'official', name: 'Official partial' } }]);
+  assert.equal(official.split('Official partial').length - 1, 1);
+  assert.match(official, /View all 5 channels/);
+});

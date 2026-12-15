@@ -2,7 +2,7 @@ import PricingChannelTable from './pricing-channel-table';
 import { AFFILIATE_LINK_REL, affiliateDisclosureText, getServerAffiliateConfig, resolveOutboundLink, type AffiliateConfig } from '@/lib/affiliate-links';
 import { ExternalLink } from 'lucide-react';
 import { LimitedTimeOfferMark } from '@/components/limited-time-offer';
-import { pricingDate, pricingLabel, type buildModelPricingSeo, type PricingChannel } from '@/lib/model-pricing-seo';
+import { isRealPrice, pricingDate, pricingLabel, type buildModelPricingSeo, type PricingChannel } from '@/lib/model-pricing-seo';
 import type { ModelUsagePriceRow } from '@/lib/model-usage-prices';
 import ModelUsagePrices from './model-usage-prices';
 
@@ -42,9 +42,14 @@ export default function ModelPricingSummary({ pricing, locale, now, affiliateCon
     ? [isZh ? '渠道' : 'Channel', isZh ? '价格' : 'Rate', isZh ? '更新 / 核验日期' : 'Updated / verified on']
     : [isZh ? '渠道' : 'Channel', isZh ? '输入 / 1M' : 'Input / 1M', isZh ? '输出 / 1M' : 'Output / 1M',
       isZh ? '缓存读取 / 1M' : 'Cache read / 1M', isZh ? '更新 / 核验日期' : 'Updated / verified on'];
+  // Partial token quotes follow ranked rows and never compete for lowest input.
+  const partial = usageMode ? [] : pricing.channels.filter(row =>
+    !pricing.official.includes(row) && !isRealPrice(row.input_price_per_1m) &&
+    (isRealPrice(row.output_price_per_1m) || isRealPrice(row.cached_input_price_per_1m)));
+  const preview = pricing.tableChannels.length ? pricing.tableChannels : partial.slice(0, 3);
   const tableChannels = officialUsagePrices.length > 0
-    ? pricing.tableChannels.filter(row => !pricing.official.includes(row)) : pricing.tableChannels;
-  const additional = pricing.pricedChannels.filter(row => !pricing.tableChannels.includes(row));
+    ? preview.filter(row => !pricing.official.includes(row)) : preview;
+  const additional = [...pricing.pricedChannels, ...partial].filter(row => !preview.includes(row));
   const renderRow = (row: PricingChannel, index: number) => (
     <tr key={row.id ?? index} className="border-b last:border-0">
       <th scope="row" className="min-w-64 px-2 py-2 align-top font-medium">
@@ -84,7 +89,7 @@ export default function ModelPricingSummary({ pricing, locale, now, affiliateCon
           {pricing.official.length === 0 && officialUsagePrices.length === 0 && <tr className="border-b"><th scope="row" className="px-2 py-2">{isZh ? '官方' : 'Official'}</th>
             <td colSpan={usageMode ? 2 : 4} className="px-2 py-2">{isZh ? '暂无官方报价' : 'No official quote recorded'}</td></tr>}
           {tableChannels.map(renderRow)}
-          {pricing.tableChannels.length === 0 && officialUsagePrices.length === 0 && <tr><td colSpan={headers.length} className="px-2 py-2">{isZh ? '暂无可用渠道报价' : 'No channel quotes available'}</td></tr>}
+          {tableChannels.length === 0 && officialUsagePrices.length === 0 && <tr><td colSpan={headers.length} className="px-2 py-2">{isZh ? '暂无可用渠道报价' : 'No channel quotes available'}</td></tr>}
         </tbody>
       </PricingChannelTable>
       <p className="mt-4 max-w-4xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">{pricing.costAnswer}</p>
