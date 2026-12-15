@@ -100,3 +100,48 @@ test('long channel names and promotion content remain in SSR, with strict render
   assert.match(ended, /USD 20/);
   assert.deepEqual(channel, original);
 });
+
+test('summary keeps official and three lowest rows visible and offers remaining priced channels in price order', () => {
+  const rows = [5, 1, 4, 2, 3].map(id => ({
+    id, currency: 'USD', input_price_per_1m: id, output_price_per_1m: id * 2,
+    providers: { name: id === 5 ? 'Ofox' : 'Route ' + id, website: id === 5 ? 'https://ofox.ai' : null },
+  }));
+  for (const locale of ['en', 'zh'] as const) {
+    const pricing = buildModelPricingSeo(model, [
+      ...rows, { ...channel, id: 6, input_price_per_1m: 8 },
+      { ...rows[0], id: 7, is_available: false },
+    ], locale, now);
+    const html = renderToStaticMarkup(createElement(ModelPricingSummary, {
+      pricing, locale, now, affiliateConfig: { ofox: 'https://ofox.ai/?ref=fixture' },
+    }));
+    const [initial, more] = html.split('</tbody>');
+    assert.match(initial, /OpenAI.*Route 1.*Route 2.*Route 3/);
+    assert.doesNotMatch(initial, /Route 4|Ofox/);
+    assert.match(more, /<tbody [^>]*hidden=""[^>]*>.*Route 4.*Ofox/);
+    assert.match(more, /href="https:\/\/ofox.ai\/\?ref=fixture"[^>]*rel="sponsored nofollow noopener noreferrer"/);
+    assert.ok(more.includes(locale === 'zh' ? '联盟推广链接' : 'Affiliate link'));
+    assert.match(html, /aria-expanded="false"/);
+    assert.ok(html.includes(locale === 'zh' ? '查看全部 6 个渠道' : 'View all 6 channels'));
+    assert.doesNotMatch(render(locale, 'token'), /aria-expanded/);
+  }
+});
+
+test('unranked output and cache quotes follow ranked channels without inflating the count', () => {
+  const partial = [
+    { id: 5, providers: { name: 'Output only' }, input_price_per_1m: null, output_price_per_1m: 10 },
+    { id: 6, providers: { name: 'Cache only' }, cached_input_price_per_1m: 0 },
+    { id: 7, providers: { name: 'Missing prices' }, output_price_per_1m: null },
+    { id: 8, providers: { name: 'Unavailable' }, output_price_per_1m: 1, is_available: false },
+  ];
+  const ranked = [4, 2, 3, 1].map(id => ({ id, providers: { name: 'Rank ' + id }, input_price_per_1m: id }));
+  const html = render('en', 'token', [...partial, ...ranked]);
+  assert.match(html, /View all 6 channels/);
+  assert.match(html, /Rank 1.*Lowest input.*Rank 2.*Rank 3.*<\/tbody>.*Rank 4.*Output only.*USD 10.*Cache only.*USD 0/);
+  assert.doesNotMatch(html, /Missing prices|Unavailable/);
+  const only = render('en', 'token', partial);
+  assert.match(only, /Output only.*Cache only/);
+  assert.doesNotMatch(only, /No channel quotes available|Lowest input|aria-expanded/);
+  const official = render('en', 'token', [...ranked, { ...partial[0], providers: { type: 'official', name: 'Official partial' } }]);
+  assert.equal(official.split('Official partial').length - 1, 1);
+  assert.match(official, /View all 5 channels/);
+});

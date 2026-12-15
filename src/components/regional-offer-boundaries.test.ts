@@ -20,8 +20,8 @@ const protectedHashes: Record<string, string> = {
   "src/app/[locale]/plans/page.tsx": "3e62f64a436d9c0f771b151b4dcf494b84de30494349b6f3058793f6a1a1f479",
   "src/components/limited-time-offer.tsx": "1d5f3d68dfc9b16b43b8e8dd3906bea4b99a414b2dd005e55c4d1a9779537ea4",
   "src/components/model-plan-card.test.ts": "a2e4da1a16da2e02d5b0b95eb5fa73b0410c75c0df3b645d5a8259e48c42ad86",
-  "src/components/model-pricing-summary.test.ts": "9e5e78069682b6490d51374f6a0958c84473ef715618ee9f1285397af5ead406",
-  "src/components/model-pricing-summary.tsx": "2757564e8cbc5f0838ec8dffe1cf745d0592dc95f29d11cd21b1079f2859a528",
+  "src/components/model-pricing-summary.test.ts": "9598fca6c7e3384daa4396a18cb011ef277db358f50704eab31939dfcf0248d1",
+  "src/components/model-pricing-summary.tsx": "5402bee8ed75697737de3e6ae6849d5c691b25ebdd28301f158cd9d43678b908",
   "src/components/plan-limited-time-offer.tsx": "356fe1e729594e590121a75a71247187cd54276f86417e6508b0c1a2e8cc6a79",
   "src/lib/catalog-query-routes.ts": "b952147eb004cb095a8a32dbfc3b7b84f132c38ddcbfc71c8e2e83df3646aff3",
   "src/lib/limited-time-offer.test.ts": "fd621a605e291084510feb6154376d2acee1de13745493dff0bff661058e8c67",
@@ -41,8 +41,7 @@ const protectedHashes: Record<string, string> = {
   "src/lib/price-offers/read.ts": "abb543752b3d867fb55e68adf9f48859a5bff8bb40c9bf5dd4e27f817022d3d0",
   "src/lib/price-offers/postgres.ts": "4353a21d04f7caddd085c2d28cd9fb064d114f29441ebcba13e4eb2d08388065",
   "src/lib/price-offers/writer.ts": "cab3a7666dfff1a141b92f1547352d764ae18326c0c3dda3a911b4ad6f745ffb",
-  // Rebound for the isolated Liquid d1.3 manual command; dependencies/lock unchanged.
-  "package.json": "996099afd56f2e527dab5c80ecf404f0cf59d3141174000a8074122b1becf365",
+  "package.json": "c39b16bd219174f64876279bae71776a8233eb666c5c1759c9d2db78d9a3317e",
   "package-lock.json": "9a16d112adbeba2b5b76eeaae1b9d5105b7f923abed6935d6bf45f1ec6c3eb54"
 };
 test('deployed cache/mobile/promotion sources, immutable PR1 modules and integrated loader remain hash-pinned', () => {

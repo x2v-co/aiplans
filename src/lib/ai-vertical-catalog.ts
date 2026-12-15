@@ -1243,14 +1243,16 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { name: 'Max', price: 95, currency: 'USD', credits: 120000, note: 'Per month.' },
       { name: 'API', price: 1, currency: 'USD', credits: 1250, note: 'Minimum purchase $5; API credits only.' },
     ],
-    notes: '1.1-plus uses up to 3,000 credits (≈ $2.40/world); draft uses 150 credits. Subscription and API credits are not interchangeable. API ≈ $1.20/world is cheaper than any paid subscription (≈ 1,580 credits/world → ≈ $1.25–$1.58/world).',
+    notes: 'Discontinuation notice (checked 2026-12-15): new accounts can no longer be created. Since 2026-12-08, Marble plan changes and credit purchases have ended; API credit purchases and auto-refill have also ended. Paid plans no longer renew but remain active until their current billing period ends. Marble and the Marble API will shut down on 2027-01-08. Direct file links on cdn.marble.worldlabs.ai remain available until 2027-02-28, after which all account content will be deleted. Source: https://docs.worldlabs.ai/discontinuation. Listed prices and tiers are retained for reference. 1.1-plus uses up to 3,000 credits (≈ $2.40/world); draft uses 150 credits. Subscription and API credits are not interchangeable. API ≈ $1.20/world is cheaper than any paid subscription (≈ 1,580 credits/world → ≈ $1.25–$1.58/world).',
+    descriptionZh: '停运公告（核对日期 2026-12-15）：目前已无法创建新账号。自 2026-12-08 起，Marble 已停止套餐变更和积分购买；API 平台已停止 API 积分购买和自动充值。付费套餐不再续费，但在当前计费周期结束前仍有效。Marble 和 Marble API 将于 2027-01-08 停运。cdn.marble.worldlabs.ai 上的文件直链保留至 2027-02-28，之后全部账号内容将被删除。官方来源：https://docs.worldlabs.ai/discontinuation。所列价格和套餐档位保留供参考。1.1-plus 最多消耗 3,000 积分（约 $2.40/世界）；draft 消耗 150 积分。订阅积分与 API 积分不能互换。API 约 $1.20/世界，低于任一付费订阅的折算价格（约 1,580 积分/世界，即约 $1.25–$1.58/世界）。',
     license: 'Paid plans/API: commercial use allowed; Free: non-commercial (ToS §3.3)',
     url: 'https://docs.worldlabs.ai/api/pricing',
     sourceUrls: [
       { label: 'Marble API pricing', url: 'https://docs.worldlabs.ai/api/pricing', publisher: 'World Labs' },
+      { label: 'Marble discontinuation', url: 'https://docs.worldlabs.ai/discontinuation', publisher: 'World Labs' },
       { label: 'World Labs Terms of Service', url: 'https://www.worldlabs.ai/terms-of-service', publisher: 'World Labs' },
     ],
-    lastVerified: '2026-10-15', verifiedAt: '2026-10-15',
+    lastVerified: '2026-12-15', verifiedAt: '2026-10-15',
   },
   {
     kind: 'world-model', slug: 'nvidia-cosmos-3', name: 'Cosmos 3', provider: 'NVIDIA', providerSlug: 'nvidia',

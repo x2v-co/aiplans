@@ -93,3 +93,25 @@ test('Go note no longer calls $8 historical, and an unverified Go review never c
   const plus=parseOpenAIReview(fixture).find(r=>r.slug==='chatgpt-plus')!;
   assert.equal(keepExistingPlanPrice(plus,{price:20}),false);
 });
+
+test('December Free wording and tier-specific Pro table retain pricing and cancellation checks',()=>{
+  const free = 'ChatGPT is free to use. You can send unlimited everyday text messages, subject to safeguards against abuse.';
+  const pro = [
+    'Pro plans All three monthly plans include advanced models. Plan Monthly price (USD) Ultrafast',
+    'Pro 100 $100 Not included',
+    'Pro 200 $200 GPT-6.2 Sol Work in ChatGPT, or GPT-6.2 Sol in the separate Work tab or Codex',
+    'Pro 500 $500 Includes GPT-6 Astra and GPT-6.1 Sol',
+    'Pro 200 includes more usage than Pro 100.',
+    'New and existing Pro 200 subscribers get the same included allowance.',
+    'On Pro 200, we canceled the reduction announced in the September 29 email. Pro 200 stayed at $200 a month, and Plus usage was unchanged.',
+  ].join('\n');
+  const parse = (text:string)=>parseOpenAIReview({...fixture,free,pro:text});
+  const rows = parse(pro);
+  assert.equal(rows.length,11);
+  assert.match(rows.find(r=>r.slug==='chatgpt-pro-200')!.features.join(' '),/GPT-6\.2 Sol Work/);
+  assert.equal(parse(pro.replace('$500','$550')).find(r=>r.slug==='chatgpt-pro-500')!.price,550);
+  assert.throws(()=>parse(pro.replace('$200','')),/table row/);
+  assert.throws(()=>parse(pro.replace('stayed at $200','stayed at $210')),/differs/);
+  assert.throws(()=>parse(pro.replace('we canceled','we confirmed')),/allowance status/);
+  assert.throws(()=>parseOpenAIReview({...fixture,free:free.replace('unlimited','limited'),pro}),/Free usage policy/);
+});
