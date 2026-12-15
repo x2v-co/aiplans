@@ -50,6 +50,7 @@ import { XUltraQuota } from '@/components/x-ultra-quota';
 import { QoderMiniMaxM4FreeNote } from '@/components/qoder-minimax-m4-free-note';
 import { QwenTokenPlanNote } from '@/components/qwen-token-plan-note';
 import { VolcengineAgentPlanNote } from '@/components/volcengine-agent-plan-note';
+import { BailianDeepSeekFlashNote } from '@/components/bailian-deepseek-flash-note';
 import { guideForProviderSlug, PRICING_GUIDES } from '@/lib/pricing-guides';
 import {
   featureLooksEstimated,
@@ -307,6 +308,7 @@ export default async function ProviderPage({
             <ProviderOutboundLink url={provider.console_url} providerSlug={providerSlug} locale={locale} label={t('console')} channelType={provider.type} />
           </div>
           {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
+          {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>
 

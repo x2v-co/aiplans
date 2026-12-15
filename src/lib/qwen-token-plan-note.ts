@@ -1,6 +1,7 @@
 export const QWEN_TOKEN_PLAN_CN_SOURCE = 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview';
 export const QWEN_TOKEN_PLAN_INTL_SOURCE = 'https://www.alibabacloud.com/help/en/model-studio/token-plan-personal-overview';
 export const QWEN_TOKEN_PLAN_VERIFIED = '2026-12-08';
+export const QWEN_TOKEN_PLAN_NIGHT_VERIFIED = '2026-12-15';
 export const QWEN_TOKEN_PLAN_NEW_USER_UNTIL = '2027-01-01 00:00:00 UTC+8';
 export const QWEN_TOKEN_PLAN_TIERS = [
   { tier: 'lite', name: 'Lite', credits: 20_000, cny: 39, usd: 6, newCny: 19.5, newUsd: 3, concurrent: '1-2' },
@@ -17,6 +18,9 @@ export function qwenTokenPlanCopy(locale: string) {
     body: zh
       ? '以下为官方标准月价：北京地域仅支持 CNY（人民币），新加坡地域仅支持 USD（美元）。按 Credits 计费，每月未用完的 Credits 不结转。仅限在编程或智能体工具中交互使用，不支持批量任务或后端服务。新客半价仅适用于 Lite、Essential，且同一用户下所有账号均从未购买过 Token Plan 个人版。新客限时价有效期至 2027-01-01 00:00:00（UTC+8）。Standard、Pro 无新客半价，包含 Harness 权益；Lite、Essential 不包含。'
       : 'Official standard monthly list prices below: Beijing region only in CNY; Singapore region only in USD. Billed in Credits; unused monthly Credits do not roll over. Interactive use in coding/agent tools only, not batch tasks or backend services. New-user half price applies to Lite and Essential only, provided all accounts under the same user have never bought Token Plan Personal. The limited-time new-user price is valid until 2027-01-01 00:00:00 UTC+8. Standard and Pro have no new-user half price and include Harness benefits; Lite and Essential do not.',
+    nightDiscount: zh
+      ? '中国站 Token Plan 个人版限时夜间折扣：每晚 22:00 至次日 08:00，调用 deepseek-v4.1-flash-1214 享 5 折。活动内容和有效期以官方最新说明为准。'
+      : 'Limited-time night discount for Token Plan Personal on the China site: calls to deepseek-v4.1-flash-1214 receive a 50% discount every night from 22:00 until 08:00 the next day. Offer terms and validity are subject to the latest official documentation.',
     tiers: QWEN_TOKEN_PLAN_TIERS.map(tier => ({
       name: tier.name,
       text: zh

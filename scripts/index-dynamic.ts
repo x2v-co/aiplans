@@ -43,7 +43,11 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { ofoxHosted, channelRoutes } from '../src/lib/channel-routes';
+import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
+import { PROVIDER_CONFIGS } from './utils/provider-config';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
+import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
@@ -121,7 +125,9 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: ofoxHosted.name, fn: scrapeOfoxHosted, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: FLASH_AI, fn: scrapeFlashAi, priority: 2, fullCatalog: false, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -701,6 +707,7 @@ function getChannelProviderKey(source: string): string {
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
     Ofox: 'OFOX',
+    [FLASH_AI]: 'FLASH_AI',
     'Impact Relay': 'IMPACT_RELAY',
     'Qianliu': 'QIANLIU',
     'Beiluo': 'BEILUO',
@@ -743,6 +750,14 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
   },
+  ...Object.fromEntries(channelRoutes.map(route => {
+    const config = PROVIDER_CONFIGS[route.slug];
+    return [route.name, {
+      name: route.name, slug: route.slug, website_url: route.catalog,
+      region: 'global', type: 'aggregator', access_from_china: null,
+      pricing_url: route.catalog, api_docs_url: route.docs, notes: config.notes,
+    } satisfies DynamicProviderMetadata];
+  })),
   Ofox: {
     name: 'Ofox',
     slug: 'ofox',
@@ -753,6 +768,11 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     pricing_url: 'https://ofox.ai/models',
     api_docs_url: 'https://ofox.ai/docs',
     notes: 'OpenAI-compatible gateway. Public catalog rates for vendor-qualified model IDs, excluding separate Ofox Hosted routes.',
+  },
+  [FLASH_AI]: {
+    name: FLASH_AI, slug: 'flash-ai', website_url: FLASH_URL,
+    region: 'global', type: 'reseller', access_from_china: null,
+    pricing_url: FLASH_URL, api_docs_url: FLASH_URL, notes: FLASH_TERMS,
   },
   'Impact Relay': {
     name: 'Impact Relay',
@@ -1064,6 +1084,8 @@ function inferRegion(source: string): string {
 }
 
 function getChannelWebsite(source: string): string {
+  const route = channelRoutes.find(item => item.name === source);
+  if (route) return route.catalog;
   const websites: Record<string, string> = {
     'OpenRouter': 'https://openrouter.ai',
     'SiliconFlow': 'https://siliconflow.cn',
@@ -1073,6 +1095,7 @@ function getChannelWebsite(source: string): string {
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
     Ofox: 'https://ofox.ai',
+    [FLASH_AI]: FLASH_URL,
     'Impact Relay': 'https://impact-relay.com',
     'Qianliu': 'https://www.plusapi.cn/',
     'Beiluo': 'https://beiluoxi.xyz',

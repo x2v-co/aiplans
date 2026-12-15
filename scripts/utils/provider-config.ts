@@ -1,3 +1,4 @@
+import { channelRoutes } from '../../src/lib/channel-routes';
 /**
  * Provider metadata configuration from SCRAPER_TABLE.md
  * Contains all provider information for dynamic scrapers
@@ -433,6 +434,13 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     priority: 3,
     notes: '',
   },
+
+  ...Object.fromEntries(channelRoutes.map(route => [route.slug, {
+    name: route.name, slug: route.slug, pricingType: 'API',
+    pricingUrl: route.catalog, apiDocsUrl: route.docs, website: route.catalog,
+    type: 'aggregator', region: 'global', accessFromChina: null, priority: 2,
+    notes: 'Public route pricing from ' + route.catalog + '. Check account rates before use.',
+  } satisfies ProviderConfig])),
 
   ofox: {
     name: 'Ofox',

@@ -3,6 +3,7 @@ import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
 import { EMBEDDING_MODELS_1106 } from './catalog-2026-11-06-embeddings';
 import { QWEN_AUDIO_CATALOG } from './qwen-audio-2026-12-14';
+import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -10,6 +11,7 @@ import { DECISION_MODELS_2026_11_03 } from './decision-models-2026-11-03';
 import { DECISION_MODELS_2026_11_05 } from './decision-models-2026-11-05';
 import { DECISION_MODELS_2026_11_12 } from './decision-models-2026-11-12';
 import { DECISION_MODELS_2026_11_13 } from './decision-models-2026-11-13';
+import { LIQUID_D1_3_CATALOG } from './liquid-d1-3-2026-12-15';
 import { VOYAGE_CATALOG_1126 } from './catalog-2026-11-26-voyage';
 import { CATALOG_1114 } from './catalog-2026-11-14';
 
@@ -124,6 +126,7 @@ const VERIFIED_AT = '2026-09-15';
 export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
+  FISH_AUDIO_REALTIME1_MINI,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
@@ -134,6 +137,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...DECISION_MODELS_2026_11_05,
   ...DECISION_MODELS_2026_11_12,
   ...DECISION_MODELS_2026_11_13,
+  ...LIQUID_D1_3_CATALOG,
   ...CATALOG_1114,
   ...VOYAGE_CATALOG_1126,
   // Agent / coding-agent plans
@@ -896,6 +900,24 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     notes: '折扣已结束；当前官方 CNY 目录价，无免费额度。华北2（北京）及日本（东京）/德国（法兰克福）/美国（弗吉尼亚）/中国香港 全球：wan3.0-video 0.3 / 0.6 / 1.2，wan3.0-video-prime 0.45 / 0.9 / 1.8；新加坡国际：wan3.0-video 0.37471 / 0.74942 / 1.49884，wan3.0-video-prime 0.495838 / 1.020844 / 2.041687（均为 CNY 元/秒，依次为 480P/720P/1080P）。wan2.7-t2v 华北2（北京）0.6 / 1.0 元/秒（720P/1080P）。计费时长 = 输入视频时长 + 输出视频时长。Headline uses the Beijing / standard-region 0.3–1.8 band. Source: https://help.aliyun.com/zh/model-studio/model-pricing. Verified 2026-12-02.',
   },
   {
+    kind: 'video-model', slug: 'bach-1-0-pro', name: 'BACH 1.0 Pro',
+    provider: 'Video Rebirth', providerSlug: 'video-rebirth', status: 'available',
+    priceStatus: 'priced', billingUnit: 'per_second', currency: 'USD', pricePerUnit: 0.12,
+    pricingProviderSlug: 'video-rebirth', pricingChannel: 'Video Rebirth',
+    pricing: 'BACH 1.0 Pro published pricing: USD $0.12 per second at 1080p.',
+    unit: 'second', pricingUnit: 'USD / second', pricingConfidence: 'verified',
+    usageRates: [{ priceKind: 'BACH 1.0 Pro 1080p', unit: 'second', price: 0.12 }],
+    capabilities: ['1080p video generation', 'multimodal references'],
+    bestFor: 'Production-grade 1080p video generation.',
+    modelCategory: 'video', inputModalities: ['text', 'image', 'video', 'audio'], outputModalities: ['video'], access: ['consumer-app', 'enterprise'],
+    resolutionTier: '1080p',
+    url: 'https://www.videorebirth.com/',
+    sourceUrls: [{ label: 'Video Rebirth BACH 1.0 Pro pricing', url: 'https://www.videorebirth.com/', publisher: 'Video Rebirth' }],
+    lastVerified: '2026-12-15', verifiedAt: '2026-12-15',
+    notes: 'Video Rebirth publishes BACH 1.0 Pro pricing of USD $0.12 per second at 1080p. Source: https://www.videorebirth.com/. Verified 2026-12-15.',
+    descriptionZh: 'Video Rebirth 公布的 BACH 1.0 Pro 视频生成价格：1080p 为 USD $0.12/秒。来源：https://www.videorebirth.com/。核对日期：2026-12-15。',
+  },
+  {
     kind: 'video-model', slug: 'pixverse-v6-max', name: 'PixVerse V6 Max',
     provider: 'PixVerse', providerSlug: 'pixverse', status: 'available',
     priceStatus: 'priced', billingUnit: 'per_second', currency: 'CNY', pricePerUnit: 0.18, pricePerUnitHigh: 0.83,
@@ -1241,14 +1263,16 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { name: 'Max', price: 95, currency: 'USD', credits: 120000, note: 'Per month.' },
       { name: 'API', price: 1, currency: 'USD', credits: 1250, note: 'Minimum purchase $5; API credits only.' },
     ],
-    notes: '1.1-plus uses up to 3,000 credits (≈ $2.40/world); draft uses 150 credits. Subscription and API credits are not interchangeable. API ≈ $1.20/world is cheaper than any paid subscription (≈ 1,580 credits/world → ≈ $1.25–$1.58/world).',
+    notes: 'Discontinuation notice (checked 2026-12-15): new accounts can no longer be created. Since 2026-12-08, Marble plan changes and credit purchases have ended; API credit purchases and auto-refill have also ended. Paid plans no longer renew but remain active until their current billing period ends. Marble and the Marble API will shut down on 2027-01-08. Direct file links on cdn.marble.worldlabs.ai remain available until 2027-02-28, after which all account content will be deleted. Source: https://docs.worldlabs.ai/discontinuation. Listed prices and tiers are retained for reference. 1.1-plus uses up to 3,000 credits (≈ $2.40/world); draft uses 150 credits. Subscription and API credits are not interchangeable. API ≈ $1.20/world is cheaper than any paid subscription (≈ 1,580 credits/world → ≈ $1.25–$1.58/world).',
+    descriptionZh: '停运公告（核对日期 2026-12-15）：目前已无法创建新账号。自 2026-12-08 起，Marble 已停止套餐变更和积分购买；API 平台已停止 API 积分购买和自动充值。付费套餐不再续费，但在当前计费周期结束前仍有效。Marble 和 Marble API 将于 2027-01-08 停运。cdn.marble.worldlabs.ai 上的文件直链保留至 2027-02-28，之后全部账号内容将被删除。官方来源：https://docs.worldlabs.ai/discontinuation。所列价格和套餐档位保留供参考。1.1-plus 最多消耗 3,000 积分（约 $2.40/世界）；draft 消耗 150 积分。订阅积分与 API 积分不能互换。API 约 $1.20/世界，低于任一付费订阅的折算价格（约 1,580 积分/世界，即约 $1.25–$1.58/世界）。',
     license: 'Paid plans/API: commercial use allowed; Free: non-commercial (ToS §3.3)',
     url: 'https://docs.worldlabs.ai/api/pricing',
     sourceUrls: [
       { label: 'Marble API pricing', url: 'https://docs.worldlabs.ai/api/pricing', publisher: 'World Labs' },
+      { label: 'Marble discontinuation', url: 'https://docs.worldlabs.ai/discontinuation', publisher: 'World Labs' },
       { label: 'World Labs Terms of Service', url: 'https://www.worldlabs.ai/terms-of-service', publisher: 'World Labs' },
     ],
-    lastVerified: '2026-10-15', verifiedAt: '2026-10-15',
+    lastVerified: '2026-12-15', verifiedAt: '2026-10-15',
   },
   {
     kind: 'world-model', slug: 'nvidia-cosmos-3', name: 'Cosmos 3', provider: 'NVIDIA', providerSlug: 'nvidia',

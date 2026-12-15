@@ -1,3 +1,4 @@
+import { routeInfo } from './channel-routes';
 import { CURRENCY_INFO, type CurrencyCode } from './currency';
 import { convertToUSD } from './currency-conversion';
 import { effectivePrice, type ScheduledChannelPrice } from './effective-price';
@@ -104,7 +105,7 @@ export function buildModelPricingSeo(
   if (usage || (pricedChannels.length === 0 && !unit.isToken)) {
     return { ...buildUsagePricingSeo(model, channels, locale, unit, usage, updateText, updatedOnFromUsage(usage, updatedOn), isZh),
       aliases: modelAliases(model.name, model.slug), channels, pricedChannels, cheapest: undefined, official,
-      tableChannels, unit, mode: 'usage' as const };
+      modelSlug: model.slug, tableChannels, unit, mode: 'usage' as const };
   }
 
   // One template for every Chinese model page. Search queries put 价格
@@ -132,17 +133,22 @@ export function buildModelPricingSeo(
     '@type': 'AggregateOffer', priceCurrency: offerCurrency,
     lowPrice: String(Math.min(...prices)), highPrice: String(Math.max(...prices)), offerCount: prices.length,
     priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: offerCurrency, unitText: 'per 1M input tokens' },
-    offers: offerChannels.map(row => ({
-      '@type': 'Offer', priceCurrency: offerCurrency, price: String(row.input_price_per_1m),
-      priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: offerCurrency,
-        price: String(row.input_price_per_1m), unitText: 'per 1M input tokens' },
-      availability: 'https://schema.org/InStock',
-      url: `${SITE_URL}/${locale}/models/${encodeURIComponent(model.slug)}`,
-      priceValidUntil: offerValidUntil,
-      ...(row.providers?.name ? { seller: { '@type': 'Organization', name: row.providers.name,
-        url: row.providers.website ?? undefined } } : {}),
-      category: row.providers?.type ?? undefined,
-    })),
+    offers: offerChannels.map(row => {
+      const route = routeInfo(row.providers?.slug, model.slug);
+      const rate = route?.listedRate?.[locale];
+      return {
+        '@type': 'Offer', priceCurrency: offerCurrency, price: String(row.input_price_per_1m),
+        priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: offerCurrency,
+          price: String(row.input_price_per_1m), unitText: 'per 1M input tokens' },
+        availability: 'https://schema.org/InStock',
+        url: route?.source ?? `${SITE_URL}/${locale}/models/${encodeURIComponent(model.slug)}`,
+        ...(route && { name: route.name, sku: route.id }),
+        ...(rate ? { description: [rate.label, rate.billing].join(' · ') } : { priceValidUntil: offerValidUntil }),
+        ...(row.providers?.name ? { seller: { '@type': 'Organization', name: route?.seller ?? row.providers.name,
+          url: route?.website ?? row.providers.website ?? undefined } } : {}),
+        category: row.providers?.type ?? undefined,
+      };
+    }),
   };
 
   const priceAnswer = cheapest
@@ -182,7 +188,7 @@ export function buildModelPricingSeo(
   if (isCodexQuotaModel(model.slug)) faqs.push(codexQuotaFaq(locale, model.slug));
   if (isClaudeProQuotaModel(model.slug)) faqs.push(claudeProQuotaFaq(locale));
   return { title, description, freeChannels, exampleLabel, costAnswer, aliases: modelAliases(model.name, model.slug), channels, pricedChannels,
-    cheapest, official, tableChannels, updatedOn, updateText, aggregateOffer, faqs, unit, mode: 'token' as const };
+    modelSlug: model.slug, cheapest, official, tableChannels, updatedOn, updateText, aggregateOffer, faqs, unit, mode: 'token' as const };
 }
 
 function updatedOnFromUsage(usage: PricingSeoUsage | undefined, fallback: string | null): string | null {

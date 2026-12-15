@@ -91,6 +91,16 @@ These scrapers cover cloud providers, aggregators, and resellers.
 - [Catalog](https://api.ofox.ai/v1/models) prompt, completion and cache-read rates are USD per token. Compare [Kimi K3](https://ofox.ai/models/moonshotai/kimi-k3) against the converted USD per million rates.
 - Only reviewed vendor IDs map to existing text models. Exclude separate Hosted routes, promotions and media. Review the mapping if fewer than 80% of mapped prices remain valid.
 
+#### Separate routes for the same model
+
+Use a separate channel only when a customer explicitly selects a different API model ID with its own published rates. Keep account tiers and automatic upstream choices as variants. A route has its own provider slug, history and scraper, but shares the existing canonical model page and seller.
+
+1. Register a route in `src/lib/channel-routes.ts` with its parent slug, display names, public sources and reviewed pairs of request IDs keyed by canonical model slug. Verify snapshots against the vendor's actual Standard link.
+2. Implement the source adapter and register it in `scripts/index-dynamic.ts` with `createProducts: false`. Pass verified USD-per-million quotes to `routeResult`. Check completeness before enabling full-catalog retirement. Include a fixture for mismatched IDs and pricing units.
+3. Check both locales, source links and JSON-LD. Partner destinations apply to Visit links only. Public evidence must never contain referral parameters.
+
+**Ofox Hosted** — Run `npx tsx scripts/scrapers/ofox-hosted.ts` for a read-only check. The daily job creates `ofox-hosted` separately from `ofox`. The [live Hosted catalog](https://ofox.ai/hosted) and each Hosted model's API routes section must agree on uncached input and output. Only the detail page supplies cache reads. The generic models API supplies availability and context, never a discount or fallback price. Display current listed rates. Billing uses the account rate when the request runs. Campaign titles and deadlines do not establish a Hosted rate expiry. Explicitly deprecated IDs are omitted from a successful nonempty import so normal retirement can run. Missing or ambiguous rows and empty imports fail before writes. Hosted uses its own optional `AFFILIATE_OFOX_HOSTED_URL` and otherwise links to the public catalog. Review the public source and update or retire the affected mapping before resuming.
+
 #### Impact Relay notes
 
 - Public endpoint `GET https://api.impact-relay.com/v1/models` (no auth). Prices are already USD per 1M tokens (`pricing.unit = usd_per_1m_tokens`).
