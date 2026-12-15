@@ -84,6 +84,14 @@ export function billingRedirectNote(slug: string, locale: string): string | null
       ? `Moonshot 官方通知：K2 系列模型自 2026-10-31 起停止向新注册用户开放（已注册用户不受影响），计划于 2026 年 12 月底下线全部 K2 系列模型，官方未给出具体日期；官方迁移指引指向 Kimi K3.1 Pro。2026-10-29 核对。来源：${KIMI_SOURCE}。`
       : `Moonshot notice: the K2 series is closed to new sign-ups from 2026-10-31 (existing accounts are not affected), and all K2 series models are planned to go offline at the end of December 2026; no exact date has been given. The official migration guide points to Kimi K3.1 Pro. Checked 2026-10-29. Source: ${KIMI_SOURCE}.`;
   }
+  if (slug === 'gemini-4-argon') {
+    // Checked 2026-12-15: the deprecations table lists this date as shutdown, but
+    // requests still auto-route. Do not set shutdown_date: it hides prices and disables live channels.
+    const source = 'https://ai.google.dev/gemini-api/docs/deprecations';
+    return locale === 'zh'
+      ? `Google 已弃用 gemini-4-argon。自 2026-12-15 起，该模型在 Google AI Studio 不可选；对 gemini-4-argon 的 API 请求会自动路由到 gemini-4-carbon，并按 Gemini 4 Carbon 的价格计费。官方建议把模型名改为 gemini-4-carbon，或使用 gemini-4-neon 获得更快响应。2026-12-15 核对。来源：${source}。`
+      : `Google has deprecated gemini-4-argon. From 2026-12-15, it can no longer be selected in Google AI Studio; API requests to gemini-4-argon automatically route to gemini-4-carbon and are billed at Gemini 4 Carbon rates. Google recommends updating the model string to gemini-4-carbon, or using gemini-4-neon for faster responses. Checked 2026-12-15. Source: ${source}.`;
+  }
   const routed = GEMINI_FLASH_ROUTES[slug];
   if (routed) {
     if (locale === 'zh') {
