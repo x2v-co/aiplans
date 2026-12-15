@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hostedCards, hostedDetail, scrapeOfoxHosted } from './ofox-hosted';
 import { routeResult } from './lib/channel-route';
+import { parseOfox } from './ofox-dynamic';
 import { ofoxHosted } from '../../src/lib/channel-routes';
 
 const id = 'ofox/kimi-k3';
@@ -37,4 +38,37 @@ test('rejects changed units, duplicate cards, mismatched prices and incomplete r
   const result = await scrapeOfoxHosted();
   assert.equal(result.success, false);
   assert.deepEqual(result.prices, []);
+});
+
+test('only explicit deprecation permits a missing card, and an empty catalog cannot retire every price', async t => {
+  const data = Object.values(ofoxHosted.models).map(model => ({
+    id: model.id, is_deprecated: model.id !== id, architecture: { output_modalities: ['text'] },
+  }));
+  t.mock.method(globalThis, 'fetch', async (url: string) => url.endsWith('/v1/models')
+    ? Response.json({ data }) : new Response(url.endsWith('/hosted') ? listing : detail));
+  const active = await scrapeOfoxHosted();
+  assert.equal(active.success, true);
+  assert.deepEqual(active.prices.map(p => p.modelSlug), ['kimi-k3']);
+  const kimi = data.find(row => row.id === id)!;
+  kimi.architecture.output_modalities.push('image');
+  assert.equal((await scrapeOfoxHosted()).success, false);
+  kimi.is_deprecated = true;
+  assert.equal((await scrapeOfoxHosted()).success, false);
+});
+
+test('a second pricing tier cannot silently supply the cache price for another route', () => {
+  const mixed = detail.replace('Cache Read $0.15/M', 'Input Tokens $3/M Output Tokens $15/M Cache Read $0.3/M');
+  assert.throws(() => hostedDetail(mixed, id, { input: 1.5, output: 7.5 }), /does not match/);
+});
+
+test('every Hosted route points to the same canonical model as its independent Standard listing', () => {
+  for (const [slug, model] of Object.entries(ofoxHosted.models)) {
+    const data = [model.standardId, model.id].map(id => ({
+      id, architecture: { output_modalities: ['text'] },
+      pricing: { prompt: '0.000003', completion: '0.000015' },
+    }));
+    const standard = parseOfox({ data });
+    assert.deepEqual(standard.prices.map(p => p.modelSlug), [slug]);
+    assert.equal(standard.variants[0].variantName, model.standardId);
+  }
 });

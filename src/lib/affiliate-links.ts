@@ -17,6 +17,7 @@ export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 export type AffiliatePartnerKey =
   | 'elevenlabs'
   | 'ofox'
+  | 'ofox-hosted'
   | 'openrouter'
   | 'siliconflow'
   | 'volcengine'
@@ -39,6 +40,12 @@ export const AFFILIATE_PARTNER_CONFIGS: readonly AffiliatePartnerConfig[] = [
     slugs: ['elevenlabs'],
     hosts: ['elevenlabs.io'],
     defaultUrl: 'https://try.elevenlabs.io/te0zrkmvym3j',
+  },
+  {
+    key: 'ofox-hosted',
+    envVars: ['AFFILIATE_OFOX_HOSTED_URL', 'NEXT_PUBLIC_AFFILIATE_OFOX_HOSTED_URL'],
+    slugs: ['ofox-hosted'],
+    hosts: [],
   },
   {
     key: 'ofox',
@@ -229,6 +236,15 @@ export function resolveOutboundLink(
     const host = hostOf(safe.href);
     const normalizedSlug = providerSlug?.trim().toLowerCase() || null;
 
+    // A separately registered route must not inherit a same-host partner URL.
+    // An empty host list means only that route's explicit link is eligible.
+    const scoped = normalizedSlug && AFFILIATE_PARTNER_CONFIGS.find(
+      partner => !partner.hosts.length && partner.slugs.includes(normalizedSlug)
+    );
+    if (scoped) {
+      const href = safeHttpUrl(affiliateConfig[scoped.key]);
+      return href ? { href, affiliate: true } : { href: safe.href, affiliate: false };
+    }
     for (const entry of buildAffiliateRegistry(affiliateConfig)) {
       if (matchesEntry(entry, host, normalizedSlug)) {
         return { href: entry.url, affiliate: true };

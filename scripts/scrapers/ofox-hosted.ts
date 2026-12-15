@@ -32,7 +32,11 @@ export function hostedDetail(html: string, id: string, card: { input: number; ou
   const body = text(section);
   const rates = body.match(/Input Tokens \$(\d+(?:\.\d+)?)\/M Output Tokens \$(\d+(?:\.\d+)?)\/M(?= |$)/);
   const cache = body.match(/Cache Read \$(\d+(?:\.\d+)?)\/M(?= |$)/);
-  if (!standardId || !body.startsWith('API routes Ofox Hosted ' + id + ' ') || !rates ||
+  if ((body.match(/\bInput Tokens\b/g)?.length ?? 0) !== 1 ||
+      (body.match(/\bOutput Tokens\b/g)?.length ?? 0) !== 1 ||
+      (body.match(/\bCache Read\b/g)?.length ?? 0) > 1 ||
+      (section.match(/>View Ofox Standard/g)?.length ?? 0) !== 1 ||
+      !standardId || !body.startsWith('API routes Ofox Hosted ' + id + ' ') || !rates ||
       Number(rates[1]) !== card.input || Number(rates[2]) !== card.output ||
       (body.includes('Cache Read') && !cache)) {
     throw new Error('Hosted detail does not match public offer: ' + id);
@@ -59,14 +63,19 @@ export async function scrapeOfoxHosted(): Promise<ScraperResult> {
       const card = cards.get(id);
       const models = catalog.data.filter((m: { id?: string } | null) => m?.id === id);
       const model = models[0];
-      if (!card || models.length !== 1 || model.is_deprecated || model.architecture?.output_modalities?.[0] !== 'text') {
-        throw new Error('Missing or inactive Hosted model: ' + id);
+      // Only explicit deprecation can omit a mapped ID from the successful
+      // full-catalog result. A lost card or truncated API response cannot.
+      if (models.length === 1 && model.is_deprecated === true) return null;
+      const outputs = model?.architecture?.output_modalities;
+      if (!card || models.length !== 1 || model.is_deprecated !== false ||
+          !Array.isArray(outputs) || outputs.length !== 1 || outputs[0] !== 'text') {
+        throw new Error('Missing or ambiguous Hosted model: ' + id);
       }
       const detail = await (await get(route.modelUrl + id)).text();
       return { ...hostedDetail(detail, id, card),
         contextWindow: Number.isSafeInteger(model.context_length) && model.context_length > 0 ? model.context_length : undefined };
     }));
-    return routeResult(route, quotes);
+    return routeResult(route, quotes.filter(quote => quote !== null));
   } catch (error) {
     return { source: route.name, success: false, prices: [], errors: [String(error)] };
   }

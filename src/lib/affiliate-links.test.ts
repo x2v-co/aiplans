@@ -101,3 +101,13 @@ test('renders localized affiliate disclosure text for zh and en', () => {
   assert.match(affiliateDisclosureText('zh'), /联盟推广链接/);
   assert.match(affiliateDisclosureText('en'), /Affiliate link/);
 });
+
+test('same-host routes use only their own configured referral, including when both are configured', () => {
+  const standard = 'https://ofox.ai/?ref=standard';
+  const hosted = 'https://ofox.ai/hosted?ref=hosted';
+  const catalog = 'https://ofox.ai/hosted';
+  const cfg = getServerAffiliateConfig({ AFFILIATE_OFOX_URL: standard, AFFILIATE_OFOX_HOSTED_URL: hosted });
+  assert.deepEqual(resolveOutboundLink(catalog, 'ofox-hosted', cfg), { href: hosted, affiliate: true });
+  assert.deepEqual(resolveOutboundLink('https://ofox.ai', 'ofox', cfg), { href: standard, affiliate: true });
+  assert.deepEqual(resolveOutboundLink(catalog, 'ofox-hosted', { ofox: standard }), { href: catalog, affiliate: false });
+});

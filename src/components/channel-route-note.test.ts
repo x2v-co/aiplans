@@ -11,7 +11,7 @@ test('one canonical model exposes distinct public route IDs and offers, independ
   const now = new Date();
   const rows = ['ofox', 'ofox-hosted'].map((slug, i) => ({
     id: i + 1, input_price_per_1m: i ? 1.5 : 3, output_price_per_1m: i ? 7.5 : 15, currency: 'USD',
-    providers: { slug, website: 'https://ofox.ai', name: routeInfo(slug, model.slug)!.name, type: 'aggregator' },
+    providers: { slug, website: i ? 'https://ofox.ai/hosted' : 'https://ofox.ai', name: routeInfo(slug, model.slug)!.name, type: 'aggregator' },
   }));
   for (const locale of ['en', 'zh'] as const) {
     const pricing = buildModelPricingSeo(model, rows, locale, now);
@@ -21,7 +21,8 @@ test('one canonical model exposes distinct public route IDs and offers, independ
     assert.match(html, /Ofox Hosted.*USD 1.5.*Ofox Standard.*USD 3/);
     assert.ok(html.includes(locale === 'zh' ? '上线优惠' : 'Launch offer'));
     assert.ok(html.includes('href="https://ofox.ai/models/ofox/kimi-k3"'));
-    assert.ok(html.includes('href="https://ofox.ai/?ref=test"'));
+    assert.ok(html.includes('href="https://ofox.ai/hosted"'));
+    assert.equal(html.split('href="https://ofox.ai/?ref=test"').length - 1, 1);
     const offers = JSON.parse(JSON.stringify(pricing.aggregateOffer)).offers;
     assert.deepEqual(offers.map((o: { sku: string }) => o.sku), ['ofox/kimi-k3', 'moonshotai/kimi-k3']);
     assert.equal(offers[0].seller.name, 'Ofox');
