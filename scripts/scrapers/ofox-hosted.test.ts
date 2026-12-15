@@ -28,6 +28,12 @@ test('Hosted uses the named row, verifies route identity and preserves independe
   assert.throws(() => routeResult(ofoxHosted, [{ ...quote, cache: 10 }]));
 });
 
+test('Hosted cards do not require a campaign heading', () => {
+  const plain = listing.replace('Launch offers · ', '');
+  assert.deepEqual(hostedCards(plain).get(id), { input: 1.5, output: 7.5 });
+  assert.throws(() => hostedCards(plain.replace('USD', 'EUR')), /unit changed/);
+});
+
 test('rejects changed units, duplicate cards, mismatched prices and incomplete responses', async t => {
   assert.throws(() => hostedCards(listing.replace('million', 'thousand')));
   assert.throws(() => hostedCards(listing + article));

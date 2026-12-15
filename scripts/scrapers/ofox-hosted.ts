@@ -8,8 +8,8 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 export function hostedCards(html: string) {
   const cards = new Map<string, { input: number; output: number }>();
   const page = html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
-  if (!text(page).includes('USD per million tokens') || !page.includes('Launch offers')) {
-    throw new Error('Hosted pricing unit or offer changed');
+  if (!text(page).includes('USD per million tokens')) {
+    throw new Error('Hosted pricing unit changed');
   }
   for (const [article] of page.matchAll(/<article\b[^>]*>[\s\S]*?<\/article>/gi)) {
     const id = article.match(/<h3\b[^>]*>\s*<a[^>]*href="\/models\/(ofox\/[\w.-]+)#providers-heading"/)?.[1];
@@ -39,7 +39,7 @@ export function hostedDetail(html: string, id: string, card: { input: number; ou
       !standardId || !body.startsWith('API routes Ofox Hosted ' + id + ' ') || !rates ||
       Number(rates[1]) !== card.input || Number(rates[2]) !== card.output ||
       (body.includes('Cache Read') && !cache)) {
-    throw new Error('Hosted detail does not match public offer: ' + id);
+    throw new Error('Hosted detail does not match catalog rates: ' + id);
   }
   return { ...card, id, standardId, cache: cache ? Number(cache[1]) : null };
 }
