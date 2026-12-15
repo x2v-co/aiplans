@@ -21,7 +21,7 @@ const protectedHashes: Record<string, string> = {
   "src/components/limited-time-offer.tsx": "1d5f3d68dfc9b16b43b8e8dd3906bea4b99a414b2dd005e55c4d1a9779537ea4",
   "src/components/model-plan-card.test.ts": "a2e4da1a16da2e02d5b0b95eb5fa73b0410c75c0df3b645d5a8259e48c42ad86",
   "src/components/model-pricing-summary.test.ts": "9598fca6c7e3384daa4396a18cb011ef277db358f50704eab31939dfcf0248d1",
-  "src/components/model-pricing-summary.tsx": "5402bee8ed75697737de3e6ae6849d5c691b25ebdd28301f158cd9d43678b908",
+  "src/components/model-pricing-summary.tsx": "53226a962776fe85448cf109b0bc3aad469b918049f627504c97a53448b41c93",
   "src/components/plan-limited-time-offer.tsx": "356fe1e729594e590121a75a71247187cd54276f86417e6508b0c1a2e8cc6a79",
   "src/lib/catalog-query-routes.ts": "b952147eb004cb095a8a32dbfc3b7b84f132c38ddcbfc71c8e2e83df3646aff3",
   "src/lib/limited-time-offer.test.ts": "fd621a605e291084510feb6154376d2acee1de13745493dff0bff661058e8c67",

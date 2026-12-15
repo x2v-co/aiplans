@@ -43,6 +43,9 @@ import { scrapeMiniMaxDynamic } from './scrapers/minimax-dynamic';
 import { scrapeZhipuDynamic } from './scrapers/zhipu-dynamic';
 import { scrapeXiuRouterDynamic } from './scrapers/xiurouter-dynamic';
 import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
+import { ofoxHosted, channelRoutes } from '../src/lib/channel-routes';
+import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
+import { PROVIDER_CONFIGS } from './utils/provider-config';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
@@ -121,6 +124,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Zhipu AI', fn: scrapeZhipuDynamic, priority: 2, fullCatalog: true },
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: ofoxHosted.name, fn: scrapeOfoxHosted, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -743,6 +747,14 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     logo_url: 'https://www.xyc.ai/logo.png',
     notes: 'OpenAI-compatible API reseller/router with China-accessible xycai.cn and apicdn.xyc.ai endpoints. Pricing is ingested from its public machine-readable JSON endpoint.',
   },
+  ...Object.fromEntries(channelRoutes.map(route => {
+    const config = PROVIDER_CONFIGS[route.slug];
+    return [route.name, {
+      name: route.name, slug: route.slug, website_url: route.catalog,
+      region: 'global', type: 'aggregator', access_from_china: null,
+      pricing_url: route.catalog, api_docs_url: route.docs, notes: config.notes,
+    } satisfies DynamicProviderMetadata];
+  })),
   Ofox: {
     name: 'Ofox',
     slug: 'ofox',
@@ -1064,6 +1076,8 @@ function inferRegion(source: string): string {
 }
 
 function getChannelWebsite(source: string): string {
+  const route = channelRoutes.find(item => item.name === source);
+  if (route) return route.catalog;
   const websites: Record<string, string> = {
     'OpenRouter': 'https://openrouter.ai',
     'SiliconFlow': 'https://siliconflow.cn',
