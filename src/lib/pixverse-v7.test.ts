@@ -25,10 +25,10 @@ test('PixVerse V7 uses official USD resolution rates, independently of the V6 Ma
   assert.equal(item.pricePerUnitHigh, 0.267);
   assert.equal(item.approximatePrice, true);
   assert.deepEqual(item.usageRates, [
-    { priceKind: '480p', unit: 'second', price: 0.036, approximate: true },
-    { priceKind: '720p', unit: 'second', price: 0.071, approximate: true },
-    { priceKind: '1080p', unit: 'second', price: 0.142, approximate: true },
-    { priceKind: '2K', unit: 'second', price: 0.267, approximate: true },
+    { priceKind: 'PixVerse V7 480p', unit: 'second', price: 0.036, approximate: true },
+    { priceKind: 'PixVerse V7 720p', unit: 'second', price: 0.071, approximate: true },
+    { priceKind: 'PixVerse V7 1080p', unit: 'second', price: 0.142, approximate: true },
+    { priceKind: 'PixVerse V7 2K', unit: 'second', price: 0.267, approximate: true },
   ]);
   assert.equal(item.lastVerified, '2026-12-15');
   assert.equal(item.verifiedAt, '2026-12-15');
