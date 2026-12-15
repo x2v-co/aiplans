@@ -38,6 +38,10 @@ test('both locales render official cards before third-party cards with distinct 
         groups: groupModelPlansByOwnership(plans, 7), locale, now: new Date('2026-10-30T00:00:00Z'),
         usagePrices: [], recommendedPlanIds: new Set<number>(), bestValuePlanId: null,
       }));
+    assert.match(html, /aria-expanded="false"/);
+    assert.ok(html.includes(locale === 'zh' ? '查看全部 4 个套餐' : 'View all 4 plans'));
+    const overflow = html.indexOf('data-preview-extra="true"');
+    assert.ok(overflow > html.indexOf('data-plan-card="4"') && overflow < html.indexOf('data-plan-card="1"'));
     const official = html.indexOf('data-plan-group="official"');
     const thirdParty = html.indexOf('data-plan-group="third-party"');
     assert.ok(official >= 0 && thirdParty > official);
@@ -62,6 +66,7 @@ test('explicit cross-provider bundles keep their ownership visible, including am
     const html = renderToStaticMarkup(createElement(ModelPlanGroups, { groups, locale, now: new Date('2026-10-30T00:00:00Z'),
         usagePrices: [], recommendedPlanIds: new Set<number>(), bestValuePlanId: null }));
     assert.equal((html.match(/data-plan-provider="opencode-go">OpenCode Go/g) ?? []).length, 2);
+    assert.doesNotMatch(html, /data-model-preview|data-preview-extra/);
     assert.match(html, /data-plan-provider="seed"/);
     assert.equal((html.match(/data-plan-card=/g) ?? []).length, 3);
   }

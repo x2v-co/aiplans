@@ -9,6 +9,8 @@ import { CodexModelMeasurements } from '@/components/codex-model-measurements';
 import { isCodexQuotaModel } from '@/lib/codex-pro200';
 import { ClaudeProQuota } from '@/components/claude-pro-quota';
 import { isClaudeProQuotaModel } from '@/lib/claude-pro-opus55';
+import { ChannelRouteNote } from '@/components/channel-route-note';
+import { routeInfo } from '@/lib/channel-routes';
 import { LimitedTimeOfferMark } from '@/components/limited-time-offer';
 import { effectivePrice } from '@/lib/effective-price';
 import { billingRedirectNote } from '@/lib/billing-redirect';
@@ -32,7 +34,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Separator } from "@/components/ui/separator";
 import { ArrowLeft, CalendarDays, ExternalLink, TrendingDown, Zap, Globe } from "lucide-react";
 import { sql, INT4_ARRAY } from "@/lib/db";
-import { Fragment, use } from "react";
 import { getPrimaryProvidersForModels } from "@/lib/schema-adapters";
 import { getProviderLogoFallback, getProviderLogoSrc } from "@/lib/provider-branding";
 import { formatPrice, type CurrencyCode } from "@/lib/currency";
@@ -61,6 +62,7 @@ import { getCodingAgentRowsForModel } from '@/lib/coding-agents';
 import { ChannelTermsBadges } from '@/components/channel-terms-badges';
 import { DataTrustLabel } from '@/components/data-trust-label';
 import type { ModelPlanCardRow } from '@/components/model-plan-card';
+import { ModelPreview } from '@/components/model-preview';
 import { ModelPlanGroups } from '@/components/model-plan-groups';
 import { getModelPlans } from '@/lib/model-plans-query';
 import { groupModelPlansByOwnership } from '@/lib/model-plan-groups';
@@ -148,6 +150,8 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 // Labels come from the same catalog as the API pricing page.
+const channelPreviewSize = 8;
+
 const channelTypeColors: Record<string, string> = {
   official: 'bg-blue-100 text-blue-800',
   producer: 'bg-blue-100 text-blue-800',
@@ -273,7 +277,7 @@ async function getProductWithChannels(slug: string, now = new Date()) {
           WHERE cp.model_id = m.id AND cp.is_available = true
         )
       ORDER BY m.updated_at DESC NULLS LAST
-      LIMIT 8
+      LIMIT 4
     `;
   }
 
@@ -399,7 +403,11 @@ export default async function ModelPage({
   const { product: rawProduct, channelPrices: rawChannelPrices, usagePrices: rawUsagePrices,
     referencePrices, plans, arenaElo, benchmarkScores, priceHistory: rawHistory, relatedModels, producerId } = data;
   const product = { ...rawProduct, providers: localizeProvider(rawProduct.providers, locale) };
-  const channelPrices = rawChannelPrices.map(cp => ({ ...cp, providers: localizeProvider(cp.providers, locale) }));
+  const channelPrices = rawChannelPrices.map(cp => {
+    const provider = localizeProvider(cp.providers, locale);
+    const route = routeInfo(provider?.slug, rawProduct.slug);
+    return { ...cp, providers: route && provider ? { ...provider, name: route.name } : provider };
+  });
   const usagePrices = rawUsagePrices.map(row => ({ ...row, provider_name: providerDisplayName({ name: row.provider_name, slug: row.provider_slug }, locale) }));
   const priceHistory = rawHistory.map(row => ({ ...row,
     providerName: providerDisplayName({ name: row.providerName, slug: row.providerSlug }, locale) }));
@@ -622,7 +630,16 @@ export default async function ModelPage({
             </div>
           </div>
           <p className="mb-3 text-sm text-zinc-500">{isZh ? '也称' : 'Also known as'}: {pricing.aliases.join(' · ')}</p>
-          {!announcementLabel && <ModelPricingSummary pricing={pricing} locale={locale} now={now} officialUsagePrices={officialUsagePrices} />}
+          {!announcementLabel && <ModelPricingSummary affiliateConfig={affiliateConfig} pricing={pricing} locale={locale} now={now} officialUsagePrices={officialUsagePrices} />}
+          {!announcementLabel && (
+            <nav aria-label={isZh ? '本页导航' : 'On this page'}
+              className="mb-5 flex flex-wrap gap-x-5 gap-y-2 text-sm font-medium text-blue-600 dark:text-blue-400">
+              {channelPrices.length > 0 && <a className="hover:underline" href="#channel-prices">{t('channelPriceComparison')}</a>}
+              <a className="hover:underline" href="#price-history">{isZh ? '历史价格' : 'Price history'}</a>
+              {plans.length > 0 && <a className="hover:underline" href="#subscription-plans">{isZh ? '订阅套餐' : 'Plans'}</a>}
+              {benchmarkScores.length > 0 && <a className="hover:underline" href="#benchmark-heading">{isZh ? '性能评测' : 'Benchmarks'}</a>}
+            </nav>
+          )}
           <div className="flex flex-wrap gap-3">
             {product.context_window && (
               <Badge variant="outline" className="text-sm">
@@ -712,12 +729,6 @@ export default async function ModelPage({
           </div>
         )}
 
-        {isCodexQuotaModel(product.slug) && <CodexModelMeasurements locale={locale} modelSlug={product.slug} />}
-        {isClaudeProQuotaModel(product.slug) && <ClaudeProQuota locale={locale} />}
-        <ModelBenchmarkPanel scores={benchmarkScores} locale={locale} />
-
-        <CodingAgentModelSection rows={codingAgentRows} locale={locale} />
-
         {showTrust && (
           <p className="mb-6 max-w-4xl text-sm text-zinc-600 dark:text-zinc-300">
             {isZh
@@ -726,229 +737,17 @@ export default async function ModelPage({
           </p>
         )}
 
-        {/* Quick Stats */}
-        {!announcementLabel && <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {/* Cheapest Option */}
-          <Card className={cheapestChannel?.id === officialChannel?.id ? "border-blue-500" : "border-green-500"}>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Zap className="w-4 h-4 text-green-600" /> 💰 {t('cheapestOption')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{cheapestChannel?.providers?.name || cheapestUsageHeadline?.plan_name || cheapestUsageHeadline?.provider_name || 'N/A'}</div>
-              {cheapestUsageHeadline ? <ModelUsagePriceHeadline row={cheapestUsageHeadline} high={cheapestUsageRange?.high} locale={locale} /> : <>
-                <div className="text-3xl font-bold text-green-600 mt-1">
-                  {formatPrice(cheapestChannel?.input_price_per_1m, channelCurrency(cheapestChannel), locale)}
-                  <span className="text-sm font-normal text-zinc-500">/1M input</span>
-                </div>
-                <div className="text-xl text-zinc-600 mt-1">
-                  {formatPrice(cheapestChannel?.output_price_per_1m, channelCurrency(cheapestChannel), locale)}
-                  <span className="text-sm font-normal text-zinc-500">/1M output</span>
-                </div>
-              </>}
-              {cheapestSavings && (
-                <div className="text-sm text-green-600 mt-2 font-medium">
-                  💸 Save {cheapestSavings}% vs official
-                </div>
-              )}
-              {shouldShowChinaBadge(deriveProviderRegions(cheapestChannel?.providers), locale) && (
-                <Badge className="mt-2 bg-green-100 text-green-800">国内可用</Badge>
-              )}
-              {showTrust && cheapestChannel && (
-                <DataTrustLabel fact={channelListPriceTrust(cheapestChannel, locale, now)} locale={locale} />
-              )}
-              {cheapestChannel?.providers?.website && (
-                <a
-                  href={cheapestChannel.providers.website}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-                >
-                  {isZh ? '访问官网' : 'Visit website'}
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* Official Price */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Globe className="w-4 h-4 text-blue-600" /> 🏢 {t('officialPrice')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{officialChannel?.providers?.name || officialUsageHeadline?.provider_name || 'N/A'}</div>
-              {officialUsageHeadline && <ModelUsagePriceHeadline row={officialUsageHeadline} high={officialUsageRange?.high} locale={locale} />}
-              {officialChannel && officialUsagePrices.length === 0 ? (
-                <>
-                  <div className="text-3xl font-bold mt-1">
-                    {formatPrice(officialChannel.input_price_per_1m, channelCurrency(officialChannel), locale)}
-                    <span className="text-sm font-normal text-zinc-500">/1M input</span>
-                  </div>
-                  <div className="text-xl text-zinc-600 mt-1">
-                    {formatPrice(officialChannel.output_price_per_1m, channelCurrency(officialChannel), locale)}
-                    <span className="text-sm font-normal text-zinc-500">/1M output</span>
-                  </div>
-                  {shouldShowChinaBadge(deriveProviderRegions(officialChannel.providers), locale) && (
-                    <Badge variant="outline" className="mt-2">国内可用</Badge>
-                  )}
-                  {showTrust && (
-                    <DataTrustLabel fact={channelListPriceTrust(officialChannel, locale, now)} locale={locale} />
-                  )}
-                  {officialChannel.providers?.website && (
-                    <a
-                      href={officialChannel.providers.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-                    >
-                      {isZh ? '访问官网' : 'Visit website'}
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  )}
-                </>
-              ) : officialUsagePrices.length === 0 ? (
-                <div className="text-zinc-500 mt-2">No official channel available</div>
-              ) : null}
-              {hasOpenAIStandardTokenQuote(officialChannel) && <OpenAIPrivateInferenceNote locale={locale} />}
-            </CardContent>
-          </Card>
-
-          {/* China support is shown only with sourced country evidence. */}
-          {isZh && channelPrices.some((cp) => shouldShowChinaBadge(deriveProviderRegions(cp.providers), locale)) && <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                🇨🇳 {t('bestInChina')}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {(() => {
-                const chinaOptions = (channelPrices as any[])
-                  .filter((cp) => shouldShowChinaBadge(deriveProviderRegions(cp.providers), locale))
-                  .sort((a, b) => {
-                    const aUsd = a.input_price_per_1m == null ? Infinity : convertToUSD(Number(a.input_price_per_1m), channelCurrency(a));
-                    const bUsd = b.input_price_per_1m == null ? Infinity : convertToUSD(Number(b.input_price_per_1m), channelCurrency(b));
-                    return aUsd - bUsd;
-                  });
-                const cheapestChina = chinaOptions[0];
-                return cheapestChina ? (
-                  <>
-                    <div className="text-2xl font-bold">{cheapestChina.providers?.name}</div>
-                    <div className="text-3xl font-bold mt-1">
-                      {formatPrice(cheapestChina.input_price_per_1m, channelCurrency(cheapestChina), locale)}
-                      <span className="text-sm font-normal text-zinc-500">/1M input</span>
-                    </div>
-                    <div className="text-xl text-zinc-600 mt-1">
-                      {formatPrice(cheapestChina.output_price_per_1m, channelCurrency(cheapestChina), locale)}
-                      <span className="text-sm font-normal text-zinc-500">/1M output</span>
-                    </div>
-                    <Badge className="mt-2 bg-green-100 text-green-800">
-                      {isZh ? '支付宝/微信可用' : 'Alipay/WeChat Pay accepted'}
-                    </Badge>
-                    {showTrust && (
-                      <DataTrustLabel fact={channelListPriceTrust(cheapestChina, locale, now)} locale={locale} />
-                    )}
-                    {cheapestChina.providers?.website && (
-                      <a
-                        href={cheapestChina.providers.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
-                      >
-                        {isZh ? '访问官网' : 'Visit website'}
-                        <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <div className="text-zinc-500">{t('noChinaOptions')}</div>
-                );
-              })()}
-            </CardContent>
-          </Card>}
-        </div>}
-
-        <Separator className="my-8" />
-
-        {/* Subscription Plans Section */}
-        {plans.length > 0 && (
-          <>
-            <section className="mb-8">
-              <div className="mb-6">
-                <h2 className="text-2xl font-bold mb-2">
-                  {isZh ? '💳 订阅套餐' : '💳 Subscription Plans'}
-                </h2>
-                <p className="text-zinc-600">
-                  {isZh
-                    ? `先列出 ${product.providers?.name || product.name} 的官网套餐，再列出已关联的第三方套餐；各组内按产品线分类。`
-                    : `Plans from ${product.providers?.name || product.name} come first, followed by linked third-party plans; each group is organized by product line.`}
-                </p>
-              </div>
-
-              <ModelPlanGroups groups={ownershipGroups} locale={locale} now={now}
-                usagePrices={usagePrices} recommendedPlanIds={recommendedPlanIds} bestValuePlanId={bestValuePlanId} />
-
-              <Link href={`/${locale}/compare/plans/${slug}`} className="mt-4 inline-block text-sm text-blue-600 hover:underline dark:text-blue-400">
-                {isZh ? `${productName} 订阅套餐价格对比` : `${productName} subscription plans & pricing`}
-              </Link>
-
-              {/* Quick Comparison. With more than one product line present, "which
-                  line" is the reader's first question and the Free/Pro/Max ladder is
-                  the wrong axis -- those tiers repeat inside every line. */}
-              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg">
-                <div className="flex items-start gap-3">
-                  <div className="text-2xl">💡</div>
-                  <div>
-                    <h3 className="font-semibold mb-1">
-                      {isZh ? '哪个套餐适合你？' : 'Which plan is right for you?'}
-                    </h3>
-                    <div className="text-sm text-zinc-700 dark:text-zinc-300 space-y-1">
-                      {planKindGroups.length > 1 ? (
-                        planKindGroups.map(({ kind }) => (
-                          <p key={kind}>
-                            <strong>{planKindIcon(kind)} {planKindLabel(kind, locale)}:</strong>{' '}
-                            {planKindDescription(kind, locale)}
-                          </p>
-                        ))
-                      ) : (
-                        <>
-                          {planRows.find((p) => p.tier === 'free') && (
-                            <p><strong>Free:</strong> Best for trying out {product.name} with basic usage</p>
-                          )}
-                          {planRows.find((p) => p.tier === 'pro' && !p.name.includes('Max')) && (
-                            <p><strong>Pro:</strong> Ideal for individual professionals with regular usage needs</p>
-                          )}
-                          {planRows.find((p) => p.name.includes('Max')) && (
-                            <p><strong>Max:</strong> For power users who need extended thinking and highest usage limits</p>
-                          )}
-                          {planRows.find((p) => p.tier === 'team') && (
-                            <p><strong>Team:</strong> Perfect for teams needing collaboration and centralized billing</p>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <Separator className="my-8" />
-          </>
-        )}
-
         {/* Detailed Comparison Table */}
-        <Card>
+        <Card id="channel-prices" className="min-w-0 scroll-mt-20">
           <CardHeader>
             <CardTitle>📊 {t('channelPriceComparison')}</CardTitle>
             <CardDescription>
-              Compare {product.name} API prices across all available channels • {channelPrices.length} channels available
+              {isZh ? `对比 ${product.name} 的 ${channelPrices.length} 个可用渠道`
+                : `Compare ${product.name} API prices across ${channelPrices.length} available channels`}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="min-w-0 w-full max-w-full overflow-x-auto">
+            <ModelPreview kind="channels" count={sortedChannelPrices.length} limit={channelPreviewSize} locale={locale}>
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -962,14 +761,13 @@ export default async function ModelPage({
                     <TableHead></TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
-                  {sortedChannelPrices.map((cp: any) => {
-                    const isOfficial = cp.providers.type === 'official' || cp.providers.type === 'producer';
-                    const isCheapest = cp.id === cheapestChannel?.id;
-                    const savings = calculateSavings(cp);
+                {sortedChannelPrices.map((cp: any, index: number) => {
+                  const isOfficial = cp.providers.type === 'official' || cp.providers.type === 'producer';
+                  const isCheapest = cp.id === cheapestChannel?.id;
+                  const savings = calculateSavings(cp);
 
-                    return (
-                      <Fragment key={cp.id}>
+                  return (
+                    <TableBody key={cp.id} data-preview-extra={index >= channelPreviewSize || undefined} className="border-b last:border-0">
                       <TableRow className={isCheapest ? "bg-green-50 dark:bg-green-950/30" : ""}>
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-2">
@@ -986,6 +784,7 @@ export default async function ModelPage({
                               <Badge variant="outline" className="text-xs">🏢 Official</Badge>
                             )}
                           </div>
+                          <ChannelRouteNote providerSlug={cp.providers.slug} modelSlug={product.slug} locale={locale} />
                           <ChannelTermsBadges terms={cp} />
                           <DeepSeekWindowPrices variants={cp.price_variants} />
                           <LimitedTimeOfferMark row={cp} locale={locale} now={now} />
@@ -1094,17 +893,16 @@ export default async function ModelPage({
                             </TableCell>
                           </TableRow>
                         )}
-                      </Fragment>
-                    );
-                  })}
-                </TableBody>
+                    </TableBody>
+                  );
+                })}
               </Table>
-            </div>
+            </ModelPreview>
           </CardContent>
         </Card>
 
         {/* Price History Chart */}
-        <Card className="mt-8">
+        <Card id="price-history" className="mt-8 scroll-mt-20">
           <CardHeader>
             <CardTitle>{isZh ? '📈 历史价格曲线' : '📈 Price History'}</CardTitle>
             <CardDescription>
@@ -1121,6 +919,153 @@ export default async function ModelPage({
             />
           </CardContent>
         </Card>
+
+        {/* Quick Stats */}
+        {!announcementLabel && <div className="grid grid-cols-1 md:grid-cols-3 gap-6 my-8">
+          {/* Cheapest Option */}
+          <Card className={cheapestChannel?.id === officialChannel?.id ? "border-blue-500" : "border-green-500"}>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Zap className="w-4 h-4 text-green-600" /> 💰 {t('cheapestOption')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{cheapestChannel?.providers?.name || cheapestUsageHeadline?.plan_name || cheapestUsageHeadline?.provider_name || 'N/A'}</div>
+              {cheapestUsageHeadline ? <ModelUsagePriceHeadline row={cheapestUsageHeadline} high={cheapestUsageRange?.high} locale={locale} /> : <>
+                <div className="text-3xl font-bold text-green-600 mt-1">
+                  {formatPrice(cheapestChannel?.input_price_per_1m, channelCurrency(cheapestChannel), locale)}
+                  <span className="text-sm font-normal text-zinc-500">/1M input</span>
+                </div>
+                <div className="text-xl text-zinc-600 mt-1">
+                  {formatPrice(cheapestChannel?.output_price_per_1m, channelCurrency(cheapestChannel), locale)}
+                  <span className="text-sm font-normal text-zinc-500">/1M output</span>
+                </div>
+              </>}
+              {cheapestSavings && (
+                <div className="text-sm text-green-600 mt-2 font-medium">
+                  💸 Save {cheapestSavings}% vs official
+                </div>
+              )}
+              {shouldShowChinaBadge(deriveProviderRegions(cheapestChannel?.providers), locale) && (
+                <Badge className="mt-2 bg-green-100 text-green-800">国内可用</Badge>
+              )}
+              {showTrust && cheapestChannel && (
+                <DataTrustLabel fact={channelListPriceTrust(cheapestChannel, locale, now)} locale={locale} />
+              )}
+              {cheapestChannel?.providers?.website && (
+                <a
+                  href={cheapestChannel.providers.website}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  {isZh ? '访问官网' : 'Visit website'}
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Official Price */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Globe className="w-4 h-4 text-blue-600" /> 🏢 {t('officialPrice')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{officialChannel?.providers?.name || officialUsageHeadline?.provider_name || 'N/A'}</div>
+              {officialUsageHeadline && <ModelUsagePriceHeadline row={officialUsageHeadline} high={officialUsageRange?.high} locale={locale} />}
+              {officialChannel && officialUsagePrices.length === 0 ? (
+                <>
+                  <div className="text-3xl font-bold mt-1">
+                    {formatPrice(officialChannel.input_price_per_1m, channelCurrency(officialChannel), locale)}
+                    <span className="text-sm font-normal text-zinc-500">/1M input</span>
+                  </div>
+                  <div className="text-xl text-zinc-600 mt-1">
+                    {formatPrice(officialChannel.output_price_per_1m, channelCurrency(officialChannel), locale)}
+                    <span className="text-sm font-normal text-zinc-500">/1M output</span>
+                  </div>
+                  {shouldShowChinaBadge(deriveProviderRegions(officialChannel.providers), locale) && (
+                    <Badge variant="outline" className="mt-2">国内可用</Badge>
+                  )}
+                  {showTrust && (
+                    <DataTrustLabel fact={channelListPriceTrust(officialChannel, locale, now)} locale={locale} />
+                  )}
+                  {officialChannel.providers?.website && (
+                    <a
+                      href={officialChannel.providers.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+                    >
+                      {isZh ? '访问官网' : 'Visit website'}
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </a>
+                  )}
+                </>
+              ) : officialUsagePrices.length === 0 ? (
+                <div className="text-zinc-500 mt-2">{isZh ? '暂无官方渠道' : 'No official channel available'}</div>
+              ) : null}
+              {hasOpenAIStandardTokenQuote(officialChannel) && <OpenAIPrivateInferenceNote locale={locale} />}
+            </CardContent>
+          </Card>
+
+          {/* China support is shown only with sourced country evidence. */}
+          {isZh && channelPrices.some((cp) => shouldShowChinaBadge(deriveProviderRegions(cp.providers), locale)) && <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                🇨🇳 {t('bestInChina')}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(() => {
+                const chinaOptions = (channelPrices as any[])
+                  .filter((cp) => shouldShowChinaBadge(deriveProviderRegions(cp.providers), locale))
+                  .sort((a, b) => {
+                    const aUsd = a.input_price_per_1m == null ? Infinity : convertToUSD(Number(a.input_price_per_1m), channelCurrency(a));
+                    const bUsd = b.input_price_per_1m == null ? Infinity : convertToUSD(Number(b.input_price_per_1m), channelCurrency(b));
+                    return aUsd - bUsd;
+                  });
+                const cheapestChina = chinaOptions[0];
+                return cheapestChina ? (
+                  <>
+                    <div className="text-2xl font-bold">{cheapestChina.providers?.name}</div>
+                    <div className="text-3xl font-bold mt-1">
+                      {formatPrice(cheapestChina.input_price_per_1m, channelCurrency(cheapestChina), locale)}
+                      <span className="text-sm font-normal text-zinc-500">/1M input</span>
+                    </div>
+                    <div className="text-xl text-zinc-600 mt-1">
+                      {formatPrice(cheapestChina.output_price_per_1m, channelCurrency(cheapestChina), locale)}
+                      <span className="text-sm font-normal text-zinc-500">/1M output</span>
+                    </div>
+                    <Badge className="mt-2 bg-green-100 text-green-800">
+                      {isZh ? '支付宝/微信可用' : 'Alipay/WeChat Pay accepted'}
+                    </Badge>
+                    {showTrust && (
+                      <DataTrustLabel fact={channelListPriceTrust(cheapestChina, locale, now)} locale={locale} />
+                    )}
+                    {cheapestChina.providers?.website && (
+                      <a
+                        href={cheapestChina.providers.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {isZh ? '访问官网' : 'Visit website'}
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </>
+                ) : (
+                  <div className="text-zinc-500">{t('noChinaOptions')}</div>
+                );
+              })()}
+            </CardContent>
+          </Card>}
+        </div>}
+
+        <Separator className="my-8" />
 
         {/* Estimated Costs. Channels publish in different currencies (CNY vs
             USD), so each cost is normalised to USD before comparison —
@@ -1194,6 +1139,78 @@ export default async function ModelPage({
             className="mt-8"
           />
         )}
+
+        {/* Subscription Plans Section */}
+        {plans.length > 0 && (
+          <>
+            <section id="subscription-plans" className="my-8 scroll-mt-20">
+              <div className="mb-6">
+                <h2 className="text-2xl font-bold mb-2">
+                  {isZh ? '💳 订阅套餐' : '💳 Subscription Plans'}
+                </h2>
+                <p className="text-zinc-600">
+                  {isZh
+                    ? `先列出 ${product.providers?.name || product.name} 的官网套餐，再列出已关联的第三方套餐；各组内按产品线分类。`
+                    : `Plans from ${product.providers?.name || product.name} come first, followed by linked third-party plans; each group is organized by product line.`}
+                </p>
+              </div>
+
+              <ModelPlanGroups groups={ownershipGroups} locale={locale} now={now}
+                usagePrices={usagePrices} recommendedPlanIds={recommendedPlanIds} bestValuePlanId={bestValuePlanId} />
+
+              <Link href={`/${locale}/compare/plans/${slug}`} className="mt-4 inline-block text-sm text-blue-600 hover:underline dark:text-blue-400">
+                {isZh ? `${productName} 订阅套餐价格对比` : `${productName} subscription plans & pricing`}
+              </Link>
+
+              {/* Quick Comparison. With more than one product line present, "which
+                  line" is the reader's first question and the Free/Pro/Max ladder is
+                  the wrong axis -- those tiers repeat inside every line. */}
+              <div className="mt-6 p-4 bg-blue-50 dark:bg-blue-950 rounded-lg">
+                <div className="flex items-start gap-3">
+                  <div className="text-2xl">💡</div>
+                  <div>
+                    <h3 className="font-semibold mb-1">
+                      {isZh ? '哪个套餐适合你？' : 'Which plan is right for you?'}
+                    </h3>
+                    <div className="text-sm text-zinc-700 dark:text-zinc-300 space-y-1">
+                      {planKindGroups.length > 1 ? (
+                        planKindGroups.map(({ kind }) => (
+                          <p key={kind}>
+                            <strong>{planKindIcon(kind)} {planKindLabel(kind, locale)}:</strong>{' '}
+                            {planKindDescription(kind, locale)}
+                          </p>
+                        ))
+                      ) : (
+                        <>
+                          {planRows.find((p) => p.tier === 'free') && (
+                            <p><strong>Free:</strong> Best for trying out {product.name} with basic usage</p>
+                          )}
+                          {planRows.find((p) => p.tier === 'pro' && !p.name.includes('Max')) && (
+                            <p><strong>Pro:</strong> Ideal for individual professionals with regular usage needs</p>
+                          )}
+                          {planRows.find((p) => p.name.includes('Max')) && (
+                            <p><strong>Max:</strong> For power users who need extended thinking and highest usage limits</p>
+                          )}
+                          {planRows.find((p) => p.tier === 'team') && (
+                            <p><strong>Team:</strong> Perfect for teams needing collaboration and centralized billing</p>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <Separator className="my-8" />
+          </>
+        )}
+
+        {isCodexQuotaModel(product.slug) && <CodexModelMeasurements locale={locale} modelSlug={product.slug} />}
+        {isClaudeProQuotaModel(product.slug) && <ClaudeProQuota locale={locale} />}
+        <ModelBenchmarkPanel scores={benchmarkScores} locale={locale} />
+
+        <CodingAgentModelSection rows={codingAgentRows} locale={locale} />
 
         {/* FAQ — visible mirror of the FAQPage JSON-LD emitted in <head>.
             Direct, factual answers are what answer engines (GEO) extract. */}

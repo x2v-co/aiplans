@@ -1,5 +1,6 @@
 import { AI_VERTICAL_CATALOG } from './ai-vertical-catalog';
 import { publicModelDescription } from './public-catalog-copy';
+import { FUGU_MAX_V2 } from './fugu-max-v2-2026-12-15';
 
 /**
  * Model pages render the DB description, which the vertical seeds write in English
@@ -8,6 +9,7 @@ import { publicModelDescription } from './public-catalog-copy';
  */
 export function localizedModelDescription(slug: string, dbDescription: string | null | undefined, locale: string, displayedPriceNotes: readonly string[] = []): string {
   if (locale === 'zh') {
+    if (slug === FUGU_MAX_V2.slug) return FUGU_MAX_V2.descriptionZh;
     const item = AI_VERTICAL_CATALOG.find(entry => entry.slug === slug && entry.descriptionZh);
     if (item?.descriptionZh) {
       const sources = item.sourceUrls?.map(source => `${source.publisher}: ${source.url}`).join(' | ');

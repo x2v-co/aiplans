@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": { "incremental": false, "types": ["node"] },
-  "include": ["seed-catalog-2026-12-14-*.ts", "data/catalog-2026-12-14-*.test.ts"],
+  "include": ["seed-catalog-2026-12-14-*.ts", "data/catalog-2026-12-14-*.test.ts", "seed-catalog-2026-12-15-fugu.ts", "data/catalog-2026-12-15-fugu.test.ts", "seed-catalog-2026-12-15-liquid.ts", "data/catalog-2026-12-15-liquid.test.ts", "seed-catalog-2026-12-15-astra-standard.ts", "data/catalog-2026-12-15-astra-standard.test.ts", "scrapers/openai-dynamic.test.ts"],
   "exclude": []
 }
