@@ -100,3 +100,28 @@ test('long channel names and promotion content remain in SSR, with strict render
   assert.match(ended, /USD 20/);
   assert.deepEqual(channel, original);
 });
+
+test('summary keeps official and three lowest rows visible and offers remaining priced channels in price order', () => {
+  const rows = [5, 1, 4, 2, 3].map(id => ({
+    id, currency: 'USD', input_price_per_1m: id, output_price_per_1m: id * 2,
+    providers: { name: id === 5 ? 'Ofox' : 'Route ' + id, website: id === 5 ? 'https://ofox.ai' : null },
+  }));
+  for (const locale of ['en', 'zh'] as const) {
+    const pricing = buildModelPricingSeo(model, [
+      ...rows, { ...channel, id: 6, input_price_per_1m: 8 },
+      { ...rows[0], id: 7, is_available: false },
+    ], locale, now);
+    const html = renderToStaticMarkup(createElement(ModelPricingSummary, {
+      pricing, locale, now, affiliateConfig: { ofox: 'https://ofox.ai/?ref=fixture' },
+    }));
+    const [initial, more] = html.split('</tbody>');
+    assert.match(initial, /OpenAI.*Route 1.*Route 2.*Route 3/);
+    assert.doesNotMatch(initial, /Route 4|Ofox/);
+    assert.match(more, /<tbody [^>]*hidden=""[^>]*>.*Route 4.*Ofox/);
+    assert.match(more, /href="https:\/\/ofox.ai\/\?ref=fixture"[^>]*rel="sponsored nofollow noopener noreferrer"/);
+    assert.ok(more.includes(locale === 'zh' ? '联盟推广链接' : 'Affiliate link'));
+    assert.match(html, /aria-expanded="false"/);
+    assert.ok(html.includes(locale === 'zh' ? '查看全部 6 个渠道' : 'View all 6 channels'));
+    assert.doesNotMatch(render(locale, 'token'), /aria-expanded/);
+  }
+});
