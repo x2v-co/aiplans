@@ -1,8 +1,7 @@
 /**
- * Billing-routing notes for retired slugs whose official pages disagree, and for
- * deprecated slugs that are already auto-routed (and billed) as another model.
- * Shown on the model page. This is not a price: channel rows stay as scraped
- * until an SRE seed records the shutdown and the scraper stops writing them.
+ * Static billing notes for limited-time discounts, retired slugs whose official
+ * pages disagree, and deprecated slugs auto-routed (and billed) as another model.
+ * Shown on the model page without updating channel prices or lifecycle fields.
  */
 const MIMO_ROUTES: Record<string, { from: string; to: string; zh: string; en: string }> = {
   'xiaomi-mimo-v2-5-pro': { from: 'mimo-v2.5-pro', to: 'mimo-v2.6-pro', zh: '¥3 / ¥6 / 缓存命中 ¥0.025（海外 $0.435 / $0.87 / $0.0036）', en: '¥3 / ¥6 / cache hit ¥0.025 (overseas $0.435 / $0.87 / $0.0036)' },
@@ -71,6 +70,12 @@ function gemini25Note(slug: string, locale: string): string | null {
 const MIMO_SOURCES = 'https://mimo.mi.com/docs/en-US/updates/deprecate 与 https://mimo.mi.com/static/docs/price/pay-as-you-go.md';
 
 export function billingRedirectNote(slug: string, locale: string): string | null {
+  if (slug === 'xing-xing4-1-preview') {
+    const source = 'https://help.aliyun.com/zh/model-studio/model-pricing';
+    return locale === 'zh'
+      ? `百炼为华北2（北京）的 Xing/Xing4.1-Preview 标注限时 1 折；原价为每百万 tokens 输入 1.5 元 / 输出 6 元，本页渠道价格保留原价。官方未公布折扣截止日期；表中标注的限时折扣仅供参考，实际优惠以百炼控制台和账单为准。2026-12-15 核对。来源：${source}。`
+      : `Bailian lists a limited-time 90% discount (pay 10% of the original price) for Xing/Xing4.1-Preview in North China 2 (Beijing). Original prices per million tokens: input CNY 1.5 / output CNY 6; channel prices on this page retain these original rates. No discount end date has been announced. The listed limited-time discount is for reference only; actual offers are subject to the Bailian console and bill. Checked 2026-12-15. Source: ${source}.`;
+  }
   const mimo = MIMO_ROUTES[slug];
   if (mimo) {
     if (locale === 'zh') {
