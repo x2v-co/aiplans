@@ -1,6 +1,7 @@
 import { DECISION_1103_SPECS, decision1103ChannelProviders } from '../../src/lib/decision-models-2026-11-03';
 import { MORPH_REFLEX_SPEC } from '../../src/lib/decision-models-2026-11-05';
 import { GEMINI_DECISION_SPEC } from '../../src/lib/decision-models-2026-11-12';
+import { LIQUID_D1_3_SPECS } from '../../src/lib/liquid-d1-3-2026-12-15';
 /** Intentional unknowns stay visible as warnings, not fabricated zero prices. */
 export function isExplicitlyUnverifiedPrice(row: {
   input_price_per_1m: number | null; output_price_per_1m: number | null;
@@ -47,6 +48,8 @@ const INPUT_ONLY_1103 = new Map(DECISION_1103_SPECS.filter(spec => spec.inputOnl
   .map(spec => [spec.slug, new Set(decision1103ChannelProviders(spec))]));
 
 export function isVerifiedFreeOutput(modelSlug: string | undefined, providerSlug: string | undefined, input: number | null) {
+  // docs.liquid.ai/lfm/models/d1.md, verified 2026-12-15: official input-only tariffs.
+  if (providerSlug === 'liquid' && LIQUID_D1_3_SPECS.some(spec => spec.slug === modelSlug && spec.input === input)) return true;
   // https://openrouter.ai/morph/reflex, verified 2026-11-05: decisions bill input only.
   if (modelSlug === MORPH_REFLEX_SPEC.slug && providerSlug === MORPH_REFLEX_SPEC.channel && input != null && input > 0) return true;
   // Google pricing #gemini-decision and Vercel /v1/models/google/gemini-decision-1, verified 2026-11-12: input-only, $0.10 / 1M, 0 output tokens.
