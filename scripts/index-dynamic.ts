@@ -47,6 +47,7 @@ import { ofoxHosted, channelRoutes } from '../src/lib/channel-routes';
 import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
 import { PROVIDER_CONFIGS } from './utils/provider-config';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
+import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
@@ -126,6 +127,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: ofoxHosted.name, fn: scrapeOfoxHosted, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
+  { name: FLASH_AI, fn: scrapeFlashAi, priority: 2, fullCatalog: false, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -705,6 +707,7 @@ function getChannelProviderKey(source: string): string {
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
     Ofox: 'OFOX',
+    [FLASH_AI]: 'FLASH_AI',
     'Impact Relay': 'IMPACT_RELAY',
     'Qianliu': 'QIANLIU',
     'Beiluo': 'BEILUO',
@@ -765,6 +768,11 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     pricing_url: 'https://ofox.ai/models',
     api_docs_url: 'https://ofox.ai/docs',
     notes: 'OpenAI-compatible gateway. Public catalog rates for vendor-qualified model IDs, excluding separate Ofox Hosted routes.',
+  },
+  [FLASH_AI]: {
+    name: FLASH_AI, slug: 'flash-ai', website_url: FLASH_URL,
+    region: 'global', type: 'reseller', access_from_china: null,
+    pricing_url: FLASH_URL, api_docs_url: FLASH_URL, notes: FLASH_TERMS,
   },
   'Impact Relay': {
     name: 'Impact Relay',
@@ -1087,6 +1095,7 @@ function getChannelWebsite(source: string): string {
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
     Ofox: 'https://ofox.ai',
+    [FLASH_AI]: FLASH_URL,
     'Impact Relay': 'https://impact-relay.com',
     'Qianliu': 'https://www.plusapi.cn/',
     'Beiluo': 'https://beiluoxi.xyz',
