@@ -2,6 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { billingRedirectNote } from './billing-redirect';
 
+test('Xing preview explains the Bailian discount and original rates without an expiry or cache discount', () => {
+  for (const locale of ['zh', 'en']) {
+    const note = billingRedirectNote('xing-xing4-1-preview', locale)!;
+    assert.match(note, /Xing\/Xing4\.1-Preview/);
+    assert.match(note, locale === 'zh' ? /华北2（北京）/ : /North China 2 \(Beijing\)/);
+    assert.match(note, locale === 'zh' ? /限时 1 折/ : /limited-time 90% discount \(pay 10% of the original price\)/);
+    assert.match(note, locale === 'zh' ? /原价为每百万 tokens 输入 1\.5 元 \/ 输出 6 元/ : /Original prices per million tokens: input CNY 1\.5 \/ output CNY 6/);
+    assert.match(note, locale === 'zh' ? /本页渠道价格保留原价/ : /channel prices on this page retain these original rates/);
+    assert.match(note, locale === 'zh' ? /官方未公布折扣截止日期/ : /No discount end date has been announced/);
+    assert.match(note, locale === 'zh' ? /限时折扣仅供参考/ : /limited-time discount is for reference only/);
+    assert.match(note, locale === 'zh' ? /以百炼控制台和账单为准/ : /subject to the Bailian console and bill/);
+    assert.ok(note.includes('https://help.aliyun.com/zh/model-studio/model-pricing'));
+    assert.deepEqual(note.match(/\d{4}-\d{2}-\d{2}/g), ['2026-12-15']);
+    assert.doesNotMatch(note, /缓存|cach|0\.03|0\.15|0\.6|promo_ends_at|LimitedTimeOfferMark/i);
+    for (const slug of ['xing', 'xing4-1-preview', 'xing-xing4-1-preview-other', 'gpt-5']) {
+      assert.equal(billingRedirectNote(slug, locale), null);
+    }
+  }
+});
+
 test('grok-code-fast-1 explains both official billing targets and leaves the old price', () => {
   for (const locale of ['en', 'zh']) {
     const note = billingRedirectNote('grok-code-fast-1', locale)!;
