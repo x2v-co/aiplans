@@ -10,6 +10,7 @@ import { DECISION_MODELS_2026_11_03 } from './decision-models-2026-11-03';
 import { DECISION_MODELS_2026_11_05 } from './decision-models-2026-11-05';
 import { DECISION_MODELS_2026_11_12 } from './decision-models-2026-11-12';
 import { DECISION_MODELS_2026_11_13 } from './decision-models-2026-11-13';
+import { LIQUID_D1_3_CATALOG } from './liquid-d1-3-2026-12-15';
 import { VOYAGE_CATALOG_1126 } from './catalog-2026-11-26-voyage';
 import { CATALOG_1114 } from './catalog-2026-11-14';
 
@@ -134,6 +135,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...DECISION_MODELS_2026_11_05,
   ...DECISION_MODELS_2026_11_12,
   ...DECISION_MODELS_2026_11_13,
+  ...LIQUID_D1_3_CATALOG,
   ...CATALOG_1114,
   ...VOYAGE_CATALOG_1126,
   // Agent / coding-agent plans
