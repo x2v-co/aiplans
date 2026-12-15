@@ -77,3 +77,22 @@ test('Gemini 2.5 Pro / Flash explain the 2026-12-01 auto-route, target rates and
   assert.match(flash, /deepseek-flash/);
   assert.match(billingRedirectNote('deepseek-v4-flash-vision-exp', 'zh')!, /V4\.1 Flash/);
 });
+
+test('Gemini 4 Argon explains deprecation, Carbon billing and migration options in both locales', () => {
+  for (const locale of ['en', 'zh']) {
+    const note = billingRedirectNote('gemini-4-argon', locale)!;
+    assert.match(note, /2026-12-15/);
+    assert.match(note, locale === 'zh' ? /已弃用 gemini-4-argon/ : /deprecated gemini-4-argon/);
+    assert.match(note, locale === 'zh' ? /Google AI Studio 不可选/ : /no longer be selected in Google AI Studio/);
+    assert.match(note, locale === 'zh'
+      ? /API 请求会自动路由到 gemini-4-carbon，并按 Gemini 4 Carbon 的价格计费/
+      : /API requests to gemini-4-argon automatically route to gemini-4-carbon and are billed at Gemini 4 Carbon rates/);
+    assert.match(note, locale === 'zh' ? /把模型名改为 gemini-4-carbon/ : /updating the model string to gemini-4-carbon/);
+    assert.match(note, locale === 'zh' ? /gemini-4-neon 获得更快响应/ : /gemini-4-neon for faster responses/);
+    assert.ok(note.includes('https://ai.google.dev/gemini-api/docs/deprecations'));
+    assert.doesNotMatch(note, /\$|¥/);
+    for (const slug of ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen']) {
+      assert.equal(billingRedirectNote(slug, locale), null);
+    }
+  }
+});
