@@ -18,12 +18,14 @@ export default function CodingAgentModelSection({ rows, locale }: { rows: Coding
   if (rows.length === 0) return null;
 
   return (
-    <section className="mb-8" aria-labelledby="coding-agents-heading">
-      <div className="mb-4">
-        <h2 id="coding-agents-heading" className="flex items-center gap-2 text-2xl font-bold">
+    <details className="mb-8 rounded-lg border px-4">
+      <summary className="cursor-pointer py-4">
+        <h2 id="coding-agents-heading" className="inline-flex items-center gap-2 text-lg font-semibold">
           <Bot className="h-5 w-5 text-blue-600" />
-          {isZh ? '编程智能体表现' : 'Coding agent performance'}
+          {isZh ? '编程智能体表现' : 'Coding agent performance'} ({rows.length})
         </h2>
+      </summary>
+      <div className="mb-4">
         <p className="mt-2 max-w-3xl text-sm leading-6 text-zinc-600 dark:text-zinc-400">
           {isZh
             ? 'Artificial Analysis Coding Agent Index：同一模型在不同智能体（Claude Code、Codex 等）中的每任务表现、API 成本与耗时，按智能体配置分别评测。'
@@ -46,11 +48,11 @@ export default function CodingAgentModelSection({ rows, locale }: { rows: Coding
           </Card>
         ))}
       </div>
-      <div className="mt-3 text-sm">
+      <div className="my-4 text-sm">
         <Link href={`/${locale}/coding-agents`} className="text-blue-600 hover:underline dark:text-blue-400">
           {isZh ? '查看完整编程智能体排行榜 →' : 'View the full coding agent leaderboard →'}
         </Link>
       </div>
-    </section>
+    </details>
   );
 }
