@@ -9,6 +9,8 @@ import { CodexModelMeasurements } from '@/components/codex-model-measurements';
 import { isCodexQuotaModel } from '@/lib/codex-pro200';
 import { ClaudeProQuota } from '@/components/claude-pro-quota';
 import { isClaudeProQuotaModel } from '@/lib/claude-pro-opus55';
+import { ChannelRouteNote } from '@/components/channel-route-note';
+import { routeInfo } from '@/lib/channel-routes';
 import { LimitedTimeOfferMark } from '@/components/limited-time-offer';
 import { effectivePrice } from '@/lib/effective-price';
 import { billingRedirectNote } from '@/lib/billing-redirect';
@@ -399,7 +401,11 @@ export default async function ModelPage({
   const { product: rawProduct, channelPrices: rawChannelPrices, usagePrices: rawUsagePrices,
     referencePrices, plans, arenaElo, benchmarkScores, priceHistory: rawHistory, relatedModels, producerId } = data;
   const product = { ...rawProduct, providers: localizeProvider(rawProduct.providers, locale) };
-  const channelPrices = rawChannelPrices.map(cp => ({ ...cp, providers: localizeProvider(cp.providers, locale) }));
+  const channelPrices = rawChannelPrices.map(cp => {
+    const provider = localizeProvider(cp.providers, locale);
+    const route = routeInfo(provider?.slug, rawProduct.slug);
+    return { ...cp, providers: route && provider ? { ...provider, name: route.name } : provider };
+  });
   const usagePrices = rawUsagePrices.map(row => ({ ...row, provider_name: providerDisplayName({ name: row.provider_name, slug: row.provider_slug }, locale) }));
   const priceHistory = rawHistory.map(row => ({ ...row,
     providerName: providerDisplayName({ name: row.providerName, slug: row.providerSlug }, locale) }));
@@ -986,6 +992,7 @@ export default async function ModelPage({
                               <Badge variant="outline" className="text-xs">🏢 Official</Badge>
                             )}
                           </div>
+                          <ChannelRouteNote providerSlug={cp.providers.slug} modelSlug={product.slug} locale={locale} />
                           <ChannelTermsBadges terms={cp} />
                           <DeepSeekWindowPrices variants={cp.price_variants} />
                           <LimitedTimeOfferMark row={cp} locale={locale} now={now} />

@@ -1,3 +1,4 @@
+import { ChannelRouteNote } from './channel-route-note';
 import PricingChannelTable from './pricing-channel-table';
 import { AFFILIATE_LINK_REL, affiliateDisclosureText, getServerAffiliateConfig, resolveOutboundLink, type AffiliateConfig } from '@/lib/affiliate-links';
 import { ExternalLink } from 'lucide-react';
@@ -56,6 +57,7 @@ export default function ModelPricingSummary({ pricing, locale, now, affiliateCon
         <ChannelName row={row} locale={locale} config={affiliateConfig} />
         {pricing.official.includes(row) && <span className="ml-2">{isZh ? '官方' : 'Official'}</span>}
         {row === pricing.cheapest && <span className="ml-2 text-green-700 dark:text-green-400">{isZh ? '最低输入价' : 'Lowest input'}</span>}
+        <ChannelRouteNote providerSlug={row.providers?.slug} modelSlug={pricing.modelSlug} locale={locale} />
         <LimitedTimeOfferMark row={row} locale={locale} now={now} />
       </th>
       {usageMode ? <td className="px-2 py-2 whitespace-nowrap">—</td> : <>
