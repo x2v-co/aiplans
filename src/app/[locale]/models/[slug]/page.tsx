@@ -622,7 +622,7 @@ export default async function ModelPage({
             </div>
           </div>
           <p className="mb-3 text-sm text-zinc-500">{isZh ? '也称' : 'Also known as'}: {pricing.aliases.join(' · ')}</p>
-          {!announcementLabel && <ModelPricingSummary pricing={pricing} locale={locale} now={now} officialUsagePrices={officialUsagePrices} />}
+          {!announcementLabel && <ModelPricingSummary affiliateConfig={affiliateConfig} pricing={pricing} locale={locale} now={now} officialUsagePrices={officialUsagePrices} />}
           <div className="flex flex-wrap gap-3">
             {product.context_window && (
               <Badge variant="outline" className="text-sm">

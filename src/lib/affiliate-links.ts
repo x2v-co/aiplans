@@ -16,6 +16,7 @@ export const AFFILIATE_LINK_REL = 'sponsored nofollow noopener noreferrer';
 
 export type AffiliatePartnerKey =
   | 'elevenlabs'
+  | 'ofox'
   | 'openrouter'
   | 'siliconflow'
   | 'volcengine'
@@ -38,6 +39,12 @@ export const AFFILIATE_PARTNER_CONFIGS: readonly AffiliatePartnerConfig[] = [
     slugs: ['elevenlabs'],
     hosts: ['elevenlabs.io'],
     defaultUrl: 'https://try.elevenlabs.io/te0zrkmvym3j',
+  },
+  {
+    key: 'ofox',
+    envVars: ['AFFILIATE_OFOX_URL', 'NEXT_PUBLIC_AFFILIATE_OFOX_URL'],
+    slugs: ['ofox'],
+    hosts: ['ofox.ai'],
   },
   {
     key: 'openrouter',
