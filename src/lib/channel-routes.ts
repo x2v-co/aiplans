@@ -10,7 +10,7 @@ export interface ChannelRoute {
   catalog: string;
   docs: string;
   modelUrl: string;
-  offer?: { en: string; zh: string };
+  listedRate?: Record<'en' | 'zh', { label: string; billing: string }>;
   models: Record<string, { id: string; standardId: string }>;
 }
 
@@ -24,7 +24,10 @@ export const ofoxHosted: ChannelRoute = {
   catalog: 'https://ofox.ai/hosted',
   docs: 'https://ofox.ai/docs/develop/models#ofox-models',
   modelUrl: 'https://ofox.ai/models/',
-  offer: { en: 'Launch offer', zh: '上线优惠' },
+  listedRate: {
+    en: { label: 'Current listed rate', billing: 'The rate in your account when the request runs determines the charge.' },
+    zh: { label: '当前挂牌价', billing: '实际费用以请求执行时账户显示的费率为准。' },
+  },
   models: {
     'deepseek-v4-pro-0813': { id: 'ofox/deepseek-v4-pro', standardId: 'deepseek/deepseek-v4-pro-0813' },
     'deepseek-v4.1-flash-1017': { id: 'ofox/deepseek-v4.1-flash', standardId: 'deepseek/deepseek-v4.1-flash-1017' },
@@ -46,7 +49,7 @@ export function routeInfo(providerSlug: string | null | undefined, modelSlug: st
     return {
       id, source: route.modelUrl + id, seller: route.seller, website: route.website,
       name: standard ? route.standardName : route.name,
-      offer: standard ? undefined : route.offer,
+      listedRate: standard ? undefined : route.listedRate,
     };
   }
 }

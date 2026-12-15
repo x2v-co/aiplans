@@ -135,6 +135,7 @@ export function buildModelPricingSeo(
     priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: offerCurrency, unitText: 'per 1M input tokens' },
     offers: offerChannels.map(row => {
       const route = routeInfo(row.providers?.slug, model.slug);
+      const rate = route?.listedRate?.[locale];
       return {
         '@type': 'Offer', priceCurrency: offerCurrency, price: String(row.input_price_per_1m),
         priceSpecification: { '@type': 'UnitPriceSpecification', priceCurrency: offerCurrency,
@@ -142,7 +143,7 @@ export function buildModelPricingSeo(
         availability: 'https://schema.org/InStock',
         url: route?.source ?? `${SITE_URL}/${locale}/models/${encodeURIComponent(model.slug)}`,
         ...(route && { name: route.name, sku: route.id }),
-        ...(route?.offer ? { description: route.offer[locale] } : { priceValidUntil: offerValidUntil }),
+        ...(rate ? { description: [rate.label, rate.billing].join(' · ') } : { priceValidUntil: offerValidUntil }),
         ...(row.providers?.name ? { seller: { '@type': 'Organization', name: route?.seller ?? row.providers.name,
           url: route?.website ?? row.providers.website ?? undefined } } : {}),
         category: row.providers?.type ?? undefined,
