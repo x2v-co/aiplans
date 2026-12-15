@@ -38,10 +38,6 @@ class OpenAIScraper extends PlaywrightScraper {
     await this.navigate(OPENAI_PRICING_URL);
 
     const tables = await this.page!.evaluate(collectOpenAIPricingTables, undefined);
-    if (!tables.some(table => table.tier === 'standard' && table.latestProps != null)) {
-      throw new Error('Missing official OpenAI Standard pricing data.');
-    }
-
     const prices = parseOpenAIPricingTables(tables);
 
     const errors = prices.length === 0
@@ -62,13 +58,15 @@ class OpenAIScraper extends PlaywrightScraper {
  * written as context_window whenever this scraper created a model row (GPT-6 /
  * GPT-5 rows showed 128K instead of 1.05M / 400K, Intel audit 2026-10-29).
  */
-export function parseOpenAIPricingTables(tables: OpenAIPricingTable[]): PriceData[] {
+export function parseOpenAIPricingTables(
+  tables: (OpenAIPricingTable | string[][])[],
+  warn: (message: string) => void = console.warn,
+): PriceData[] {
   const prices: PriceData[] = [];
   const seen = new Set<string>();
   for (const table of tables) {
-    // Tables without a speed selector (e.g. realtime) keep their existing behavior.
-    if (table.tier != null && table.tier !== 'standard') continue;
-    const rows = table.latestProps !== undefined ? standardLatestRows(table.latestProps) : table.rows;
+    // Preserve origin/main's DOM order, tier handling, deduplication and prices.
+    const rows = Array.isArray(table) ? table : table.rows;
     const header = rows.find(row => row.some(cell => /^Model$/i.test(cell)));
     if (!header) continue;
     if (header.some(cell => /^Training$/i.test(cell))) continue;
@@ -99,6 +97,19 @@ export function parseOpenAIPricingTables(tables: OpenAIPricingTable[]): PriceDat
     }
   }
 
+  // Only Astra may use the complete Standard data; never emit other collapsed rows.
+  try {
+    const standard = tables.filter((table): table is OpenAIPricingTable =>
+      !Array.isArray(table) && table.tier === 'standard' && table.latestProps !== undefined);
+    if (standard.length !== 1) throw new Error('Missing or ambiguous Standard pricing data.');
+    const astra = standardAstraPrice(standard[0].latestProps ?? null);
+    const index = prices.findIndex(price => price.modelName === astra.modelName);
+    if (index < 0) prices.push(astra);
+    else prices[index] = astra;
+  } catch (error) {
+    warn(`[OpenAI-API] Keeping legacy gpt-6.2-astra pricing: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
   return prices;
 }
 
@@ -114,27 +125,30 @@ function decodeAstro(value: unknown): unknown {
   return payload;
 }
 
-function standardLatestRows(raw: string | null): string[][] {
-  // Never silently fall back to the partial DOM if the full Standard data goes missing.
+function standardAstraPrice(raw: string | null): PriceData {
   const props = JSON.parse(raw || '{}') as Record<string, unknown>;
   if (decodeAstro(props.tier) !== 'standard') throw new Error('Expected OpenAI Standard pricing props.');
   const rows = decodeAstro(props.rows);
   if (!Array.isArray(rows) || rows.length === 0) throw new Error('Missing OpenAI Standard rows.');
-  return [
-    ['Model', 'Input', 'Cached input', 'Output'],
-    ...rows.map((row: unknown) => {
-      // Older rows omit cache-write pricing (4 cells); newer rows include it (5).
-      if (!Array.isArray(row) || ![4, 5].includes(row.length)) throw new Error('Invalid OpenAI Standard row.');
-      const label = typeof row[0] === 'string' ? row[0] : row[0]?.label;
-      if (typeof label !== 'string') throw new Error('Invalid OpenAI Standard model label.');
-      const dollar = (value: unknown): string => {
-        if (value === '-') return '-';
-        if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new Error('Invalid OpenAI Standard price.');
-        return `$${value}`;
-      };
-      return [label, dollar(row[1]), dollar(row[2]), dollar(row[row.length - 1])];
-    }),
-  ];
+  const matches = rows.filter(row => Array.isArray(row) &&
+    (typeof row[0] === 'string' ? row[0] : row[0]?.label) === 'gpt-6.2-astra');
+  if (matches.length !== 1) throw new Error('Missing or ambiguous Standard gpt-6.2-astra row.');
+  const row = matches[0];
+  // Older rows omit cache-write pricing (4 cells); newer rows include it (5).
+  if (![4, 5].includes(row.length)) throw new Error('Invalid Standard gpt-6.2-astra row.');
+  const [input, cachedInput, output] = [row[1], row[2], row[row.length - 1]];
+  if ([input, cachedInput, output].some(value =>
+    typeof value !== 'number' || !Number.isFinite(value) || value < 0) || output < input) {
+    throw new Error('Invalid Standard gpt-6.2-astra price.');
+  }
+  return {
+    modelName: 'gpt-6.2-astra',
+    inputPricePer1M: input,
+    outputPricePer1M: output,
+    cachedInputPricePer1M: cachedInput,
+    isAvailable: true,
+    currency: 'USD',
+  };
 }
 
 function parseDollar(value: string | undefined): number | null {
