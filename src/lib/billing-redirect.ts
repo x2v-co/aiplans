@@ -1,5 +1,5 @@
 /**
- * Static billing notes for limited-time discounts, retired slugs whose official
+ * Static billing notes for invite-only tiers, limited-time discounts, retired slugs whose official
  * pages disagree, and deprecated slugs auto-routed (and billed) as another model.
  * Shown on the model page without updating channel prices or lifecycle fields.
  */
@@ -70,6 +70,14 @@ function gemini25Note(slug: string, locale: string): string | null {
 const MIMO_SOURCES = 'https://mimo.mi.com/docs/en-US/updates/deprecate 与 https://mimo.mi.com/static/docs/price/pay-as-you-go.md';
 
 export function billingRedirectNote(slug: string, locale: string): string | null {
+  if (slug === 'gemini-4-carbon' || slug === 'gemini-4-neon') {
+    const contributor = slug === 'gemini-4-carbon' ? '$2.00 / $10.00 / $0.10' : '$1.50 / $7.50 / $0.075';
+    const standard = slug === 'gemini-4-carbon' ? '$4.00 / $20.00 / $0.20' : '$3.00 / $15.00 / $0.15';
+    const source = 'https://ai.google.dev/gemini-api/docs/pricing';
+    return locale === 'zh'
+      ? `Google 为 ${slug} 提供邀请制 Contributor 档，token 价格为 Standard 的 5 折。每百万 token 的美元价格（输入 / 输出，含思考 token / 缓存）：Contributor 为 ${contributor}，对应 Standard 为 ${standard}。参与该档的提示和响应可能被 Google 用于改进产品。本页渠道价格保留现有 Standard/入门价。2026-12-16 核对。来源：${source}。`
+      : `Google offers an invite-only Contributor tier for ${slug} at 50% off Standard token rates. USD prices per 1M tokens (input / output including thinking tokens / cached): Contributor ${contributor}, compared with Standard ${standard}. Google may use prompts and responses in this tier to improve its products. Channel prices on this page retain the existing Standard/introductory rates. Checked 2026-12-16. Source: ${source}.`;
+  }
   if (slug === 'xing-xing4-1-preview') {
     const source = 'https://help.aliyun.com/zh/model-studio/model-pricing';
     return locale === 'zh'
