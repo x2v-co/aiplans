@@ -6,6 +6,7 @@ import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as catalog from '../src/lib/ai-vertical-catalog';
+import * as videoPricing from '../src/lib/video-output-sort';
 import * as aliases from '../src/lib/vertical-model-aliases';
 import type { AiCatalogItem } from '../src/lib/ai-vertical-catalog';
 import type { getVerticalModelCatalog } from '../src/lib/vertical-models';
@@ -103,7 +104,7 @@ function loadServerModule<T>(file: string, stubs: Record<string, unknown>): T {
   return testModule.exports as T;
 }
 
-function serverFixture({ unavailable = false, benchmarkFailure = false, rows = [] as Record<string, unknown>[] } = {}) {
+function serverFixture({ unavailable = false, benchmarkFailure = false, prices = [] as Record<string, unknown>[], rows = [] as Record<string, unknown>[] } = {}) {
   let queries = 0;
   const benchmarkIds: number[] = [];
   const summaries = [{ benchmarkSlug: 'fixture', benchmarkName: 'Fixture', taskName: 'World', metricName: 'score', unit: null, value: 42, officialUrl: null }];
@@ -111,9 +112,11 @@ function serverFixture({ unavailable = false, benchmarkFailure = false, rows = [
     queries++;
     assert.match(parts.join('?').trim(), /^SELECT/);
     if (unavailable) throw new Error('DB unavailable');
+    if (parts.join('?').includes('FROM usage_prices')) return prices;
     return rows;
   }, { array: () => [] });
   const stubs = {
+    '@/lib/video-output-sort': videoPricing,
     '@/lib/db': { sql, TEXT_ARRAY: 1009, INT4_ARRAY: 1007 },
     '@/lib/ai-vertical-catalog': catalog,
     '@/lib/vertical-model-aliases': aliases,
@@ -231,5 +234,25 @@ test('voice and image detail identity and facts survive missing columns and stal
       await assert.rejects(fixture.getVerticalModelDetail(kind, 'unverified-db-only'), /NOT_FOUND/);
       assert.equal(fixture.queryCount(), queries);
     }
+  }
+});
+
+test('DB-only video prices prefer active video output rates regardless of row order', async () => {
+  const rate = { model_id: 300, price_kind: 'video_output_tokens', unit: 'per_1m_tokens', currency: 'USD', price: 12 };
+  const prices = [
+    { ...rate, unit: 'second', price_kind: 'video_second', price: 0.05 },
+    { ...rate, price_kind: 'input_tokens', price: 1 },
+    { ...rate, price_kind: 'text_output_tokens', price: 2 },
+    { ...rate, validThrough: '2000-01-01', price: 3 },
+    { ...rate, validFrom: '2999-01-01', price: 70 },
+    { ...rate, currency: null, price: 4 },
+    { ...rate, price: 17.5 }, rate,
+  ];
+  for (const order of [prices, [...prices].reverse()]) {
+    const fixture = serverFixture({ prices: order, rows: [{ id: 300, slug: 'db-only', name: 'DB model' }] });
+    const rows = await fixture.getVerticalModelCatalog('video-model');
+    const item = rows.find(row => row.slug === 'db-only')!;
+    assert.equal(item.billingUnit, 'per_1m_tokens');
+    assert.deepEqual(videoPricing.videoOutputQuote(item), { low: 12, high: 17.5, currency: 'USD' });
   }
 });

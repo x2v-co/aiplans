@@ -1,5 +1,5 @@
 import { VideoCatalogSort } from '@/components/video-catalog-sort';
-import { videoOutputQuote } from '@/lib/video-output-sort';
+import { videoOutputQuote, videoPriceForDisplay } from '@/lib/video-output-sort';
 import { auditedPrice } from '@/components/audited-catalog';
 import { CatalogProviderLogo } from '@/components/catalog-provider-logo';
 import { WorldModelCatalog } from '@/components/world-model-catalog';
@@ -240,14 +240,12 @@ function CatalogRows({ locale, kind, catalog }: { locale: string; kind: AiVertic
       </div>
     </div>
   );
+  const today = new Date().toISOString().slice(0, 10);
   const rows = catalog.map((item) => {
     const detailHref = detailHrefForItem(locale, kind, item);
     const benchmarkSummaries = benchmarkSummariesForItem(item);
-    const quote = videoOutputQuote(item);
-    const displayItem = quote ? {
-      ...item, pricePerUnit: quote.low, pricePerUnitHigh: quote.high,
-      billingUnit: 'per_1m_tokens' as const, currency: quote.currency,
-    } : item;
+    const quote = videoOutputQuote(item, today);
+    const displayItem = videoPriceForDisplay(item, quote);
     const price = kind === 'video-model' || kind === 'music-model' ? auditedPrice(displayItem, locale) : item.pricing;
     const content = (
       <div key={`${item.provider}-${item.name}`} className="group relative grid grid-cols-12 gap-3 border-b px-4 py-4 transition-colors last:border-b-0 hover:bg-blue-50/50 dark:hover:bg-blue-950/20">

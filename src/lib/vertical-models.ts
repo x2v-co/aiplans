@@ -1,3 +1,4 @@
+import { rateIsCurrent } from '@/lib/video-output-sort';
 import { sql, INT4_ARRAY, TEXT_ARRAY } from '@/lib/db';
 import { catalogForKind, type AiBenchmarkSummary, type AiCatalogItem, type AiCatalogKind, type AiCatalogModality, type AiCatalogStatus, type AiModelCategory } from '@/lib/ai-vertical-catalog';
 import { getVerticalProviderLogo } from '@/lib/vertical-provider-logos';
@@ -84,7 +85,10 @@ async function getBenchmarkSummaries(modelIds: number[]): Promise<Map<number, Ai
   return byModel;
 }
 
-interface DbUsagePriceRow { model_id: number; price: number; currency: string | null; unit: string; price_kind: string }
+interface DbUsagePriceRow {
+  model_id: number; price: number; currency: string | null; unit: string; price_kind: string;
+  validFrom: string | null; validThrough: string | null;
+}
 
 function dbBillingUnit(row: DbUsagePriceRow): AiCatalogItem['billingUnit'] | undefined {
   if (row.price_kind === 'video_second' || /second/i.test(row.unit)) return 'per_second';
@@ -93,18 +97,30 @@ function dbBillingUnit(row: DbUsagePriceRow): AiCatalogItem['billingUnit'] | und
 }
 
 /** Lowest/highest DB usage price per model, only for units the UI can render. */
-async function getDbPrices(modelIds: number[]): Promise<Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>> {
+async function getDbPrices(modelIds: number[], kind: AiCatalogKind): Promise<Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>> {
   const out = new Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>();
   if (modelIds.length === 0) return out;
   const rows = await sql<DbUsagePriceRow[]>`
-    SELECT model_id, price, currency, unit, price_kind FROM usage_prices
+    SELECT model_id, price, currency, unit, price_kind,
+      constraints_json->>'valid_from' AS "validFrom", constraints_json->>'valid_through' AS "validThrough"
+    FROM usage_prices
     WHERE model_id = ANY(${sql.array(modelIds, INT4_ARRAY)}) AND price IS NOT NULL AND price > 0 AND COALESCE(is_available, true)
   `;
+  const today = new Date().toISOString().slice(0, 10);
   for (const row of rows) {
-    const billingUnit = dbBillingUnit(row);
+    if (!rateIsCurrent(row, today) || !Number.isFinite(row.price)) continue;
+    const token = kind === 'video-model' && row.price_kind === 'video_output_tokens' && row.unit === 'per_1m_tokens';
+    const billingUnit = token ? 'per_1m_tokens' : dbBillingUnit(row);
     if (!billingUnit) continue;
-    const currency = row.currency ?? 'USD';
+    if (token && !row.currency?.trim()) continue;
+    const currency = row.currency?.trim().toUpperCase() || 'USD';
     const prev = out.get(row.model_id);
+    // Prefer a video output rate over a per-second rate regardless of query order.
+    // Keep currencies separate, with a deterministic choice for a single catalog row.
+    if (token && prev && (prev.billingUnit !== billingUnit || currency < prev.currency)) {
+      out.set(row.model_id, { low: row.price, high: row.price, currency, billingUnit });
+      continue;
+    }
     if (prev && (prev.billingUnit !== billingUnit || prev.currency !== currency)) continue;
     out.set(row.model_id, prev
       ? { ...prev, low: Math.min(prev.low, row.price), high: Math.max(prev.high, row.price) }
@@ -121,6 +137,12 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
   const priceFields: Partial<AiCatalogItem> = dbPrice
     ? { priceStatus: 'priced', billingUnit: dbPrice.billingUnit, pricePerUnit: dbPrice.low, currency: dbPrice.currency, ...(dbPrice.high > dbPrice.low ? { pricePerUnitHigh: dbPrice.high } : {}) }
     : { priceStatus: 'not-public', pricePerUnit: null };
+  if (dbPrice?.billingUnit === 'per_1m_tokens') {
+    priceFields.pricingUnit = dbPrice.billingUnit;
+    priceFields.usageRates = [...new Set([dbPrice.low, dbPrice.high])].map(price => ({
+      priceKind: 'video_output_tokens', unit: 'per_1m_tokens', price,
+    }));
+  }
   return {
     kind,
     slug: row.slug,
@@ -147,7 +169,7 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
   };
 }
 
-/** Audited rows own identity/pricing; DB-only video/music rows remain unpriced. */
+/** Audited rows own identity/pricing; DB-only video/music rows use available usage prices. */
 async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem[]> {
   const items = catalogForKind(kind);
   try {
@@ -190,7 +212,7 @@ async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem
         benchmarkSummaries: merged.length ? merged : item.benchmarkSummaries,
       };
     });
-    const dbPrices = await getDbPrices(extraRows.map((row) => row.id)).catch((error) => {
+    const dbPrices = await getDbPrices(extraRows.map((row) => row.id), kind).catch((error) => {
       console.warn(`getDbPrices(${kind}) failed`, error);
       return new Map<number, DbPrice>();
     });

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogForKind, type AiCatalogItem } from './ai-vertical-catalog';
-import { sortVideoRows, videoOutputQuote } from './video-output-sort';
+import { sortVideoRows, videoOutputQuote, videoPriceForDisplay } from './video-output-sort';
 
 const items = catalogForKind('video-model');
 const omni = items.find(i => i.slug === 'gemini-omni-1-1-flash')!;
@@ -31,4 +31,25 @@ test('sorts within currencies by minimum, retaining ties and unpriced rows in bo
   assert.deepEqual(sortVideoRows(rows, 'asc').map(r => r.id), [2, 6, 5, 1, 4, 0, 3]);
   assert.deepEqual(sortVideoRows(rows, 'desc').map(r => r.id), [6, 2, 1, 4, 5, 0, 3]);
   assert.deepEqual(sortVideoRows(rows, 'default').map(r => r.id), [0, 1, 2, 3, 4, 5, 6]);
+});
+
+test('dated video rates include both boundary days and never restore an inactive headline', () => {
+  const rate = {priceKind: 'video_output_tokens', unit: 'per_1m_tokens', price: 12};
+  const item = { ...omni, pricePerUnit: 12, pricePerUnitHigh: 99, usageRates: [
+    { ...rate, price: 1, validThrough: '2026-11-30' },
+    { ...rate, validFrom: '2026-12-01', validThrough: '2026-12-31' },
+    { ...rate, price: 99, validFrom: '2027-01-01' },
+    { ...rate, price: 2, validFrom: '2026-02-30' },
+  ] };
+  for (const day of ['2026-12-01','2026-12-31']) {
+    const current = videoOutputQuote(item, day);
+    assert.equal(current?.low, 12);
+    assert.equal(videoPriceForDisplay(item, current).pricePerUnitHigh, undefined);
+  }
+  assert.equal(videoOutputQuote(item, '2027-01-01')?.low, 99);
+  const expired = { ...item, usageRates: [item.usageRates[0]] };
+  const current = videoOutputQuote(expired, '2026-12-01');
+  assert.equal(current, null);
+  assert.equal(videoPriceForDisplay(expired, current).priceStatus, 'needs-verification');
+  assert.equal(videoPriceForDisplay(expired, current).pricePerUnit, null);
 });
