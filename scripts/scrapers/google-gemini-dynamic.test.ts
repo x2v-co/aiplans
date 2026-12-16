@@ -108,3 +108,10 @@ test('heading cleanup strips only the trailing icon ligature', () => {
   assert.equal(canonicalModel('Gemini 3.5 Transcribe Live link'), null);
   assert.equal(canonicalModel('Pricing for tools link'), null);
 });
+
+test('attached AI Studio anchor ligatures do not create Gemini model IDs',()=>{
+  for (const name of ['2.5 Flash-Lite','3 Flash Preview','3.5 Transcribe','3.8 Flash','4 Neon','4 Argon','4 Hydrogen','4 Carbon']) {
+    assert.equal(canonicalModel('Gemini '+name+'link'),canonicalModel('Gemini '+name));
+  }
+  assert.equal(cleanGoogleHeading('Gemini 4 Blink'),'Gemini 4 Blink');
+});

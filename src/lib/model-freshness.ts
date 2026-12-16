@@ -20,6 +20,8 @@ export function isPrimaryModelVariant(slug: string): boolean {
   const normalized = slug.toLowerCase();
   return normalized.length <= 80
     && !isGluedModelSlug(normalized)
+    // AI Studio anchor text leaked into some stored Gemini headings.
+    && !/^gemini-\d.*-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/.test(normalized)
     && !/(?:\(batch\)|:batch|-batch|\(free\)|:free|-free|\(exacto\)|:exacto|-exacto|-highspeed|-fast|-us)$/.test(normalized);
 }
 
