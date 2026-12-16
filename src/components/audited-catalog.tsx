@@ -19,6 +19,7 @@ export function auditedPrice(item: AiCatalogItem, locale: string): string {
   const range = item.pricePerUnitHigh == null ? '' : `–${money(item.pricePerUnitHigh)}`;
   const zh = locale === 'zh';
   const units: Partial<Record<NonNullable<AiCatalogItem['billingUnit']>, string>> = {
+    per_request: zh ? '次请求' : 'request',
     per_song: zh ? '首' : 'song',
     per_minute: zh ? '分钟' : 'minute',
     per_second: zh ? '秒' : 'second',
