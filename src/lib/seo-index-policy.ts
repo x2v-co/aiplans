@@ -39,6 +39,14 @@ export function isBatchVariantSlug(slug: string): boolean {
   return /(?:[-:]batch|-\(batch\))$/i.test(slug);
 }
 
+/** AI Studio anchor text (`link`) glued to known Gemini model suffixes.
+ * These stored rows duplicate real models. Keep their pages reachable, but
+ * exclude them from the model sitemap and mark them noindex, follow.
+ */
+export function isGeminiAnchorSlug(slug: string): boolean {
+  return /^gemini-.+-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/i.test(slug);
+}
+
 /** Canonical path segment for a model page. Batch variants are noindex and
  * keep a self canonical: noindex plus a canonical pointing at another
  * (also noindex) batch row would send Google mixed signals.
@@ -78,7 +86,8 @@ export function selectSeoModels<T extends SeoIndexFacts>(rows: T[], applyPolicy 
   return rows.filter(row => row.active && row.is_llm && row.available_api_count > 0)
     .slice(0, 2000)
     .filter(row => !isGluedModelSlug(row.slug) && (!applyPolicy
-      || (!isRouterAliasSlug(row.slug) && !isBatchVariantSlug(row.slug) && !isDuplicateModelSlug(row.slug)
+      || (!isRouterAliasSlug(row.slug) && !isBatchVariantSlug(row.slug) && !isGeminiAnchorSlug(row.slug)
+        && !isDuplicateModelSlug(row.slug)
         && !JUNK_MODEL_SLUGS.has(row.slug) && !isLowValueModel(row))));
 }
 
@@ -113,10 +122,10 @@ export function selectSeoComparisons<T extends SeoIndexFacts>(rows: T[], applyPo
 
 export function modelShouldIndex(row: SeoIndexFacts): boolean {
   // Duplicate rows keep their robots tag (they declare rel=canonical instead;
-  // noindex + a cross-page canonical sends mixed signals). Junk rows and batch
-  // variants are noindex.
+  // noindex + a cross-page canonical sends mixed signals). Junk rows, batch
+  // variants and Gemini anchor artifacts are noindex.
   return row.active && !isGluedModelSlug(row.slug) && !isRouterAliasSlug(row.slug)
-    && !isBatchVariantSlug(row.slug)
+    && !isBatchVariantSlug(row.slug) && !isGeminiAnchorSlug(row.slug)
     && !JUNK_MODEL_SLUGS.has(row.slug) && !isLowValueModel(row);
 }
 
