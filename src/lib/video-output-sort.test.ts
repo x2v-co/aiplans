@@ -68,3 +68,10 @@ test('each currency sorts independently and restoring default collapses the mode
   assert.deepEqual(expandVideoRows(rows, 'desc').map(r => r.id), ['mixed:CNY','cn','us','mixed:USD','seconds']);
   assert.deepEqual(expandVideoRows(rows, 'default').map(r => r.content), ['both','other','us','cn']);
 });
+
+test('video output sorting ends on the published UTC shutdown day', () => {
+  const item = { ...omni, shutdownDate: '2027-01-01' };
+  assert.equal(videoOutputQuote(item, '2026-12-31')?.low, 17.5);
+  assert.equal(videoOutputQuote(item, '2027-01-01'), null);
+  assert.equal(videoOutputQuote({ ...omni, status: 'discontinued' }), null);
+});

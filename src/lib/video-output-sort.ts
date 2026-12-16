@@ -16,9 +16,14 @@ export function rateIsCurrent(rate: { validFrom?: string | null; validThrough?: 
     && (rate.validThrough == null || (validDate(rate.validThrough) && today <= rate.validThrough));
 }
 
+export function isRetiredVideo(item: AiCatalogItem, today: string): boolean {
+  return item.kind === 'video-model' && (item.status === 'discontinued' || (item.shutdownDate != null && item.shutdownDate <= today));
+}
+
 export function videoOutputQuote(item: AiCatalogItem, today = new Date().toISOString().slice(0, 10)): VideoQuote | null {
   const currency = item.currency?.trim().toUpperCase();
   if (item.kind !== 'video-model' || item.priceStatus !== 'priced' || !currency) return null;
+  if (isRetiredVideo(item, today)) return null;
   if (item.videoOutputPrices?.length) return item.videoOutputPrices.length === 1 ? { ...item.videoOutputPrices[0] } : null;
   const rates = item.usageRates ?? [];
   const videoRates = rates.filter(r => r.priceKind === 'video_output_tokens' && r.unit === 'per_1m_tokens');

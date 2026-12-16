@@ -1,5 +1,5 @@
 import { VideoCatalogSort } from '@/components/video-catalog-sort';
-import { videoOutputQuote, videoPriceForDisplay } from '@/lib/video-output-sort';
+import { isRetiredVideo, videoOutputQuote, videoPriceForDisplay } from '@/lib/video-output-sort';
 import { auditedPrice } from '@/components/audited-catalog';
 import { CatalogProviderLogo } from '@/components/catalog-provider-logo';
 import { WorldModelCatalog } from '@/components/world-model-catalog';
@@ -245,9 +245,13 @@ function CatalogRows({ locale, kind, catalog }: { locale: string; kind: AiVertic
     const detailHref = detailHrefForItem(locale, kind, item);
     const benchmarkSummaries = benchmarkSummariesForItem(item);
     const quote = videoOutputQuote(item, today);
-    const multiple = item.videoOutputPrices && item.videoOutputPrices.length > 1;
+    const retired = isRetiredVideo(item, today);
+    const multiple = !retired
+      && item.videoOutputPrices && item.videoOutputPrices.length > 1;
     const displayItem = multiple ? item : videoPriceForDisplay(item, quote);
-    const price = kind === 'video-model' || kind === 'music-model' ? auditedPrice(displayItem, locale) : item.pricing;
+    const price = retired
+      ? (locale === 'zh' ? '已下线，无当前报价' : 'Retired · No current price')
+      : kind === 'video-model' || kind === 'music-model' ? auditedPrice(displayItem, locale) : item.pricing;
     const renderRow = (price: string) => (
       <div key={`${item.provider}-${item.name}`} className="group relative grid grid-cols-12 gap-3 border-b px-4 py-4 transition-colors last:border-b-0 hover:bg-blue-50/50 dark:hover:bg-blue-950/20">
         {detailHref && (

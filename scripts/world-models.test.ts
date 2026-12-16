@@ -6,6 +6,8 @@ import ts from 'typescript';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as catalog from '../src/lib/ai-vertical-catalog';
+import * as shutdown from '../src/lib/model-shutdown';
+import { loadQueryModule } from '../src/lib/test-helpers/query-module';
 import * as videoPricing from '../src/lib/video-output-sort';
 import * as aliases from '../src/lib/vertical-model-aliases';
 import type { AiCatalogItem } from '../src/lib/ai-vertical-catalog';
@@ -107,15 +109,20 @@ function loadServerModule<T>(file: string, stubs: Record<string, unknown>): T {
 function serverFixture({ unavailable = false, benchmarkFailure = false, prices = [] as Record<string, unknown>[], rows = [] as Record<string, unknown>[] } = {}) {
   let queries = 0;
   const benchmarkIds: number[] = [];
+  const usageQueries: string[] = [];
   const summaries = [{ benchmarkSlug: 'fixture', benchmarkName: 'Fixture', taskName: 'World', metricName: 'score', unit: null, value: 42, officialUrl: null }];
   const sql = Object.assign(async (parts: TemplateStringsArray) => {
     queries++;
     assert.match(parts.join('?').trim(), /^SELECT/);
     if (unavailable) throw new Error('DB unavailable');
-    if (parts.join('?').includes('FROM usage_prices')) return prices;
+    if (parts.join('?').includes('FROM usage_prices')) {
+      usageQueries.push(parts.join('?'));
+      return prices;
+    }
     return rows;
   }, { array: () => [] });
   const stubs = {
+    '@/lib/model-shutdown': shutdown,
     '@/lib/video-output-sort': videoPricing,
     '@/lib/db': { sql, TEXT_ARRAY: 1009, INT4_ARRAY: 1007 },
     '@/lib/ai-vertical-catalog': catalog,
@@ -130,7 +137,9 @@ function serverFixture({ unavailable = false, benchmarkFailure = false, prices =
     },
     '@/lib/vertical-benchmark-summaries': { verticalBenchmarkSummaryFallback: () => [] },
   };
-  const models = loadServerModule<{ getVerticalModelCatalog: typeof getVerticalModelCatalog }>('vertical-models', stubs);
+  const models = loadQueryModule(new URL('../src/lib/vertical-models.ts', import.meta.url), stubs) as {
+    getVerticalModelCatalog: typeof getVerticalModelCatalog;
+  };
   const detail = loadServerModule<{ getVerticalModelDetail: typeof getVerticalModelDetail }>('vertical-model-detail', {
     ...stubs,
     'next/navigation': { notFound: () => { throw new Error('NOT_FOUND'); } },
@@ -138,7 +147,7 @@ function serverFixture({ unavailable = false, benchmarkFailure = false, prices =
     '@/lib/model-usage-prices-query': { getModelUsagePrices: async () => [] },
     '@/lib/model-usage-prices': { availableUsagePrices },
   });
-  return { ...models, ...detail, benchmarkIds, summaries, queryCount: () => queries };
+  return { ...models, ...detail, usageQueries, benchmarkIds, summaries, queryCount: () => queries };
 }
 
 test('DB cannot change world order, membership, identity, specs or prices; slug enrichment is allowed', async () => {
@@ -270,4 +279,24 @@ test('DB-only video model keeps separate currency ranges and one default identit
     assert.deepEqual(ranges, [{ currency: 'CNY', low: 88, high: 95 }, { currency: 'USD', low: 12, high: 17.5 }]);
     assert.equal(videoPricing.videoOutputQuote(rows[0]), null);
   }
+});
+
+test('catalog prices keep planless rates but exclude superseded plans and retired models', async () => {
+  const fixture = serverFixture({ rows: [
+    { id: 301, slug: 'db-retired', shutdown_date: '2000-01-01' },
+    { id: 302, slug: 'db-live', shutdown_date: '2999-01-01' },
+    { id: 303, slug: 'gemini-omni-1-2-flash', shutdown_date: '2000-01-01' },
+  ], prices: [{ model_id: 302, currency: 'USD', price_kind: 'video_output_tokens', unit: 'per_1m_tokens', price: 12 }] });
+  const items = await fixture.getVerticalModelCatalog('video-model');
+  const query = fixture.usageQueries[0];
+  assert.match(query, /JOIN models m ON m.id = up.model_id/);
+  assert.match(query, /LEFT JOIN plans pl ON pl.id = up.plan_id/);
+  assert.match(query, /COALESCE\(pl.notes, ''\) NOT LIKE '%\[aiplans:superseded-by %'/);
+  assert.match(query, /m.shutdown_date IS NULL OR m.shutdown_date > \(now\(\) AT TIME ZONE 'UTC'\)::date/);
+  for (const slug of ['db-retired', 'gemini-omni-1-2-flash']) {
+    const item = items.find(i => i.slug === slug)!;
+    assert.equal(item.status, 'discontinued');
+    assert.equal(videoPricing.videoOutputQuote(item), null);
+  }
+  assert.equal(videoPricing.videoOutputQuote(items.find(i => i.slug === 'db-live')!)?.low, 12);
 });

@@ -1,3 +1,5 @@
+import { currentPlanCondition } from '@/lib/plan-lifecycle-query';
+import { shutdownDay, shutdownReached } from '@/lib/model-shutdown';
 import { rateIsCurrent } from '@/lib/video-output-sort';
 import { sql, INT4_ARRAY, TEXT_ARRAY } from '@/lib/db';
 import { catalogForKind, type AiBenchmarkSummary, type AiCatalogItem, type AiCatalogKind, type AiCatalogModality, type AiCatalogStatus, type AiModelCategory } from '@/lib/ai-vertical-catalog';
@@ -32,6 +34,7 @@ interface DbVerticalModelRow {
   capabilities: string[] | null;
   pricing_unit: string | null;
   open_source: boolean | null;
+  shutdown_date?: string | Date | null;
 }
 
 function confidenceFromDescription(description: string | null): AiCatalogItem['pricingConfidence'] {
@@ -103,10 +106,15 @@ async function getDbPrices(modelIds: number[], kind: AiCatalogKind) {
   const out = new Map<number, Map<string, DbPrice>>();
   if (modelIds.length === 0) return out;
   const rows = await sql<DbUsagePriceRow[]>`
-    SELECT model_id, price, currency, unit, price_kind,
-      constraints_json->>'valid_from' AS "validFrom", constraints_json->>'valid_through' AS "validThrough"
-    FROM usage_prices
-    WHERE model_id = ANY(${sql.array(modelIds, INT4_ARRAY)}) AND price IS NOT NULL AND price > 0 AND COALESCE(is_available, true)
+    SELECT up.model_id, up.price, up.currency, up.unit, up.price_kind,
+      up.constraints_json->>'valid_from' AS "validFrom", up.constraints_json->>'valid_through' AS "validThrough"
+    FROM usage_prices up
+    JOIN models m ON m.id = up.model_id
+    LEFT JOIN plans pl ON pl.id = up.plan_id
+    WHERE up.model_id = ANY(${sql.array(modelIds, INT4_ARRAY)})
+      AND up.price > 0 AND COALESCE(up.is_available, true)
+      AND ${currentPlanCondition('pl')}
+      AND (m.shutdown_date IS NULL OR m.shutdown_date > (now() AT TIME ZONE 'UTC')::date)
   `;
   const today = new Date().toISOString().slice(0, 10);
   for (const row of rows) {
@@ -135,7 +143,9 @@ async function getDbPrices(modelIds: number[], kind: AiCatalogKind) {
 
 function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchmarkSummaries: AiBenchmarkSummary[] = [], prices?: Map<string, DbPrice>): AiCatalogItem {
   const ranges = Array.from(prices?.values() ?? []).sort((a, b) => a.currency.localeCompare(b.currency, 'en'));
-  const dbPrice = ranges[0];
+  const shutdownDate = kind === 'video-model' ? shutdownDay(row.shutdown_date) : null;
+  const status = shutdownReached(shutdownDate) ? 'discontinued' : statusFromDescription(row.description, row.open_source);
+  const dbPrice = kind === 'video-model' && status === 'discontinued' ? undefined : ranges[0];
   const sourceUrls = sourcesFromDescription(row.description);
   const pricingConfidence = confidenceFromDescription(row.description);
   const priceFields: Partial<AiCatalogItem> = dbPrice
@@ -154,7 +164,8 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
     provider: row.provider_name ?? row.provider_slug ?? 'Unknown',
     providerSlug: row.provider_slug ?? undefined,
     providerLogoUrl: row.provider_logo_url ?? row.provider_logo ?? getVerticalProviderLogo(row.provider_slug),
-    status: statusFromDescription(row.description, row.open_source),
+    status,
+    ...(shutdownDate ? { shutdownDate } : {}),
     pricing: pricingConfidence === 'not-commercial' ? 'Research / self-hosted compute' : dbPrice ? 'Usage price from provider price table' : 'Price not publicly disclosed',
     unit: row.pricing_unit ?? 'unknown',
     pricingUnit: row.pricing_unit ?? 'unknown',
@@ -208,10 +219,12 @@ async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem
       const row = bySlug.get(item.slug!);
       const children = childRows.get(item.slug!) ?? [];
       if (!row && children.length === 0) return item;
+      const shutdownDate = kind === 'video-model' ? shutdownDay(row?.shutdown_date) : null;
       const own = row ? benchmarkSummaries.get(row.id) ?? [] : [];
       const merged = [...(own.length ? own : item.benchmarkSummaries ?? []), ...children.flatMap((child) => benchmarkSummaries.get(child.id) ?? [])];
       return {
         ...item,
+        ...(shutdownDate && shutdownReached(shutdownDate) ? { status: 'discontinued' as const, shutdownDate } : {}),
         providerLogoUrl: row?.provider_logo_url ?? row?.provider_logo ?? item.providerLogoUrl,
         benchmarkSummaries: merged.length ? merged : item.benchmarkSummaries,
       };
