@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { videoPriceForDisplay } from '@/lib/video-output-sort';
 import type { AiCatalogItem } from '@/lib/ai-vertical-catalog';
 import { labelNonLlmPriceKey } from '@/lib/non-llm-price-labels';
 import { formatCurrencyAmount } from '@/lib/currency';
@@ -12,6 +13,10 @@ export function auditedPrice(item: AiCatalogItem, locale: string): string {
   if (item.priceStatus === 'not-public') return locale === 'zh' ? '未公开价格' : 'Price not public';
   if (item.priceStatus !== 'priced') return locale === 'zh' ? '待核验' : 'Needs verification';
   if (['decision-model', 'embedding-model', 'rerank-model'].includes(item.kind)) return item.pricing;
+  if (item.kind === 'video-model' && item.videoOutputPrices && item.videoOutputPrices.length > 1) {
+    return item.videoOutputPrices.map(q =>
+      q.currency + ' ' + auditedPrice(videoPriceForDisplay(item, q), locale)).join(' · ');
+  }
   if (item.pricePerUnit == null) return '—';
   const money = (value: number) => formatCurrencyAmount(value.toLocaleString('en-US', {
     useGrouping: false, minimumFractionDigits: 2, maximumFractionDigits: 4,

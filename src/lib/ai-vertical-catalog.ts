@@ -82,6 +82,8 @@ export interface AiCatalogItem {
   billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song';
   pricePerUnit?: number | null;
   pricePerUnitHigh?: number;
+  /** Active video output ranges by currency when a single price cannot represent the model. */
+  videoOutputPrices?: { currency: string; low: number; high?: number }[];
   approximatePrice?: boolean;
   /** Source-backed output token rate; applies only at the stated video resolution. */
   videoTokensPerSecond?: number;
