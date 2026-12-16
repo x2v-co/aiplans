@@ -8,6 +8,7 @@ import { loadQueryModule } from './test-helpers/query-module';
 
 const slug = 'pixverse-v7';
 const source = 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md';
+const bailianSource = 'https://help.aliyun.com/zh/model-studio/model-pricing';
 const item = catalogForKind('video-model').find(entry => entry.slug === slug)!;
 
 test('PixVerse V7 uses official USD resolution rates, independently of the V6 Max CNY channel', () => {
@@ -30,10 +31,13 @@ test('PixVerse V7 uses official USD resolution rates, independently of the V6 Ma
     { priceKind: 'PixVerse V7 1080p', unit: 'second', price: 0.142, approximate: true },
     { priceKind: 'PixVerse V7 2K', unit: 'second', price: 0.267, approximate: true },
   ]);
-  assert.equal(item.lastVerified, '2026-12-15');
-  assert.equal(item.verifiedAt, '2026-12-15');
+  assert.equal(item.lastVerified, '2026-12-16');
+  assert.equal(item.verifiedAt, '2026-12-16');
   assert.equal(item.url, source);
-  assert.deepEqual(item.sourceUrls?.map(entry => [entry.publisher, entry.url]), [['PixVerse', source]]);
+  assert.deepEqual(item.sourceUrls?.map(entry => [entry.publisher, entry.url]), [
+    ['PixVerse', source],
+    ['Alibaba Cloud', bailianSource],
+  ]);
   assert.equal(item.deferredDbSeed, undefined);
   assert.equal(item.deferredDbSeedScript, undefined);
   const v6 = catalogForKind('video-model').find(entry => entry.slug === 'pixverse-v6-max')!;
@@ -77,7 +81,17 @@ test('both video detail routes render V7 rates and billing rules without any dat
     assert.ok(html.includes(source));
     assert.match(html, /2026-12-15/);
     assert.match(html, /225 Credits = USD 1/);
-    assert.doesNotMatch(html, /Alibaba|百炼|CNY|¥/);
+    assert.ok(html.includes(`href="${bailianSource}"`));
+    assert.match(html, /2026-12-16/);
+    for (const [resolution, price] of [['480P', '0.235'], ['720P', '0.469'], ['1080P', '0.939'], ['2K', '1.76']]) {
+      assert.ok(html.includes(`${resolution} ${price}`), `${locale}: Bailian ${resolution} ${price}`);
+      assert.ok(!html.includes(`$${price}`), `${locale}: CNY ${price} must not render as USD`);
+    }
+    for (const phrase of locale === 'zh'
+      ? ['百炼渠道人民币刊例', 'CNY 元/秒', '1.76；有声无声同价', '核对日期：2026-12-16']
+      : ['Alibaba Model Studio (Bailian) channel list prices', 'CNY yuan/second', '1.76. Same rate with or without output audio.', 'Verified 2026-12-16']) {
+      assert.ok(html.includes(phrase), `${locale}: ${phrase}`);
+    }
     for (const phrase of locale === 'zh'
       ? ['有声无声同价', '参考图和音频不加价', '8 / 16 / 32 / 60 Credits', '输出秒数 × 每秒 Credits', '计费输入视频秒数 + 输出秒数', '所有参考视频时长先相加', '统一向上取整', '不逐条取整']
       : ['same', 'reference images and audio add no charge', '8 / 16 / 32 / 60 Credits', 'output seconds × Credits per second', 'billable input video seconds + output seconds', 'Sum all reference video durations', 'round up once']) {

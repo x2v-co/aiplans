@@ -917,10 +917,13 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     modelCategory: 'video', inputModalities: ['text', 'image', 'video', 'audio'], outputModalities: ['video', 'audio'], access: ['api'],
     resolutionTier: '480p / 720p / 1080p / 2K',
     url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md',
-    sourceUrls: [{ label: 'PixVerse API pricing', url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md', publisher: 'PixVerse' }],
-    lastVerified: '2026-12-15', verifiedAt: '2026-12-15',
-    notes: '225 Credits = USD 1. USD rates are rounded references; calculate total Credits before converting and rounding USD. Text-to-video, image-to-video and reference-to-video without video input: output seconds × Credits per second. With reference video input: (billable input video seconds + output seconds) × Credits per second. Sum all reference video durations, then round up once to a whole second. Output audio on/off costs the same; reference images and audio add no charge. Source: https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md. Verified 2026-12-15.',
-    descriptionZh: 'PixVerse V7 官方 API：480p / 720p / 1080p / 2K 每秒分别为 8 / 16 / 32 / 60 Credits，约 US$0.036 / 0.071 / 0.142 / 0.267。有声无声同价，参考图和音频不加价。225 Credits = USD 1；美元为保留三位小数的参考价，应先计算总 Credits，再换算美元并保留三位小数。文生视频、图生视频及不含视频输入的参考生视频：输出秒数 × 每秒 Credits。含视频输入的参考生视频：（计费输入视频秒数 + 输出秒数）× 每秒 Credits；所有参考视频时长先相加，再统一向上取整到整秒，不逐条取整。来源：https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md。核验日期 2026-12-15。',
+    sourceUrls: [
+      { label: 'PixVerse API pricing', url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md', publisher: 'PixVerse' },
+      { label: 'Alibaba Model Studio (Bailian) CNY pricing', url: 'https://help.aliyun.com/zh/model-studio/model-pricing', publisher: 'Alibaba Cloud' },
+    ],
+    lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: '225 Credits = USD 1. USD rates are rounded references; calculate total Credits before converting and rounding USD. Text-to-video, image-to-video and reference-to-video without video input: output seconds × Credits per second. With reference video input: (billable input video seconds + output seconds) × Credits per second. Sum all reference video durations, then round up once to a whole second. Output audio on/off costs the same; reference images and audio add no charge. Source: https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md. Verified 2026-12-15. Alibaba Model Studio (Bailian) channel list prices (CNY yuan/second): 480P 0.235 / 720P 0.469 / 1080P 0.939 / 2K 1.76. Same rate with or without output audio. Source: https://help.aliyun.com/zh/model-studio/model-pricing. Verified 2026-12-16.',
+    descriptionZh: 'PixVerse V7 官方 API：480p / 720p / 1080p / 2K 每秒分别为 8 / 16 / 32 / 60 Credits，约 US$0.036 / 0.071 / 0.142 / 0.267。有声无声同价，参考图和音频不加价。225 Credits = USD 1；美元为保留三位小数的参考价，应先计算总 Credits，再换算美元并保留三位小数。文生视频、图生视频及不含视频输入的参考生视频：输出秒数 × 每秒 Credits。含视频输入的参考生视频：（计费输入视频秒数 + 输出秒数）× 每秒 Credits；所有参考视频时长先相加，再统一向上取整到整秒，不逐条取整。来源：https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md。核验日期 2026-12-15。百炼渠道人民币刊例（CNY 元/秒）：480P 0.235 / 720P 0.469 / 1080P 0.939 / 2K 1.76；有声无声同价。来源：https://help.aliyun.com/zh/model-studio/model-pricing。核对日期：2026-12-16。',
   },
   {
     kind: 'video-model', slug: 'bach-1-0-pro', name: 'BACH 1.0 Pro',
