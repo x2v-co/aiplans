@@ -1,0 +1,34 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { catalogForKind, type AiCatalogItem } from './ai-vertical-catalog';
+import { sortVideoRows, videoOutputQuote } from './video-output-sort';
+
+const items = catalogForKind('video-model');
+const omni = items.find(i => i.slug === 'gemini-omni-1-1-flash')!;
+const seedance = items.find(i => i.slug === 'seedance')!;
+const quote = (changes: Partial<AiCatalogItem>) => videoOutputQuote({ ...omni, ...changes });
+
+test('selects video output even when text output and input are cheaper', () => {
+  assert.equal(quote({ pricePerUnit: 9 })?.low, 17.5);
+  assert.equal(quote({ usageRates: omni.usageRates!.filter(r => r.priceKind !== 'video_output_tokens') }), null);
+  assert.equal(quote({ priceStatus: 'needs-verification' }), null);
+  assert.equal(quote({ currency: undefined }), null);
+  assert.deepEqual(videoOutputQuote(seedance), { currency: 'CNY', low: 46, high: 51 });
+});
+
+test('other units, unverified amounts and non-video output are not comparable', () => {
+  for (const patch of [
+    { billingUnit: 'per_second' }, { outputModalities: ['text'] }, { pricePerUnit: null },
+    { pricePerUnit: NaN }, { pricePerUnit: -1 }, { priceStatus: 'not-public' },
+  ] as Partial<AiCatalogItem>[]) assert.equal(videoOutputQuote({ ...seedance, ...patch }), null);
+});
+
+test('sorts within currencies by minimum, retaining ties and unpriced rows in both directions', () => {
+  const rows = [null, quote({}), videoOutputQuote(seedance), null, quote({}),
+    videoOutputQuote(items.find(i => i.slug === 'gemini-omni-1-2-flash')!),
+    videoOutputQuote({ ...seedance, pricePerUnit: 47, pricePerUnitHigh: 48 }),
+  ].map((quote, id) => ({ quote, id }));
+  assert.deepEqual(sortVideoRows(rows, 'asc').map(r => r.id), [2, 6, 5, 1, 4, 0, 3]);
+  assert.deepEqual(sortVideoRows(rows, 'desc').map(r => r.id), [6, 2, 1, 4, 5, 0, 3]);
+  assert.deepEqual(sortVideoRows(rows, 'default').map(r => r.id), [0, 1, 2, 3, 4, 5, 6]);
+});
