@@ -4,6 +4,7 @@ import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
 import { EMBEDDING_MODELS_1106 } from './catalog-2026-11-06-embeddings';
 import { QWEN_AUDIO_CATALOG } from './qwen-audio-2026-12-14';
 import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
+import { SONIOX_OMNIO } from './soniox-omnio';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -127,6 +128,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
   FISH_AUDIO_REALTIME1_MINI,
+  SONIOX_OMNIO,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
