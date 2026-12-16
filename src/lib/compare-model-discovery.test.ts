@@ -23,3 +23,10 @@ test('default selection uses recent vendors while preserving explicit shared com
   assert.deepEqual(defaultComparisonSlugs(products, [], ['old-1', 'old-2', 'old-3', 'old-4', 'old-5']), ['old-1','old-2','old-3','old-4']);
   assert.deepEqual(defaultComparisonSlugs(products, [], ['not-found', fresh.slug, fresh.slug]), [fresh.slug, newer.slug]);
 });
+
+test('stored Gemini anchor artifacts cannot become default comparisons',()=>{
+  const artifacts = ['gemini-2.5-flash-litelink','gemini-4-neonlink','gemini-3-flash-previewlink'].map(slug=>({...fresh,slug}));
+  const good = {...fresh,slug:'gemini-4-neon'};
+  assert.deepEqual(comparisonPickerProducts([...artifacts,good],''),[good]);
+  assert.deepEqual(defaultComparisonSlugs([...artifacts,good],artifacts.map(p=>p.slug),[]),[good.slug]);
+});
