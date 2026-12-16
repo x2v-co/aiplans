@@ -1,16 +1,16 @@
 'use client';
 
 import { Fragment, useState, type ReactNode } from 'react';
-import { sortVideoRows, type VideoQuote, type VideoSort } from '@/lib/video-output-sort';
+import { expandVideoRows, type VideoQuote, type VideoSort } from '@/lib/video-output-sort';
 
-type Row = { id: string; quote: VideoQuote | null; content: ReactNode };
+type Row = { id: string; quote: VideoQuote | null; content: ReactNode; variants?: { quote: VideoQuote; content: ReactNode }[] };
 
 export function VideoCatalogSort({ locale, header, rows }: {
   locale: string; header: ReactNode; rows: Row[];
 }) {
   const zh = locale === 'zh';
   const [sort, setSort] = useState<VideoSort>('default');
-  const sorted = sortVideoRows(rows, sort);
+  const sorted = expandVideoRows(rows, sort);
   return <>
     <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3 text-sm">
       <label htmlFor="video-output-sort" className="font-medium">

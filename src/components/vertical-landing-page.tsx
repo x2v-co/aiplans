@@ -245,9 +245,10 @@ function CatalogRows({ locale, kind, catalog }: { locale: string; kind: AiVertic
     const detailHref = detailHrefForItem(locale, kind, item);
     const benchmarkSummaries = benchmarkSummariesForItem(item);
     const quote = videoOutputQuote(item, today);
-    const displayItem = videoPriceForDisplay(item, quote);
+    const multiple = item.videoOutputPrices && item.videoOutputPrices.length > 1;
+    const displayItem = multiple ? item : videoPriceForDisplay(item, quote);
     const price = kind === 'video-model' || kind === 'music-model' ? auditedPrice(displayItem, locale) : item.pricing;
-    const content = (
+    const renderRow = (price: string) => (
       <div key={`${item.provider}-${item.name}`} className="group relative grid grid-cols-12 gap-3 border-b px-4 py-4 transition-colors last:border-b-0 hover:bg-blue-50/50 dark:hover:bg-blue-950/20">
         {detailHref && (
           <Link href={detailHref} className="absolute inset-0 z-0" aria-label={`${locale === 'zh' ? '查看详情' : 'View details'}: ${item.name}`} />
@@ -369,7 +370,10 @@ function CatalogRows({ locale, kind, catalog }: { locale: string; kind: AiVertic
         </div>
       </div>
     );
-    return { id: item.slug ?? `${item.provider}-${item.name}`, quote, content };
+    const variants = multiple ? item.videoOutputPrices?.map(rate => ({
+      quote: rate, content: renderRow(auditedPrice(videoPriceForDisplay(item, rate), locale)),
+    })) : undefined;
+    return { id: item.slug ?? `${item.provider}-${item.name}`, quote, content: renderRow(price), variants };
   });
   return kind === 'video-model'
     ? <VideoCatalogSort locale={locale} header={header} rows={rows} />

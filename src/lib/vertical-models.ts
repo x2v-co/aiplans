@@ -96,9 +96,11 @@ function dbBillingUnit(row: DbUsagePriceRow): AiCatalogItem['billingUnit'] | und
   return undefined;
 }
 
-/** Lowest/highest DB usage price per model, only for units the UI can render. */
-async function getDbPrices(modelIds: number[], kind: AiCatalogKind): Promise<Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>> {
-  const out = new Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>();
+type DbPrice = { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> };
+
+/** Keep one video token range per currency for each model. */
+async function getDbPrices(modelIds: number[], kind: AiCatalogKind) {
+  const out = new Map<number, Map<string, DbPrice>>();
   if (modelIds.length === 0) return out;
   const rows = await sql<DbUsagePriceRow[]>`
     SELECT model_id, price, currency, unit, price_kind,
@@ -114,24 +116,26 @@ async function getDbPrices(modelIds: number[], kind: AiCatalogKind): Promise<Map
     if (!billingUnit) continue;
     if (token && !row.currency?.trim()) continue;
     const currency = row.currency?.trim().toUpperCase() || 'USD';
-    const prev = out.get(row.model_id);
-    // Prefer a video output rate over a per-second rate regardless of query order.
-    // Keep currencies separate, with a deterministic choice for a single catalog row.
-    if (token && prev && (prev.billingUnit !== billingUnit || currency < prev.currency)) {
-      out.set(row.model_id, { low: row.price, high: row.price, currency, billingUnit });
-      continue;
+    let prices = out.get(row.model_id);
+    if (!prices) {
+      prices = new Map<string, DbPrice>();
+      out.set(row.model_id, prices);
     }
-    if (prev && (prev.billingUnit !== billingUnit || prev.currency !== currency)) continue;
-    out.set(row.model_id, prev
+    const first = prices.values().next().value;
+    // Token rates take precedence over per-second prices in either query order.
+    if (first && token && first.billingUnit !== billingUnit) prices.clear();
+    if (first && !token && (first.billingUnit !== billingUnit || first.currency !== currency)) continue;
+    const prev = prices.get(currency);
+    prices.set(currency, prev
       ? { ...prev, low: Math.min(prev.low, row.price), high: Math.max(prev.high, row.price) }
       : { low: row.price, high: row.price, currency, billingUnit });
   }
   return out;
 }
 
-type DbPrice = Awaited<ReturnType<typeof getDbPrices>> extends Map<number, infer V> ? V : never;
-
-function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchmarkSummaries: AiBenchmarkSummary[] = [], dbPrice?: DbPrice): AiCatalogItem {
+function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchmarkSummaries: AiBenchmarkSummary[] = [], prices?: Map<string, DbPrice>): AiCatalogItem {
+  const ranges = Array.from(prices?.values() ?? []).sort((a, b) => a.currency.localeCompare(b.currency, 'en'));
+  const dbPrice = ranges[0];
   const sourceUrls = sourcesFromDescription(row.description);
   const pricingConfidence = confidenceFromDescription(row.description);
   const priceFields: Partial<AiCatalogItem> = dbPrice
@@ -139,8 +143,8 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
     : { priceStatus: 'not-public', pricePerUnit: null };
   if (dbPrice?.billingUnit === 'per_1m_tokens') {
     priceFields.pricingUnit = dbPrice.billingUnit;
-    priceFields.usageRates = [...new Set([dbPrice.low, dbPrice.high])].map(price => ({
-      priceKind: 'video_output_tokens', unit: 'per_1m_tokens', price,
+    priceFields.videoOutputPrices = ranges.map(({ currency, low, high }) => ({
+      currency, low, high: high > low ? high : undefined,
     }));
   }
   return {
@@ -214,7 +218,7 @@ async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem
     });
     const dbPrices = await getDbPrices(extraRows.map((row) => row.id), kind).catch((error) => {
       console.warn(`getDbPrices(${kind}) failed`, error);
-      return new Map<number, DbPrice>();
+      return new Map<number, Map<string, DbPrice>>();
     });
     const extras = extraRows.map((row) => dbRowToCatalogItem(kind, row, benchmarkSummaries.get(row.id) ?? [], dbPrices.get(row.id)));
     return [...auditedItems, ...extras];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalogForKind, type AiCatalogItem } from './ai-vertical-catalog';
-import { sortVideoRows, videoOutputQuote, videoPriceForDisplay } from './video-output-sort';
+import { expandVideoRows, sortVideoRows, videoOutputQuote, videoPriceForDisplay } from './video-output-sort';
 
 const items = catalogForKind('video-model');
 const omni = items.find(i => i.slug === 'gemini-omni-1-1-flash')!;
@@ -52,4 +52,19 @@ test('dated video rates include both boundary days and never restore an inactive
   assert.equal(current, null);
   assert.equal(videoPriceForDisplay(expired, current).priceStatus, 'needs-verification');
   assert.equal(videoPriceForDisplay(expired, current).pricePerUnit, null);
+});
+
+test('each currency sorts independently and restoring default collapses the model', () => {
+  const rows = [
+    { id: 'mixed', content: 'both', quote: null, variants: [
+      { content: 'yuan', quote: { currency: 'CNY', low: 88 } },
+      { content: 'dollars', quote: { currency: 'USD', low: 12 } },
+    ] },
+    { id: 'seconds', content: 'other', quote: null },
+    { id: 'us', content: 'us', quote: { currency: 'USD', low: 15 } },
+    { id: 'cn', content: 'cn', quote: { currency: 'CNY', low: 50 } },
+  ];
+  assert.deepEqual(expandVideoRows(rows, 'asc').map(r => r.id), ['cn','mixed:CNY','mixed:USD','us','seconds']);
+  assert.deepEqual(expandVideoRows(rows, 'desc').map(r => r.id), ['mixed:CNY','cn','us','mixed:USD','seconds']);
+  assert.deepEqual(expandVideoRows(rows, 'default').map(r => r.content), ['both','other','us','cn']);
 });

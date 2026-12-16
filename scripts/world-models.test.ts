@@ -256,3 +256,18 @@ test('DB-only video prices prefer active video output rates regardless of row or
     assert.deepEqual(videoPricing.videoOutputQuote(item), { low: 12, high: 17.5, currency: 'USD' });
   }
 });
+
+test('DB-only video model keeps separate currency ranges and one default identity', async () => {
+  const usd = { model_id: 300, price_kind: 'video_output_tokens', unit: 'per_1m_tokens', currency: 'USD', price: 12 };
+  const cny = { ...usd, currency: 'CNY', price: 88 };
+  const prices = [usd, cny, { ...usd, price: 17.5 }, { ...cny, currency: ' cny ', price: 95 },
+    { ...usd, price: 1, validThrough: '2000-01-01' }, { ...cny, price: 99, validFrom: '2999-01-01' }];
+  for (const order of [prices, [...prices].reverse()]) {
+    const fixture = serverFixture({ prices: order, rows: [{ id: 300, slug: 'db-only', name: 'DB model' }] });
+    const rows = (await fixture.getVerticalModelCatalog('video-model')).filter(row => row.slug === 'db-only');
+    assert.equal(rows.length, 1);
+    const ranges = Array.from(rows[0].videoOutputPrices!, q => ({ ...q }));
+    assert.deepEqual(ranges, [{ currency: 'CNY', low: 88, high: 95 }, { currency: 'USD', low: 12, high: 17.5 }]);
+    assert.equal(videoPricing.videoOutputQuote(rows[0]), null);
+  }
+});

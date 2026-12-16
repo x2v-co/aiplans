@@ -2,7 +2,7 @@ import type { AiCatalogItem } from './ai-vertical-catalog';
 import { catalogBillingUnit } from './catalog-billing-unit';
 
 export type VideoSort = 'default' | 'asc' | 'desc';
-export type VideoQuote = { currency: string; low: number; high?: number };
+export type VideoQuote = NonNullable<AiCatalogItem['videoOutputPrices']>[number];
 
 function validPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0;
@@ -19,6 +19,7 @@ export function rateIsCurrent(rate: { validFrom?: string | null; validThrough?: 
 export function videoOutputQuote(item: AiCatalogItem, today = new Date().toISOString().slice(0, 10)): VideoQuote | null {
   const currency = item.currency?.trim().toUpperCase();
   if (item.kind !== 'video-model' || item.priceStatus !== 'priced' || !currency) return null;
+  if (item.videoOutputPrices?.length) return item.videoOutputPrices.length === 1 ? { ...item.videoOutputPrices[0] } : null;
   const rates = item.usageRates ?? [];
   const videoRates = rates.filter(r => r.priceKind === 'video_output_tokens' && r.unit === 'per_1m_tokens');
   const prices = videoRates.filter(r => rateIsCurrent(r, today))
@@ -37,6 +38,14 @@ export function videoOutputQuote(item: AiCatalogItem, today = new Date().toISOSt
   return { currency, low, high: high > low ? high : undefined };
 }
 
+export function expandVideoRows<T>(rows: { id: string; content: T; quote: VideoQuote | null;
+  variants?: { content: T; quote: VideoQuote }[] }[], sort: VideoSort) {
+  if (sort === 'default') return rows;
+  return sortVideoRows(rows.flatMap(row => row.variants
+    ? row.variants.map(v => ({ ...v, id: row.id + ':' + v.quote.currency }))
+    : [row]), sort);
+}
+
 export function sortVideoRows<T extends { quote: VideoQuote | null }>(rows: T[], sort: VideoSort): T[] {
   if (sort === 'default') return rows;
   return [...rows].sort(({ quote: a }, { quote: b }) => {
@@ -48,7 +57,7 @@ export function sortVideoRows<T extends { quote: VideoQuote | null }>(rows: T[],
 export function videoPriceForDisplay(item: AiCatalogItem, quote: VideoQuote | null): AiCatalogItem {
   if (item.kind !== 'video-model') return item;
   if (quote) return {
-    ...item, pricePerUnit: quote.low, pricePerUnitHigh: quote.high,
+    ...item, videoOutputPrices: undefined, pricePerUnit: quote.low, pricePerUnitHigh: quote.high,
     billingUnit: 'per_1m_tokens', currency: quote.currency,
   };
   if (item.priceStatus === 'priced' && catalogBillingUnit(item) === 'per_1m_tokens') {
