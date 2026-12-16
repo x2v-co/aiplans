@@ -111,8 +111,46 @@ test('Gemini 4 Argon explains deprecation, Carbon billing and migration options 
     assert.match(note, locale === 'zh' ? /gemini-4-neon 获得更快响应/ : /gemini-4-neon for faster responses/);
     assert.ok(note.includes('https://ai.google.dev/gemini-api/docs/deprecations'));
     assert.doesNotMatch(note, /\$|¥/);
-    for (const slug of ['gemini-4-carbon', 'gemini-4-neon', 'gemini-4-hydrogen']) {
+    assert.equal(billingRedirectNote('gemini-4-hydrogen', locale), null);
+  }
+});
+
+test('Gemini 4 Carbon and Neon explain invite-only Contributor rates in both locales', () => {
+  for (const [slug, contributor, standard] of [
+    ['gemini-4-carbon', ['$2.00', '$10.00', '$0.10'], ['$4.00', '$20.00', '$0.20']],
+    ['gemini-4-neon', ['$1.50', '$7.50', '$0.075'], ['$3.00', '$15.00', '$0.15']],
+  ] as const) {
+    for (const locale of ['zh', 'en']) {
+      const note = billingRedirectNote(slug, locale)!;
+      assert.ok(note.includes(slug));
+      assert.match(note, locale === 'zh' ? /邀请制 Contributor 档/ : /invite-only Contributor tier/);
+      assert.match(note, locale === 'zh' ? /Standard 的 5 折/ : /50% off Standard token rates/);
+      assert.match(note, locale === 'zh'
+        ? /每百万 token 的美元价格（输入 \/ 输出，含思考 token \/ 缓存）/
+        : /USD prices per 1M tokens \(input \/ output including thinking tokens \/ cached\)/);
+      assert.ok(note.includes(`Contributor${locale === 'zh' ? ' 为' : ''} ${contributor.join(' / ')}`));
+      assert.ok(note.includes(`Standard${locale === 'zh' ? ' 为' : ''} ${standard.join(' / ')}`));
+      assert.deepEqual(note.match(/\$\d+\.\d+/g), [...contributor, ...standard]);
+      assert.match(note, locale === 'zh'
+        ? /提示和响应可能被 Google 用于改进产品/
+        : /Google may use prompts and responses in this tier to improve its products/);
+      assert.match(note, locale === 'zh'
+        ? /本页渠道价格保留现有 Standard\/入门价/
+        : /Channel prices on this page retain the existing Standard\/introductory rates/);
+      assert.ok(note.includes('https://ai.google.dev/gemini-api/docs/pricing'));
+      assert.deepEqual(note.match(/\d{4}-\d{2}-\d{2}/g), ['2026-12-16']);
+    }
+  }
+});
+
+test('Contributor notes only apply to the exact Carbon and Neon slugs', () => {
+  for (const locale of ['zh', 'en']) {
+    for (const slug of ['gemini-4-hydrogen', 'gemini-4-carbon-preview', 'gemini-4-neon-preview',
+      'google-gemini-gemini-4-carbon-batch', 'google-gemini-gemini-4-neon-batch', 'gpt-5']) {
       assert.equal(billingRedirectNote(slug, locale), null);
+    }
+    for (const slug of ['gemini-4-argon', 'gemini-2.5-pro', 'gemini-3.7-flash', 'xing-xing4-1-preview']) {
+      assert.doesNotMatch(billingRedirectNote(slug, locale)!, /Contributor/);
     }
   }
 });
