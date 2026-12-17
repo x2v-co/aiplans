@@ -93,7 +93,7 @@ export function ModelsCatalogGrid({
             </dl>
 
             {hasBadges && (
-              <div className="mt-4 flex flex-wrap gap-1.5 text-xs [&_span]:rounded-md [&_span]:px-2 [&_span]:py-0.5 [&_span]:font-medium">
+              <div className="mt-4 flex flex-wrap gap-1.5 text-xs [&>span:not(.rounded-full)]:rounded-md [&>span]:px-2 [&>span]:py-0.5 [&>span]:font-medium">
                 {Boolean(flags & MODEL_FLAG_GLOBAL) && (
                   <span className="bg-secondary text-secondary-foreground">Global</span>
                 )}

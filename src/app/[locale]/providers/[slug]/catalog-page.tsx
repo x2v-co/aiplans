@@ -1,5 +1,4 @@
 import { PlanLimitedTimeOfferMark } from '@/components/plan-limited-time-offer';
-import { isDuplicateModelSlug } from '@/lib/duplicate-model-slugs';
 import { isMalformedOrJunkModelSlug } from '@/lib/seo-index-policy';
 import { derivePlanRegions, chinaAccessMark, formatAvailableIn } from '@/lib/supported-regions';
 import { getPlansByProvider } from '@/lib/provider-plans-query';
@@ -119,9 +118,10 @@ export default async function ProviderPage({
   }
 
   const { provider, models: rawModels, plans, comparisons } = data;
-  const models = rawModels.filter(
-    (model) => !isMalformedOrJunkModelSlug(model.slug) && !isDuplicateModelSlug(model.slug),
-  );
+  // Filter scraper artifacts (Gemini *link, glued slugs, junk rows), but keep
+  // unmerged duplicate rows so provider-specific channel prices remain visible
+  // until DB rows are merged (see duplicate-model-slugs.ts).
+  const models = rawModels.filter((model) => !isMalformedOrJunkModelSlug(model.slug));
   const searchProfile = providerSearchProfile(providerSlug, provider.name, locale === 'zh' ? 'zh' : 'en');
   const now = new Date();
   const [rawApiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
@@ -130,9 +130,7 @@ export default async function ProviderPage({
     getVerifiedQuotaEstimates(plans.map(plan => plan.slug)),
     getCachedWhitelistProviderPairsForProvider(providerSlug, 6),
   ]);
-  const apiModels = rawApiModels.filter(
-    (model) => !isMalformedOrJunkModelSlug(model.slug) && !isDuplicateModelSlug(model.slug),
-  );
+  const apiModels = rawApiModels.filter((model) => !isMalformedOrJunkModelSlug(model.slug));
   const providerCoupons = couponByProvider[providerSlug] ?? [];
   const guideSlug = guideForProviderSlug(providerSlug);
   const claimIssueUrl = `https://github.com/x2v-co/aiplans/issues/new?template=provider-listing.yml&title=${encodeURIComponent(`Provider listing: ${provider.name}`)}&provider_name=${encodeURIComponent(provider.name)}&website_url=${encodeURIComponent(provider.website || provider.pricing_url || '')}`;

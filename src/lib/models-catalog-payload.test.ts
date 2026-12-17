@@ -97,6 +97,21 @@ test('directory slug filters drop batch, router-alias, Gemini *link, glued, and 
   assert.equal(isCatalogDirectoryModelSlug('~moonshotai-kimi-latest'), false);
   assert.equal(isCatalogDirectoryModelSlug('gemini-4-carbonlink'), false);
   assert.equal(isCatalogDirectoryModelSlug('glm-5glm-5.1'), false);
+
+  // Duplicate rows drop when their canonical target is present (top-level or merged member),
+  // but stay visible if the canonical target is absent from the loaded set.
+  assert.equal(
+    isCatalogDirectoryModelSlug('openai-gpt-5-4', new Set(['gpt-5.4', 'openai-gpt-5-4'])),
+    false,
+  );
+  assert.equal(
+    isCatalogDirectoryModelSlug('openai-gpt-4-1-mini', new Set(['openai-gpt-4-1-mini'])),
+    true,
+  );
+  assert.equal(
+    isCatalogDirectoryModelSlug('openai-gpt-4-1-mini', new Set(['gpt-4.1', 'gpt-4.1-mini', 'openai-gpt-4-1-mini'])),
+    false,
+  );
 });
 
 test('buildModelsCatalogPayload deduplicates providers, strips link tags, and keeps 450-model RSC+HTML under 550 KB', () => {

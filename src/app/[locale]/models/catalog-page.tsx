@@ -53,10 +53,16 @@ export default async function ModelsCatalogPage({
   const isZh = locale === 'zh';
   const now = new Date();
   const promoParam = (await searchParams)?.promo;
-  const loaded = (await getGroupedProducts('llm', undefined, now))
+  const rawProducts = await getGroupedProducts('llm', undefined, now);
+  const presentSlugs = new Set(
+    rawProducts
+      .filter((model) => model.versions.length > 0 || model.benchmark_arena_elo != null)
+      .flatMap((model) => [model.slug, ...(model.memberSlugs ?? [])]),
+  );
+  const loaded = rawProducts
     .filter(
       (model) =>
-        isCatalogDirectoryModelSlug(model.slug) &&
+        isCatalogDirectoryModelSlug(model.slug, presentSlugs) &&
         (model.versions.length > 0 || model.benchmark_arena_elo != null),
     )
     .sort((a, b) => {

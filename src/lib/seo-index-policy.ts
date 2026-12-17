@@ -58,12 +58,20 @@ export function isMalformedOrJunkModelSlug(slug: string | null | undefined): boo
 
 /** True when a model slug belongs in the general `/models` browse directory:
  * excludes malformed/junk slugs, OpenRouter `~` aliases, `-batch` variants, and
- * non-canonical duplicate rows so directory internal links target canonical,
- * indexable model pages.
+ * non-canonical duplicate rows (provided the canonical target is present in the
+ * directory, when `presentSlugs` is supplied) so internal links target canonical,
+ * indexable model pages without hiding unmerged standalone models.
  */
-export function isCatalogDirectoryModelSlug(slug: string | null | undefined): boolean {
+export function isCatalogDirectoryModelSlug(
+  slug: string | null | undefined,
+  presentSlugs?: ReadonlySet<string>,
+): boolean {
   if (!slug || isMalformedOrJunkModelSlug(slug)) return false;
-  return !isRouterAliasSlug(slug) && !isBatchVariantSlug(slug) && !isDuplicateModelSlug(slug);
+  if (isRouterAliasSlug(slug) || isBatchVariantSlug(slug)) return false;
+  if (isDuplicateModelSlug(slug)) {
+    return presentSlugs ? !presentSlugs.has(canonicalModelSlug(slug)) : false;
+  }
+  return true;
 }
 
 /** Canonical path segment for a model page. Batch variants are noindex and
