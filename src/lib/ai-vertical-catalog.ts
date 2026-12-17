@@ -4,6 +4,7 @@ import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
 import { EMBEDDING_MODELS_1106 } from './catalog-2026-11-06-embeddings';
 import { QWEN_AUDIO_CATALOG } from './qwen-audio-2026-12-14';
 import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
+import { PERPLEXITY_GUARDIAN_1_DECIDER } from './perplexity-guardian-1-decider';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -135,6 +136,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...CATALOG_1113,
   ...IMAGE_MODEL_CATALOG,
   ...PERPLEXITY_DECIDER_CATALOG,
+  PERPLEXITY_GUARDIAN_1_DECIDER,
   ...DECISION_MODELS_2026_11_03,
   ...DECISION_MODELS_2026_11_05,
   ...DECISION_MODELS_2026_11_12,

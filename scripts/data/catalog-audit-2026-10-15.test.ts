@@ -122,7 +122,7 @@ test('only audited video/music values are numeric; range and approximation are e
 
 test('decision models distinguish free output from unknown task prices in en/zh', () => {
   const items = catalogForKind('decision-model');
-  assert.equal(items.length, 25); // 23 existing + Liquid d1.3 / d1.3-ultra
+  assert.equal(items.length, 26); // 23 existing + Liquid d1.3 / d1.3-ultra + Guardian 1 Decider
   assert.ok(!items.some(item => item.slug === 'decision-1'));
   for (const item of items) assert.equal(item.pricePer1MTasks, null);
   const snap = items.find(i => i.slug === 'subq-snap')!;
@@ -181,6 +181,7 @@ test('audited entries have factual modalities and the static audit passes withou
     'liquid-d1-3': ['text', 'image', 'audio'], 'liquid-d1-3-ultra': ['text', 'image', 'audio'],
     'morph-reflex': ['text', 'image'], 'gemini-decision-1': ['text', 'image', 'video', 'audio'],
     'perplexity-pplx-decider-v1-3': ['text', 'image'], 'perplexity-pplx-decider-flash-v1-3': ['text', 'image'],
+    'perplexity-guardian-1-decider': ['text', 'image'],
   };
   for (const item of catalogForKind('decision-model')) {
     assert.deepEqual(item.inputModalities, multimodal[item.slug!] ?? ['text'], item.slug);
