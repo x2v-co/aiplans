@@ -483,6 +483,10 @@
   },
   "nonLlmModels": {
     "Fish Audio Realtime1-Mini conversation": "Fish Audio Realtime1-Mini conversation",
+    "Hy Image 3.5 standard 1K": "Hy Image 3.5 standard 1K",
+    "Hy Image 3.5 standard 2K": "Hy Image 3.5 standard 2K",
+    "Hy Image 3.5 transparent 1K": "Hy Image 3.5 transparent 1K",
+    "Hy Image 3.5 transparent 2K": "Hy Image 3.5 transparent 2K",
     "conversation_hour": "conversation hour",
     "USD / conversation hour": "USD / conversation hour",
     "BACH 1.0 Pro 1080p": "BACH 1.0 Pro 1080p",
