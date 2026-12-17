@@ -9,6 +9,15 @@ import { PlaywrightScraper, PriceData } from './lib/playwright-scraper';
 
 const SILICONFLOW_PRICING_URL = 'https://siliconflow.cn/pricing';
 
+// Do not truncate tier/vendor/model to tier/vendor or merge tier prices
+// into standard quotes. Skip ambiguous paths until tier mapping is reviewed.
+export function siliconFlowPath(text: string): string | undefined {
+  const path = text.match(/[a-zA-Z][\w.-]+\/[a-zA-Z][\w.-]+/);
+  if (!path || path.index == null || text[path.index - 1] === '/'
+      || text[path.index + path[0].length] === '/') return undefined;
+  return path[0];
+}
+
 class SiliconFlowScraper extends PlaywrightScraper {
   getSourceName(): string {
     return 'SiliconFlow';
@@ -39,10 +48,8 @@ class SiliconFlowScraper extends PlaywrightScraper {
         if (!text) continue;
 
         // Extract model name - support Provider/Model format
-        const modelNameMatch = text.match(/([a-zA-Z][\w.-]+\/[a-zA-Z][\w.-]+)/);
-        if (!modelNameMatch) continue;
-
-        const modelName = modelNameMatch[1];
+        const modelName = siliconFlowPath(text);
+        if (!modelName) continue;
 
         // Extract prices - look for numbers in the row
         // Format: 输入 (元 / M tokens) and 输出 (元 / M tokens)
@@ -84,10 +91,8 @@ class SiliconFlowScraper extends PlaywrightScraper {
         if (!text) continue;
 
         // Support Provider/Model format
-        const modelNameMatch = text.match(/([a-zA-Z][\w.-]+\/[a-zA-Z][\w.-]+)/);
-        if (!modelNameMatch) continue;
-
-        const modelName = modelNameMatch[1];
+        const modelName = siliconFlowPath(text);
+        if (!modelName) continue;
 
         // Look for price patterns: 数字 followed by 元/M tokens context
         const priceMatches = [...text.matchAll(/([\d.]+)\s*(?:元)?/g)];
@@ -121,10 +126,8 @@ class SiliconFlowScraper extends PlaywrightScraper {
       const lines = pageContent.split('\n');
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
-        const modelMatch = line.match(/([a-zA-Z][\w.-]+\/[a-zA-Z][\w.-]+)/);
-        if (!modelMatch) continue;
-
-        const modelName = modelMatch[1];
+        const modelName = siliconFlowPath(line);
+        if (!modelName) continue;
         const contextLines = lines.slice(i, i + 3).join(' ');
 
         // Look for price patterns nearby
