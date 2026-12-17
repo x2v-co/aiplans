@@ -113,6 +113,30 @@ test('moonshot china chinese copy targets API price and subscription queries', (
   assert.doesNotMatch(en.title, /月之暗面 API/);
 });
 
+test('moonshot-global and volcengine overrides replace misleading no-plans fallback without price floors', () => {
+  const mgZh = buildProviderPricingCopy('Moonshot Global', [], 'zh', 2026, 'moonshot-global');
+  const mgEn = buildProviderPricingCopy('Moonshot Global', [], 'en', 2026, 'moonshot-global');
+  assert.match(mgZh.title, /Kimi国际站.*Moonshot Global/);
+  assert.match(mgZh.description, /Kimi K3.*会员订阅/);
+  assert.match(mgEn.title, /Kimi & Moonshot Global API Pricing/);
+  assert.match(mgEn.description, /Kimi K3/);
+  assert.doesNotMatch(
+    `${mgZh.title} ${mgZh.description} ${mgEn.title} ${mgEn.description}`,
+    /暂无已收录订阅套餐|No subscription plans are listed|最低|lowest|\$\d|CNY \d|起|\| aiplans\.dev/i,
+  );
+
+  const vcZh = buildProviderPricingCopy('火山引擎', [], 'zh', 2026, 'volcengine');
+  const vcEn = buildProviderPricingCopy('Volcengine', [], 'en', 2026, 'volcengine');
+  assert.match(vcZh.title, /火山方舟.*Coding \/ Agent Plan/);
+  assert.match(vcZh.description, /Doubao Seed.*Agent Plan/);
+  assert.match(vcEn.title, /Volcengine Ark.*Coding \/ Agent Plans/);
+  assert.doesNotMatch(vcEn.title, /豆包|火山/);
+  assert.doesNotMatch(
+    `${vcZh.title} ${vcZh.description} ${vcEn.title} ${vcEn.description}`,
+    /暂无已收录订阅套餐|No subscription plans are listed|最低|lowest|\$\d|CNY \d|¥\d|\| aiplans\.dev/i,
+  );
+});
+
 test('opencode go chinese metadata is a page-only override and does not claim an annual price', () => {
   const plans = [
     plan({ name: 'Go', price: 10 }),
