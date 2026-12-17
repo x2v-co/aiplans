@@ -116,3 +116,15 @@ test('recent comparison follows catalog additions and has no fixed flagship over
   ]);
   assert.deepEqual(result.map(x => x.product.slug), ['gpt-6.1-terra', 'minimax-m3.1']);
 });
+
+test('newly ingested namespaces cannot replace models in the comparison defaults', async () => {
+  const { selectLatestVendorModels } = await import('./flagship-models');
+  for (const [vendor, model] of [['deepseek-ai', 'deepseek-v4'], ['moonshotai', 'moonshotai-kimi-k3']]) {
+    const providers = {id: 1, name: vendor, slug: vendor, logo: ''};
+    const items = [
+      product({slug: vendor, providers, created_at: '2026-12-17'}),
+      product({slug: model, providers, created_at: '2026-12-16'}),
+    ];
+    assert.deepEqual(selectLatestVendorModels(items).map(x => x.product.slug), [model]);
+  }
+});

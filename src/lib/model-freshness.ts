@@ -1,3 +1,4 @@
+import { isBareModelNamespace } from './model-namespace';
 import { isGluedModelSlug } from './glued-model-slug';
 import { pickNewestPerSeries } from './model-series';
 
@@ -19,6 +20,7 @@ export function modelFreshnessTime(model: FreshModel): number {
 export function isPrimaryModelVariant(slug: string): boolean {
   const normalized = slug.toLowerCase();
   return normalized.length <= 80
+    && !isBareModelNamespace(normalized)
     && !isGluedModelSlug(normalized)
     // AI Studio anchor text leaked into some stored Gemini headings.
     && !/^gemini-\d.*-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/.test(normalized)
