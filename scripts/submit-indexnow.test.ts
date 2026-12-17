@@ -9,11 +9,13 @@ import {
 } from './submit-indexnow';
 import { CALCULATOR_SCENARIO_SLUGS } from '../src/lib/calculator-scenarios';
 import { PRICING_GUIDE_SLUGS } from '../src/lib/pricing-guides';
+import { STATIC_PATHS } from '../src/lib/sitemap-static-paths';
 import type { GroupedProduct } from '../src/lib/grouped-products';
 import type { ListedPlan } from '../src/lib/plans';
 
-test('RESEARCH_PATHS covers every pricing guide and calculator scenario in both en and zh', () => {
+test('RESEARCH_PATHS covers every pricing guide and calculator scenario in both en and zh, and every path is in STATIC_PATHS', () => {
   const pathSet = new Set<string>(RESEARCH_PATHS);
+  const sitemapPathSet = new Set<string>(STATIC_PATHS.map((entry) => entry.path));
 
   for (const locale of ['en', 'zh'] as const) {
     for (const slug of PRICING_GUIDE_SLUGS) {
@@ -24,6 +26,11 @@ test('RESEARCH_PATHS covers every pricing guide and calculator scenario in both 
     }
     assert.ok(pathSet.has(`/${locale}/quota-bench`), `Missing /${locale}/quota-bench`);
     assert.ok(pathSet.has(`/${locale}/calculator`), `Missing /${locale}/calculator`);
+  }
+
+  for (const localizedPath of RESEARCH_PATHS) {
+    const barePath = localizedPath.replace(/^\/(en|zh)(?=\/|$)/, '');
+    assert.ok(sitemapPathSet.has(barePath), `IndexNow path ${localizedPath} (${barePath}) missing from STATIC_PATHS`);
   }
 });
 

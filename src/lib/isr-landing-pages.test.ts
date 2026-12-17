@@ -6,7 +6,13 @@ import { readFileSync } from 'node:fs';
 // (Cache-Control: private, no-store) because they export neither revalidate
 // nor generateStaticParams under the dynamic [locale] segment. They are ISR now,
 // like the catalog pages, so they must not read anything request-specific.
-const PAGES = ['page.tsx', 'video-models/page.tsx', 'music-models/page.tsx'];
+const PAGES = [
+  'page.tsx',
+  'video-models/page.tsx',
+  'music-models/page.tsx',
+  'quota-bench/page.tsx',
+  'reports/api-price-index/page.tsx',
+];
 const read = (path: string) => readFileSync(new URL(`../app/[locale]/${path}`, import.meta.url), 'utf8');
 
 test('landing pages are ISR with a 5-minute revalidate', () => {
