@@ -47,6 +47,25 @@ export function isGeminiAnchorSlug(slug: string): boolean {
   return /^gemini-.+-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/i.test(slug);
 }
 
+/** Malformed scraper artifacts (glued names, Gemini `*link` anchor suffixes,
+ * and manually blocklisted junk slugs) that should not surface in directory or
+ * provider model listings.
+ */
+export function isMalformedOrJunkModelSlug(slug: string | null | undefined): boolean {
+  if (!slug) return true;
+  return isGluedModelSlug(slug) || isGeminiAnchorSlug(slug) || JUNK_MODEL_SLUGS.has(slug);
+}
+
+/** True when a model slug belongs in the general `/models` browse directory:
+ * excludes malformed/junk slugs, OpenRouter `~` aliases, `-batch` variants, and
+ * non-canonical duplicate rows so directory internal links target canonical,
+ * indexable model pages.
+ */
+export function isCatalogDirectoryModelSlug(slug: string | null | undefined): boolean {
+  if (!slug || isMalformedOrJunkModelSlug(slug)) return false;
+  return !isRouterAliasSlug(slug) && !isBatchVariantSlug(slug) && !isDuplicateModelSlug(slug);
+}
+
 /** Canonical path segment for a model page. Batch variants are noindex and
  * keep a self canonical: noindex plus a canonical pointing at another
  * (also noindex) batch row would send Google mixed signals.
@@ -86,9 +105,7 @@ export function selectSeoModels<T extends SeoIndexFacts>(rows: T[], applyPolicy 
   return rows.filter(row => row.active && row.is_llm && row.available_api_count > 0)
     .slice(0, 2000)
     .filter(row => !isGluedModelSlug(row.slug) && (!applyPolicy
-      || (!isRouterAliasSlug(row.slug) && !isBatchVariantSlug(row.slug) && !isGeminiAnchorSlug(row.slug)
-        && !isDuplicateModelSlug(row.slug)
-        && !JUNK_MODEL_SLUGS.has(row.slug) && !isLowValueModel(row))));
+      || (isCatalogDirectoryModelSlug(row.slug) && !isLowValueModel(row))));
 }
 
 /**

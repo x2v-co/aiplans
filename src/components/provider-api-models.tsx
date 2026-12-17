@@ -7,10 +7,18 @@ import type { ChannelPrice, GroupedProduct } from '@/lib/grouped-products';
 import { formatModelName } from '@/lib/model-names';
 import { LimitedTimeOfferMark } from '@/components/limited-time-offer';
 import { providerModelPath, formatProviderApiPrice } from '@/lib/provider-page';
+import { isMalformedOrJunkModelSlug } from '@/lib/seo-index-policy';
 
 export async function ProviderApiModels({ products, locale, now }: { products: GroupedProduct[]; locale: string; now: Date }) {
   const t = await getTranslations({ locale, namespace: 'providerPage' });
-  if (!products.length) return <p className="text-zinc-500">{t('noApiModels')}</p>;
+  const visibleRows = products
+    .filter((product) => !isMalformedOrJunkModelSlug(product.slug))
+    .flatMap((product) =>
+      product.versions
+        .filter((row) => !isMalformedOrJunkModelSlug(row.model_slug || product.slug))
+        .map((row) => ({ product, row })),
+    );
+  if (!visibleRows.length) return <p className="text-zinc-500">{t('noApiModels')}</p>;
   const price = (value: number | null | undefined, row: Pick<ChannelPrice, 'currency' | 'price_unit'>) =>
     formatProviderApiPrice(value, row.currency || 'USD', row.price_unit, locale);
   return (
@@ -23,7 +31,7 @@ export async function ProviderApiModels({ products, locale, now }: { products: G
           </tr>
         </thead>
         <tbody>
-          {products.flatMap(product => product.versions.map(row => (
+          {visibleRows.map(({ product, row }) => (
             <tr key={row.id} className="border-b last:border-0">
               <th scope="row" className="p-3 text-left font-medium">
                 <Link href={`/${locale}${providerModelPath(row.model_slug || product.slug, product.modelCategory)}`} className="text-blue-600 hover:underline">
@@ -50,7 +58,7 @@ export async function ProviderApiModels({ products, locale, now }: { products: G
               <td className="whitespace-nowrap p-3">{price(row.output_price_per_1m, row)}</td>
               <td className="whitespace-nowrap p-3">{price(row.cached_input_price_per_1m, row)}</td>
             </tr>
-          )))}
+          ))}
         </tbody>
       </table>
     </div>

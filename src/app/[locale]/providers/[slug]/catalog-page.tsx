@@ -1,4 +1,6 @@
 import { PlanLimitedTimeOfferMark } from '@/components/plan-limited-time-offer';
+import { isDuplicateModelSlug } from '@/lib/duplicate-model-slugs';
+import { isMalformedOrJunkModelSlug } from '@/lib/seo-index-policy';
 import { derivePlanRegions, chinaAccessMark, formatAvailableIn } from '@/lib/supported-regions';
 import { getPlansByProvider } from '@/lib/provider-plans-query';
 import { publicModelName } from '@/lib/public-catalog-copy';
@@ -116,15 +118,21 @@ export default async function ProviderPage({
     notFound();
   }
 
-  const { provider, models, plans, comparisons } = data;
+  const { provider, models: rawModels, plans, comparisons } = data;
+  const models = rawModels.filter(
+    (model) => !isMalformedOrJunkModelSlug(model.slug) && !isDuplicateModelSlug(model.slug),
+  );
   const searchProfile = providerSearchProfile(providerSlug, provider.name, locale === 'zh' ? 'zh' : 'en');
   const now = new Date();
-  const [apiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
+  const [rawApiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
     getGroupedProducts(null, provider.id, now),
     getTranslations({ locale, namespace: 'providerPage' }),
     getVerifiedQuotaEstimates(plans.map(plan => plan.slug)),
     getCachedWhitelistProviderPairsForProvider(providerSlug, 6),
   ]);
+  const apiModels = rawApiModels.filter(
+    (model) => !isMalformedOrJunkModelSlug(model.slug) && !isDuplicateModelSlug(model.slug),
+  );
   const providerCoupons = couponByProvider[providerSlug] ?? [];
   const guideSlug = guideForProviderSlug(providerSlug);
   const claimIssueUrl = `https://github.com/x2v-co/aiplans/issues/new?template=provider-listing.yml&title=${encodeURIComponent(`Provider listing: ${provider.name}`)}&provider_name=${encodeURIComponent(provider.name)}&website_url=${encodeURIComponent(provider.website || provider.pricing_url || '')}`;

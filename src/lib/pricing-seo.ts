@@ -95,6 +95,26 @@ const PROVIDER_SEO_OVERRIDES: Record<string, Partial<Record<Locale, PricingCopy>
       description: '对照月之暗面官方与各渠道的API计价，并区分Kimi会员订阅与按量API；币种、档位和核对日期在页内标明。',
     },
   },
+  'moonshot-global': {
+    zh: {
+      title: 'Kimi国际站（Moonshot Global）API价格与国内渠道对照',
+      description: '对照 Kimi K3、K2.5 等模型在 Moonshot Global 国际站（美元按量 API）与国内站、聚合渠道的输入输出及缓存计价；Kimi 会员订阅与国内人民币报价分开核对。',
+    },
+    en: {
+      title: 'Kimi & Moonshot Global API Pricing: K3, K2.5 & Channel Comparison',
+      description: 'Compare official Moonshot Global USD token rates for Kimi K3 and K2.5 across input, output and prompt caching alongside aggregator channels and Kimi subscription tiers.',
+    },
+  },
+  volcengine: {
+    zh: {
+      title: '火山方舟（豆包 Doubao）API价格与 Coding / Agent Plan 对照',
+      description: '对照火山引擎方舟豆包（Doubao Seed）、托管 DeepSeek 等模型的按量 API 计费，以及方舟 Coding Plan、Agent Plan 个人版档位与限时折扣规则；按量单价与套餐额度分开核对。',
+    },
+    en: {
+      title: 'Volcengine Ark (Doubao Seed) API Pricing & Coding / Agent Plans',
+      description: 'Compare Volcengine Ark metered API token rates for Doubao Seed and hosted DeepSeek models alongside Ark Coding Plan and Agent Plan subscription tiers and quota rules.',
+    },
+  },
   'minimax-china': {
     zh: {
       title: 'MiniMax国内Token Plan与M Plan对照',
