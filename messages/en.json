@@ -482,6 +482,9 @@
     "window": "Peak: 01:00–04:00 & 06:00–10:00 UTC Mon–Fri, excluding Chinese public holidays. All other times are off-peak, including weekends and Chinese public holidays all day (weekend make-up workdays stay off-peak)."
   },
   "nonLlmModels": {
+    "Soniox Omnio v1 connection": "Soniox Omnio v1 connection",
+    "connected_hour": "connected hour",
+    "USD / connected hour": "USD / connected hour",
     "Fish Audio Realtime1-Mini conversation": "Fish Audio Realtime1-Mini conversation",
     "conversation_hour": "conversation hour",
     "USD / conversation hour": "USD / conversation hour",
