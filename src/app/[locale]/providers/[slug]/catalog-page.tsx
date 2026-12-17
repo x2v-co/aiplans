@@ -309,8 +309,8 @@ export default async function ProviderPage({
             <ProviderOutboundLink url={provider.console_url} providerSlug={providerSlug} locale={locale} label={t('console')} channelType={provider.type} />
           </div>
           {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
-          {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           {providerSlug === 'perplexity' && <PerplexityHydra1FlashNote locale={locale} />}
+          {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>
 
