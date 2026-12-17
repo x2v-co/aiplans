@@ -44,6 +44,7 @@ export const STATIC_PATHS: StaticSitemapPath[] = [
     lastmod: DATA,
   })),
   { path: '/compare/plans', priority: 0.9, changefreq: 'daily', lastmod: DATA },
+  { path: '/quota-bench', priority: 0.85, changefreq: 'weekly', lastmod: DATA },
   { path: '/quota-changes', priority: 0.6, changefreq: 'daily', lastmod: DATA },
   { path: '/compare/models', priority: 0.8, changefreq: 'daily', lastmod: DATA },
   { path: '/compare/video-models', priority: 0.82, changefreq: 'weekly', lastmod: catalog(['video-model'], '2026-10-19') },
