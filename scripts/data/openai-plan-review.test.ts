@@ -115,3 +115,25 @@ test('December Free wording and tier-specific Pro table retain pricing and cance
   assert.throws(()=>parse(pro.replace('we canceled','we confirmed')),/allowance status/);
   assert.throws(()=>parseOpenAIReview({...fixture,free:free.replace('unlimited','limited'),pro}),/Free usage policy/);
 });
+
+test('weekly usage cells stay separate from tier names, prices and Ultrafast',()=>{
+  const table = [
+    ['Plan','Monthly price (USD)','Included weekly usage','Ultrafast'],
+    ['Pro 100','$100','Lowest','Not included'],
+    ['Pro 200','$200','More than Pro 100','GPT-6.2 Sol Work only'],
+    ['Pro 500','$500','Highest','Four models'],
+  ].map(row=>row.join('\n\t\n')).join('\n\n\n');
+  const parse = (body:string)=>parseOpenAIReview({...fixture,pro:[
+    'Compare Pro tiers','Shared weekly usage.',body,'For a detailed comparison see pricing.',
+    'New and existing Pro 200 subscribers get the same included allowance.',
+    'On Pro 200, we canceled the reduction announced in the September 29 email. Pro 200 stayed at $200 a month, and Plus usage was unchanged.',
+  ].join('\n\n')});
+  const row = parse(table).find(r=>r.slug==='chatgpt-pro-200')!;
+  assert.equal(row.price,200);
+  assert.deepEqual(row.features,['Shared weekly usage.','Included weekly usage: More than Pro 100','Ultrafast: GPT-6.2 Sol Work only']);
+  assert.throws(()=>parse(table.replace('$100','')),/weekly|price/);
+  assert.throws(()=>parse(table.replace('$200','$210')),/differs/);
+  assert.throws(()=>parse(table.replace('Pro 500','Pro 200')),/weekly/);
+  assert.throws(()=>parse(table.replace('USD','EUR')),/USD/);
+  assert.throws(()=>parse(table.replace('Four models','')),/weekly/);
+});

@@ -47,25 +47,46 @@ export function parseOpenAIReview(input: Record<OpenAIReviewSource, string>): Re
   requireMatch(source.plus,/not support annual billing/i,'Plus monthly-only billing');
   add('plus','chatgpt-plus','ChatGPT Plus',plusPrice,[plusFeatures], 'Monthly billing; API usage is separate. Limits and model availability vary.');
   requireMatch(source.pro,/Monthly price \(USD\)/i,'Pro USD price table');
+  // Preserve cell boundaries. Weekly usage can mention a different tier by name.
+  const weekly = source.pro.includes('Included weekly usage');
+  if (weekly) {
+    const body = excerpt(input.pro.replace(/\r/g,''),'Compare Pro tiers','For a detailed comparison');
+    const start = body.search(/\nPlan\s*\t/);
+    if (start < 1) throw new Error('Missing Pro weekly table');
+    const summary = body.slice(0,start).replace(/\s+/g,' ').trim();
+    const [header,...tiers] = body.slice(start).trim().split(/\n{2,}/).map(line=>line.split('\t').map(cell=>cell.trim()));
+    if (!summary || header.join('|') !== 'Plan|Monthly price (USD)|Included weekly usage|Ultrafast' || tiers.length !== 3)
+      throw new Error('Unexpected Pro weekly table');
+    tiers.forEach((cells,i)=>{
+      const tier = [100,200,500][i];
+      const [name,amount,usage,ultra] = cells;
+      if (cells.length !== 4 || name !== `Pro ${tier}` || !usage || !ultra || /[$\n]/.test(usage+ultra))
+        throw new Error(`Invalid Pro ${tier} weekly row`);
+      const price = money(requireMatch(amount,/^\$(\d+(?:\.\d{1,2})?)$/,`Pro ${tier} monthly price`)[1]);
+      add('pro',`chatgpt-pro-${tier}`,`ChatGPT Pro ${tier}`,price,[summary,`Included weekly usage: ${usage}`,`Ultrafast: ${ultra}`],'Monthly billing. Included allowances vary by model and tier; API billing is separate.');
+    });
+  }
   const modern = source.pro.includes('Pro plans All three monthly plans include');
-  const overview = modern
-    ? excerpt(source.pro,'Pro plans All three monthly plans include','Plan Monthly price (USD)')
-    : excerpt(source.pro,'Overview','Pro plans');
-  const table = modern ? source.pro.split('Plan Monthly price (USD) Ultrafast ')[1] : source.pro;
-  if (!table || !overview) throw new Error('Missing Pro pricing or features');
-  for (const tier of [100,200,500] as const) {
-    const row = modern
-      ? requireMatch(table,{
-          100: /^Pro 100 \$([\d.]+) (Not included) Pro 200 /,
-          200: / Pro 200 \$([\d.]+) (GPT-6\.2 Sol Work in ChatGPT, or GPT-6\.2 Sol in the separate Work tab or Codex) Pro 500 /,
-          500: / Pro 500 \$([\d.]+) (Includes GPT-6 Astra and GPT-6\.1 Sol) Pro 200 includes more usage/,
-        }[tier],`Pro ${tier} table row`)
-      : requireMatch(table,new RegExp(`Pro ${tier}\\s+\\$([\\d.]+)\\s+(Not included|Included)`, 'i'),`Pro ${tier} table row`);
-    const price = money(row[1]);
-    const features = [modern ? 'All three monthly plans include ' + overview : overview];
-    const ultra = row[2];
-    features.push(`Ultrafast: ${modern ? ultra : ultra.toLowerCase()}.`);
-    add('pro',`chatgpt-pro-${tier}`,`ChatGPT Pro ${tier}`,price,features,'Monthly billing. Included allowances vary by model and tier; API billing is separate.');
+  if (!weekly) {
+    const overview = modern
+      ? excerpt(source.pro,'Pro plans All three monthly plans include','Plan Monthly price (USD)')
+      : excerpt(source.pro,'Overview','Pro plans');
+    const table = modern ? source.pro.split('Plan Monthly price (USD) Ultrafast ')[1] : source.pro;
+    if (!table || !overview) throw new Error('Missing Pro pricing or features');
+    for (const tier of [100,200,500] as const) {
+      const row = modern
+        ? requireMatch(table,{
+            100: /^Pro 100 \$([\d.]+) (Not included) Pro 200 /,
+            200: / Pro 200 \$([\d.]+) (GPT-6\.2 Sol Work in ChatGPT, or GPT-6\.2 Sol in the separate Work tab or Codex) Pro 500 /,
+            500: / Pro 500 \$([\d.]+) (Includes GPT-6 Astra and GPT-6\.1 Sol) Pro 200 includes more usage/,
+          }[tier],`Pro ${tier} table row`)
+        : requireMatch(table,new RegExp(`Pro ${tier}\\s+\\$([\\d.]+)\\s+(Not included|Included)`, 'i'),`Pro ${tier} table row`);
+      const price = money(row[1]);
+      const features = [modern ? 'All three monthly plans include ' + overview : overview];
+      const ultra = row[2];
+      features.push(`Ultrafast: ${modern ? ultra : ultra.toLowerCase()}.`);
+      add('pro',`chatgpt-pro-${tier}`,`ChatGPT Pro ${tier}`,price,features,'Monthly billing. Included allowances vary by model and tier; API billing is separate.');
+    }
   }
   // The current Go Help page delegates prices to localized checkout, so this review
   // cannot quote one. The US $8 price is maintained by the 11-05 Intel seed from the
@@ -96,7 +117,7 @@ export function parseOpenAIReview(input: Record<OpenAIReviewSource, string>): Re
   } else {
     // 2026-11: the article dropped that section because the planned reduction was
     // canceled. Accept only that explicit statement; any other rewrite fails closed.
-    const canceled = modern
+    const canceled = weekly || modern
       ? requireMatch(source.pro,/New and existing Pro 200 subscribers get the same included allowance\..{0,300}?(On Pro 200, we canceled the reduction announced in the September 29 email\..{0,450}?Pro 200 stayed at \$(\d+) a month),/i,'Pro 200 allowance status')
       : requireMatch(source.pro,/What happens to my existing Pro 200 subscription\?\s*(The reduction announced in our September 29 email is canceled\..{0,600}?(?:stays|remains) at \$(\d+)\/month\.)/i,'existing Pro 200 allowance status (legacy section removed)');
     if (money(canceled[2]) !== pro200) throw new Error('OpenAI source changed: existing Pro 200 price differs from the Pro 200 table row');
