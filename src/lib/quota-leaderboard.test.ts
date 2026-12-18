@@ -47,14 +47,35 @@ test('legacy Cursor Ultra multiple uses the official $200 fee for the Cursor Mod
   assert.equal(week.feeUsdMonthly, 200);
   assert.ok(Math.abs(week.usd.mid - cursor.usd.mid / WEEKS_PER_MONTH) < 1e-9);
   assert.ok(Math.abs(feeMultiple(week)!.mid - feeMultiple(cursor)!.mid) < 1e-6);
-  assert.equal(rankLeaderboard('week', 'multiple').ranked.at(-1)?.id, 'cursor-legacy-week');
+  assert.equal(rankLeaderboard('week', 'multiple').ranked.at(-2)?.id, 'cursor-legacy-week');
   const byMultiple = rankLeaderboard('month', 'multiple');
-  assert.equal(byMultiple.ranked.at(-1)?.id, 'cursor-legacy-month');
+  assert.equal(byMultiple.ranked.at(-2)?.id, 'cursor-legacy-month');
   assert.deepEqual(byMultiple.unverified, []);
-  assert.equal(rankLeaderboard('month', 'multiple', QUOTA_LEADER_ROWS, 'asc').ranked[0].id, 'cursor-legacy-month');
+  assert.equal(rankLeaderboard('month', 'multiple', QUOTA_LEADER_ROWS, 'asc').ranked[1].id, 'cursor-legacy-month');
   const byUsd = rankLeaderboard('month', 'usd').ranked.map(row => row.id);
   assert.equal(byUsd[2], 'cursor-legacy-month');
-  assert.equal(rankLeaderboard('month', 'usd', QUOTA_LEADER_ROWS, 'asc').ranked[3].id, 'cursor-legacy-month');
+  assert.equal(rankLeaderboard('month', 'usd', QUOTA_LEADER_ROWS, 'asc').ranked[5].id, 'cursor-legacy-month');
+});
+
+test('Google AI Ultra (5x) publishes Neon and Carbon from Antigravity Gemini shared pool', () => {
+  const neonWeek = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-week-neon')!;
+  const neonMonth = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-month-neon')!;
+  const neon5h = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-5h-neon')!;
+  assert.equal(neonWeek.plan, 'Google AI Ultra (5x)');
+  assert.equal(neonWeek.feeUsdMonthly, 99.99);
+  assert.equal(neonWeek.usd.mid, 600);
+  assert.equal(neon5h.usd.mid, 150);
+  assert.equal(neonMonth.rough, true);
+  assert.equal(neonMonth.derivedFromWeek, true);
+  assert.equal(Math.round(neonMonth.usd.mid), 2610);
+  assert.equal(Math.round(feeMultiple(neonMonth)!.mid), 26);
+  const carbonWeek = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-week-carbon')!;
+  const carbonMonth = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-month-carbon')!;
+  const carbon5h = QUOTA_LEADER_ROWS.find(r => r.id === 'google-ai-ultra-5x-5h-carbon')!;
+  assert.equal(carbonWeek.usd.mid, 200);
+  assert.equal(carbon5h.usd.mid, 50);
+  assert.equal(Math.round(carbonMonth.usd.mid), 870);
+  assert.equal(Number(feeMultiple(carbonMonth)!.mid.toFixed(1)), 8.7);
 });
 
 test('one window is a single ranked list across workload mixes', () => {
@@ -64,8 +85,10 @@ test('one window is a single ranked list across workload mixes', () => {
     'claude-pro-month-output',
     'x-ultra-month',
     'codex-pro-month',
+    'google-ai-ultra-5x-month-neon',
     'volcengine-pro-month',
     'cursor-legacy-month',
+    'google-ai-ultra-5x-month-carbon',
   ]);
   assert.deepEqual([...new Set(month.ranked.map(row => row.mix))].sort(), ['agentic', 'input', 'mixed', 'output']);
   assert.equal(rankLeaderboard('week').ranked[0].id, 'claude-pro-week-agentic');
@@ -93,7 +116,9 @@ test('published windows change order between fee multiple and absolute value', (
     'x-ultra-month',
     'codex-pro-month',
     'cursor-legacy-month',
+    'google-ai-ultra-5x-month-neon',
     'claude-pro-month-agentic',
+    'google-ai-ultra-5x-month-carbon',
     'claude-pro-month-output',
     'volcengine-pro-month',
   ]);
@@ -103,14 +128,18 @@ test('published windows change order between fee multiple and absolute value', (
     'claude-pro-week-output',
     'x-ultra-week',
     'codex-pro-week',
+    'google-ai-ultra-5x-week-neon',
     'cursor-legacy-week',
+    'google-ai-ultra-5x-week-carbon',
   ]);
   assert.deepEqual(rankLeaderboard('week', 'usd').ranked.map(r => r.id), [
     'x-ultra-week',
     'codex-pro-week',
     'cursor-legacy-week',
+    'google-ai-ultra-5x-week-neon',
     'claude-pro-week-agentic',
     'volcengine-pro-week',
+    'google-ai-ultra-5x-week-carbon',
     'claude-pro-week-output',
   ]);
   assert.equal(leaderboardOrdersMatch('month'), false);
@@ -122,7 +151,7 @@ test('default direction is high to low and low to high reverses verified ranks',
   const asc = rankLeaderboard('month', 'multiple', QUOTA_LEADER_ROWS, 'asc').ranked.map(row => row.id);
   assert.equal(desc[0], 'claude-pro-month-agentic');
   assert.deepEqual(asc, [...desc].reverse());
-  assert.equal(asc[0], 'cursor-legacy-month');
+  assert.equal(asc[0], 'google-ai-ultra-5x-month-carbon');
   const weekUsdDesc = rankLeaderboard('week', 'usd').ranked.map(row => row.id);
   assert.deepEqual(rankLeaderboard('week', 'usd', QUOTA_LEADER_ROWS, 'asc').ranked.map(row => row.id), [...weekUsdDesc].reverse());
   const fiveDesc = rankLeaderboard('5h').ranked.map(row => row.id);
@@ -181,6 +210,8 @@ test('five-hour board always uses absolute value, including default sort', () =>
   const fixtures = [base, { ...base, id: 'larger-5h', usd: { low: 100, mid: 200, high: 300 } }];
   assert.deepEqual(rankLeaderboard('5h', 'multiple', fixtures).ranked.map(r => r.id), ['larger-5h', base.id]);
   assert.deepEqual(rankLeaderboard('5h').ranked.map(r => r.id), [
+    'google-ai-ultra-5x-5h-neon',
+    'google-ai-ultra-5x-5h-carbon',
     'claude-pro-5h-agentic',
     'volcengine-pro-5h',
     'claude-pro-5h-output',

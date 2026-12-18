@@ -1,5 +1,6 @@
 import bench from '../../public/reports/quota-bench-2026-10.json';
 import claude from '../../public/reports/claude-pro-opus55-2026-11-04.json';
+import googleUltra5x from '../../public/reports/google-ai-ultra-5x-gemini4-2026-12-18.json';
 import volcengineEvidence from '../../public/reports/volcengine-three-windows-2026-10-28.json';
 import volcengineValuation from '../../public/reports/volcengine-api-valuation-2026-11-05.json';
 
@@ -10,7 +11,7 @@ import volcengineValuation from '../../public/reports/volcengine-api-valuation-2
  * No new measurements: every number comes from an existing report or guide.
  */
 export const QUOTA_LEADERBOARD_PUBLISHED_AT = '2026-11-05';
-export const QUOTA_LEADERBOARD_UPDATED_AT = '2026-11-06'; // Legacy Ultra multiple uses the official $200 fee for the Cursor Models pool only.
+export const QUOTA_LEADERBOARD_UPDATED_AT = '2026-12-18'; // Added Google AI Ultra (5x) Antigravity Gemini pool (Neon & Carbon).
 
 /** Average weeks per month (52.14 / 12). Same factor as the Claude Pro report's weeklyMultiplier. */
 export const WEEKS_PER_MONTH = 4.35;
@@ -60,7 +61,24 @@ const volcengineRows: LeaderRow[] = (['5h', 'week', 'month'] as const).map(windo
   };
 });
 
+// Google AI Ultra (5x): Antigravity Gemini Models shared pool (gemini-4-neon & gemini-4-carbon, 2026-12-18).
+// 5h and weekly windows are natively measured via 64-bit float agy usage --json; monthly = weekly × 4.35 (rough).
+// Both models share one pool and capacities cannot be added.
+const googleUltra5xRows: LeaderRow[] = googleUltra5x.models.flatMap(entry => {
+  const short = entry.model === 'gemini-4-neon' ? 'neon' : 'carbon';
+  const modelLabel = `${entry.model} (Antigravity)`;
+  const w5h = entry.windows['5h'];
+  const wWeek = entry.windows.week;
+  const weekRange = range(wWeek.low, wWeek.high, wWeek.mid);
+  return [
+    { id: `google-ai-ultra-5x-5h-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: '5h' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: range(w5h.low, w5h.high, w5h.mid), rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
+    { id: `google-ai-ultra-5x-week-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'week' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: weekRange, rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
+    { id: `google-ai-ultra-5x-month-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'month' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: scale(weekRange, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
+  ];
+});
+
 export const QUOTA_LEADER_ROWS: LeaderRow[] = [
+  ...googleUltra5xRows,
   { id: 'x-ultra-week', plan: 'X Subscription Ultra', model: 'grok-4.7-medium (Cursor CLI)', window: 'week', mix: 'mixed', feeUsdMonthly: 200, usd: xUltraWeek, rough: false, tierVerified: true, date: '2026-11-05', confidence: 'low', anchor: '/guides/cursor-x-subscription-pricing' },
   { id: 'x-ultra-month', plan: 'X Subscription Ultra', model: 'grok-4.7-medium (Cursor CLI)', window: 'month', mix: 'mixed', feeUsdMonthly: 200, usd: scale(xUltraWeek, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: true, date: '2026-11-05', confidence: 'low', anchor: '/guides/cursor-x-subscription-pricing' },
   // Codex is measured weekly only; the monthly row is weekly × 4.35 (rough), per the boss on 2026-11-05.

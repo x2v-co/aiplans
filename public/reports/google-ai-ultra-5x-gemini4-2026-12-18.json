@@ -1,0 +1,537 @@
+{
+  "date": "2026-12-18",
+  "planSlug": "google-ai-ultra-5x",
+  "planName": "Google AI Ultra (5x)",
+  "planPriceUsdMonthly": 99.99,
+  "tierVerification": {
+    "source": "account_owner_confirmation",
+    "confirmedAt": "2026-12-18",
+    "priceUsdPerMonth": 99.99,
+    "note": "Account owner confirmed Google AI Ultra (5x) at $99.99/mo (not 20x $199.99/mo). Not independent billing verification."
+  },
+  "pool": {
+    "name": "Gemini Models",
+    "surface": "Google Antigravity CLI (agy v1.6.0)",
+    "sharedAcross": [
+      "gemini-4-neon",
+      "gemini-4-carbon",
+      "gemini-4-hydrogen",
+      "orchestrator-neon",
+      "orchestrator-carbon"
+    ],
+    "separatePoolNotMeasured": "Claude and GPT models (3p-weekly / 3p-5h stayed at 100% throughout)",
+    "fiveHourToWeeklyRatio": 0.25
+  },
+  "source": {
+    "kind": "x2v-first-party",
+    "label": "x2v 实测（2026-12-18，Antigravity CLI）",
+    "official": false
+  },
+  "pricing": {
+    "source": "https://ai.google.dev/gemini-api/docs/pricing",
+    "verifiedAt": "2026-12-16",
+    "variant": "standard",
+    "currency": "USD",
+    "unit": "per 1M tokens",
+    "models": {
+      "gemini-4-neon": {
+        "input": 3.0,
+        "output": 15.0,
+        "cacheRead": 0.15,
+        "thinkingCountsAsOutput": true
+      },
+      "gemini-4-carbon": {
+        "input": 4.0,
+        "output": 20.0,
+        "cacheRead": 0.2,
+        "thinkingCountsAsOutput": true
+      }
+    }
+  },
+  "models": [
+    {
+      "model": "gemini-4-neon",
+      "cliModel": "gemini-4-neon-medium",
+      "modelSlugs": [
+        "gemini-4-neon"
+      ],
+      "cleanCalls": 8,
+      "totalCalls": 8,
+      "sampleTokens": {
+        "freshInput": 132096,
+        "cacheRead": 115204,
+        "output": 14984,
+        "thinking": 13081
+      },
+      "sampleApiUsd": 0.638329,
+      "sampleDeltaWeekly": 0.00106389,
+      "sampleDelta5h": 0.00425547,
+      "windows": {
+        "5h": {
+          "low": 149.96,
+          "mid": 150.0,
+          "high": 150.04,
+          "native": true,
+          "rough": false
+        },
+        "week": {
+          "low": 599.75,
+          "mid": 600.0,
+          "high": 600.23,
+          "native": true,
+          "rough": false
+        },
+        "month": {
+          "low": 2608.91,
+          "mid": 2610.0,
+          "high": 2611.0,
+          "native": false,
+          "rough": true,
+          "weeklyMultiplier": 4.35
+        }
+      },
+      "feeMultiple": {
+        "low": 26.09,
+        "mid": 26.1,
+        "high": 26.11
+      }
+    },
+    {
+      "model": "gemini-4-carbon",
+      "cliModel": "gemini-4-carbon-medium",
+      "modelSlugs": [
+        "gemini-4-carbon"
+      ],
+      "cleanCalls": 6,
+      "totalCalls": 7,
+      "excludedCalls": 1,
+      "sampleTokensClean": {
+        "freshInput": 75623,
+        "cacheRead": 117233,
+        "output": 16276,
+        "thinking": 15260
+      },
+      "sampleApiUsdClean": 0.65146,
+      "sampleDeltaWeeklyClean": 0.00325729,
+      "sampleDelta5hClean": 0.0130291,
+      "allCallsAggregateWeeklyUsd": 197.06,
+      "allCallsAggregate5hUsd": 49.27,
+      "windows": {
+        "5h": {
+          "low": 49.27,
+          "mid": 50.0,
+          "high": 50.0,
+          "native": true,
+          "rough": false
+        },
+        "week": {
+          "low": 197.06,
+          "mid": 200.0,
+          "high": 200.01,
+          "native": true,
+          "rough": false
+        },
+        "month": {
+          "low": 857.21,
+          "mid": 870.0,
+          "high": 870.04,
+          "native": false,
+          "rough": true,
+          "weeklyMultiplier": 4.35
+        }
+      },
+      "feeMultiple": {
+        "low": 8.57,
+        "mid": 8.7,
+        "high": 8.7
+      }
+    }
+  ],
+  "findings": [
+    "5-hour and weekly meters track exact 64-bit floating-point fractions with an exact 4:1 ratio (5h = 25% of weekly).",
+    "Within each model, quota consumption is strictly proportional to public Standard API list price across fresh input, output (including thinking tokens), and implicit cache reads (1/20 of fresh input).",
+    "Inside the shared Gemini Models pool, gemini-4-neon yields 3.0x the API-list-price dollar value of gemini-4-carbon ($600/wk vs $200/wk; $150/5h vs $50/5h). Both models draw from the same pool and capacities cannot be added.",
+    "Antigravity CLI exposes a separate Claude/GPT pool (3p-weekly / 3p-5h) which was untouched and not measured in this run."
+  ],
+  "limitations": [
+    "Single Google AI Ultra (5x) account on one day; applies only to Ultra (5x) ($99.99/mo), not Ultra (20x) or Pro.",
+    "Monthly figure is weekly x 4.35 (rough projection); Google Antigravity does not publish a separate monthly quota window.",
+    "Applies only to the Gemini Models pool in Antigravity CLI; excludes the separate Claude/GPT pool, Gemini Web app, AI Studio credits, and Genie/Veo perks.",
+    "carbon-fresh-1 call 1 overlapped with a backgrounded controller turn (~0.000059 weekly delta); included in the conservative lower bound ($197.06/wk) while clean calls converge tightly on $200.00/wk."
+  ],
+  "batches": [
+    {
+      "batchId": "carbon-fresh-1",
+      "cliModel": "gemini-4-carbon-medium",
+      "model": "gemini-4-carbon",
+      "workload": "fresh-input",
+      "mode": "independent",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:29:09.693145+00:00",
+        "geminiWeeklyRemaining": 0.834658682346344,
+        "gemini5hRemaining": 0.8374454975128174,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:30:02.552163+00:00",
+        "geminiWeeklyRemaining": 0.8332343697547913,
+        "gemini5hRemaining": 0.8317482471466064
+      },
+      "batchDeltaWeekly": 0.0014243126,
+      "batchDelta5h": 0.0056972504,
+      "calls": [
+        {
+          "index": 1,
+          "status": "SUCCESS",
+          "durationSeconds": 10.45,
+          "freshInputTokens": 31888,
+          "cacheReadTokens": 0,
+          "outputTokens": 787,
+          "thinkingTokens": 783,
+          "apiUsd": 0.143292,
+          "deltaWeekly": 0.0007756948,
+          "delta5h": 0.0031027794,
+          "impliedWeeklyUsd": 184.73,
+          "implied5hUsd": 46.18,
+          "ratio5hToWeekly": 4.0,
+          "controllerOverlap": true
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 10.91,
+          "freshInputTokens": 31891,
+          "cacheReadTokens": 0,
+          "outputTokens": 108,
+          "thinkingTokens": 106,
+          "apiUsd": 0.129724,
+          "deltaWeekly": 0.0006486177,
+          "delta5h": 0.002594471,
+          "impliedWeeklyUsd": 200.0,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 4.0
+        }
+      ]
+    },
+    {
+      "batchId": "carbon-output-1",
+      "cliModel": "gemini-4-carbon-medium",
+      "model": "gemini-4-carbon",
+      "workload": "output-heavy",
+      "mode": "independent",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:32:14.689104+00:00",
+        "geminiWeeklyRemaining": 0.833082914352417,
+        "gemini5hRemaining": 0.8311424851417542,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:37:13.249469+00:00",
+        "geminiWeeklyRemaining": 0.832145094871521,
+        "gemini5hRemaining": 0.8273911476135254
+      },
+      "batchDeltaWeekly": 0.0009378195,
+      "batchDelta5h": 0.0037513375,
+      "calls": [
+        {
+          "index": 1,
+          "status": "ERROR_RC_3",
+          "durationSeconds": 182.33,
+          "excluded": true,
+          "excludeReason": "print_timeout_180s",
+          "deltaWeekly": 5.46575e-05,
+          "delta5h": 0.000218451
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 88.98,
+          "freshInputTokens": 2217,
+          "cacheReadTokens": 24881,
+          "outputTokens": 8140,
+          "thinkingTokens": 7316,
+          "apiUsd": 0.176644,
+          "deltaWeekly": 0.000883162,
+          "delta5h": 0.0035328865,
+          "impliedWeeklyUsd": 200.01,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 4.0003
+        }
+      ]
+    },
+    {
+      "batchId": "carbon-cache-1",
+      "cliModel": "gemini-4-carbon-medium",
+      "model": "gemini-4-carbon",
+      "workload": "cache-read-multiturn",
+      "mode": "multiturn",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:37:18.213698+00:00",
+        "geminiWeeklyRemaining": 0.832145094871521,
+        "gemini5hRemaining": 0.8273911476135254,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:40:19.365803+00:00",
+        "geminiWeeklyRemaining": 0.8304196000099182,
+        "gemini5hRemaining": 0.8204894065856934
+      },
+      "batchDeltaWeekly": 0.0017254949,
+      "batchDelta5h": 0.006901741,
+      "calls": [
+        {
+          "index": 1,
+          "status": "SUCCESS",
+          "durationSeconds": 7.32,
+          "freshInputTokens": 31888,
+          "cacheReadTokens": 0,
+          "outputTokens": 142,
+          "thinkingTokens": 140,
+          "apiUsd": 0.130392,
+          "deltaWeekly": 0.0006519556,
+          "delta5h": 0.0026078224,
+          "impliedWeeklyUsd": 200.0,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 4.0
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 41.69,
+          "freshInputTokens": 2419,
+          "cacheReadTokens": 29841,
+          "outputTokens": 37,
+          "thinkingTokens": 33,
+          "apiUsd": 0.016384,
+          "deltaWeekly": 8.19564e-05,
+          "delta5h": 0.0003277063,
+          "impliedWeeklyUsd": 199.91,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 3.9985
+        },
+        {
+          "index": 3,
+          "status": "SUCCESS",
+          "durationSeconds": 112.52,
+          "freshInputTokens": 2313,
+          "cacheReadTokens": 30213,
+          "outputTokens": 4441,
+          "thinkingTokens": 4437,
+          "apiUsd": 0.104115,
+          "deltaWeekly": 0.000520587,
+          "delta5h": 0.0020822883,
+          "impliedWeeklyUsd": 199.99,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 3.9999
+        },
+        {
+          "index": 4,
+          "status": "SUCCESS",
+          "durationSeconds": 162.02,
+          "freshInputTokens": 4895,
+          "cacheReadTokens": 32298,
+          "outputTokens": 3408,
+          "thinkingTokens": 3228,
+          "apiUsd": 0.0942,
+          "deltaWeekly": 0.0004709959,
+          "delta5h": 0.001883924,
+          "impliedWeeklyUsd": 200.0,
+          "implied5hUsd": 50.0,
+          "ratio5hToWeekly": 3.9999
+        }
+      ]
+    },
+    {
+      "batchId": "neon-fresh-1",
+      "cliModel": "gemini-4-neon-medium",
+      "model": "gemini-4-neon",
+      "workload": "fresh-input",
+      "mode": "independent",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:40:22.256948+00:00",
+        "geminiWeeklyRemaining": 0.8304196000099182,
+        "gemini5hRemaining": 0.8204894065856934,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:41:07.520168+00:00",
+        "geminiWeeklyRemaining": 0.8300811648368835,
+        "gemini5hRemaining": 0.8191356062889099
+      },
+      "batchDeltaWeekly": 0.0003384352,
+      "batchDelta5h": 0.0013538003,
+      "calls": [
+        {
+          "index": 1,
+          "status": "SUCCESS",
+          "durationSeconds": 8.52,
+          "freshInputTokens": 31895,
+          "cacheReadTokens": 0,
+          "outputTokens": 658,
+          "thinkingTokens": 654,
+          "apiUsd": 0.105555,
+          "deltaWeekly": 0.0001758933,
+          "delta5h": 0.000703752,
+          "impliedWeeklyUsd": 600.11,
+          "implied5hUsd": 149.99,
+          "ratio5hToWeekly": 4.001
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 4.79,
+          "freshInputTokens": 31898,
+          "cacheReadTokens": 0,
+          "outputTokens": 121,
+          "thinkingTokens": 119,
+          "apiUsd": 0.097509,
+          "deltaWeekly": 0.0001625419,
+          "delta5h": 0.0006500483,
+          "impliedWeeklyUsd": 599.9,
+          "implied5hUsd": 150.0,
+          "ratio5hToWeekly": 3.9993
+        }
+      ]
+    },
+    {
+      "batchId": "neon-output-1",
+      "cliModel": "gemini-4-neon-medium",
+      "model": "gemini-4-neon",
+      "workload": "output-heavy",
+      "mode": "independent",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:41:10.227875+00:00",
+        "geminiWeeklyRemaining": 0.8300811648368835,
+        "gemini5hRemaining": 0.8191356062889099,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:43:12.827841+00:00",
+        "geminiWeeklyRemaining": 0.8294959664344788,
+        "gemini5hRemaining": 0.816794753074646
+      },
+      "batchDeltaWeekly": 0.0005851984,
+      "batchDelta5h": 0.0023408532,
+      "calls": [
+        {
+          "index": 1,
+          "status": "SUCCESS",
+          "durationSeconds": 45.23,
+          "freshInputTokens": 27104,
+          "cacheReadTokens": 0,
+          "outputTokens": 6172,
+          "thinkingTokens": 5327,
+          "apiUsd": 0.173892,
+          "deltaWeekly": 0.0002897978,
+          "delta5h": 0.0011593103,
+          "impliedWeeklyUsd": 600.05,
+          "implied5hUsd": 150.0,
+          "ratio5hToWeekly": 4.0004
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 48.62,
+          "freshInputTokens": 27104,
+          "cacheReadTokens": 0,
+          "outputTokens": 6395,
+          "thinkingTokens": 5528,
+          "apiUsd": 0.177237,
+          "deltaWeekly": 0.0002954006,
+          "delta5h": 0.0011815429,
+          "impliedWeeklyUsd": 599.99,
+          "implied5hUsd": 150.0,
+          "ratio5hToWeekly": 3.9998
+        }
+      ]
+    },
+    {
+      "batchId": "neon-cache-1",
+      "cliModel": "gemini-4-neon-medium",
+      "model": "gemini-4-neon",
+      "workload": "cache-read-multiturn",
+      "mode": "multiturn",
+      "meterBefore": {
+        "observedAt": "2026-12-18T10:43:15.432593+00:00",
+        "geminiWeeklyRemaining": 0.8294959664344788,
+        "gemini5hRemaining": 0.816794753074646,
+        "weeklyReset": "2026-12-24T07:20:25Z",
+        "fiveHourReset": "2026-12-18T11:54:52Z"
+      },
+      "meterAfterSettled": {
+        "observedAt": "2026-12-18T10:44:34.565920+00:00",
+        "geminiWeeklyRemaining": 0.8293557167053223,
+        "gemini5hRemaining": 0.8162339329719543
+      },
+      "batchDeltaWeekly": 0.0001402497,
+      "batchDelta5h": 0.0005608201,
+      "calls": [
+        {
+          "index": 1,
+          "status": "SUCCESS",
+          "durationSeconds": 3.99,
+          "freshInputTokens": 6997,
+          "cacheReadTokens": 24883,
+          "outputTokens": 51,
+          "thinkingTokens": 49,
+          "apiUsd": 0.025488,
+          "deltaWeekly": 4.24981e-05,
+          "delta5h": 0.0001698732,
+          "impliedWeeklyUsd": 599.75,
+          "implied5hUsd": 150.04,
+          "ratio5hToWeekly": 3.9972
+        },
+        {
+          "index": 2,
+          "status": "SUCCESS",
+          "durationSeconds": 19.51,
+          "freshInputTokens": 2330,
+          "cacheReadTokens": 29831,
+          "outputTokens": 37,
+          "thinkingTokens": 33,
+          "apiUsd": 0.01202,
+          "deltaWeekly": 2.00272e-05,
+          "delta5h": 8.01086e-05,
+          "impliedWeeklyUsd": 600.17,
+          "implied5hUsd": 150.04,
+          "ratio5hToWeekly": 4.0
+        },
+        {
+          "index": 3,
+          "status": "SUCCESS",
+          "durationSeconds": 35.63,
+          "freshInputTokens": 2315,
+          "cacheReadTokens": 30112,
+          "outputTokens": 178,
+          "thinkingTokens": 176,
+          "apiUsd": 0.014132,
+          "deltaWeekly": 2.35438e-05,
+          "delta5h": 9.42349e-05,
+          "impliedWeeklyUsd": 600.23,
+          "implied5hUsd": 149.96,
+          "ratio5hToWeekly": 4.0025
+        },
+        {
+          "index": 4,
+          "status": "SUCCESS",
+          "durationSeconds": 62.06,
+          "freshInputTokens": 2453,
+          "cacheReadTokens": 30378,
+          "outputTokens": 1372,
+          "thinkingTokens": 1195,
+          "apiUsd": 0.032496,
+          "deltaWeekly": 5.41806e-05,
+          "delta5h": 0.0002166033,
+          "impliedWeeklyUsd": 599.77,
+          "implied5hUsd": 150.02,
+          "ratio5hToWeekly": 3.9978
+        }
+      ]
+    }
+  ]
+}
