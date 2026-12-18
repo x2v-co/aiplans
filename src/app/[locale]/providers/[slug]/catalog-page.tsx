@@ -38,6 +38,7 @@ import { getTranslations } from 'next-intl/server';
 import { getGroupedProducts } from '@/lib/grouped-products';
 import { ProviderApiModels } from '@/components/provider-api-models';
 import { OpenAIPrivateInferenceNote } from '@/components/openai-private-inference-note';
+import { OpenAIChatWorkMergeNote } from '@/components/openai-chat-work-merge-note';
 import { ModelLifecycleBadge } from '@/components/model-lifecycle-badge';
 import { ProviderOutboundLink } from '@/components/provider-outbound-link';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -339,6 +340,8 @@ export default async function ProviderPage({
             </Link>
           </div>
         </div>
+
+        {providerSlug === 'openai' && <OpenAIChatWorkMergeNote locale={locale} />}
 
         {/* Plans, grouped by product line. Two plans are only alternatives to
             each other when they share a plan_kind, so each kind gets its own
