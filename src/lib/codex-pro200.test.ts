@@ -54,9 +54,12 @@ test('calculator and report index render both locales with current figures, cave
       assert.ok(html.includes('/reports/codex-models-2026-10-28.md'));
       assert.ok(html.includes('2026-10-30'));
       for (const note of codexQuotaCaveats(locale)) assert.ok(html.includes(note), note);
-      assert.doesNotMatch(html, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
     }
+    assert.doesNotMatch(calculator, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
+    const codexArticle = report.match(/<article[^>]*id="codex-pro"[\s\S]*?<\/article>/)![0];
+    assert.doesNotMatch(codexArticle, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
     const schema = JSON.parse(report.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
     assert.ok(schema.mainEntity[0].acceptedAnswer.text.includes(codexQuotaCopy(locale).solCapacity));
+    assert.doesNotMatch(schema.mainEntity[0].acceptedAnswer.text, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
   }
 });

@@ -11,14 +11,18 @@ const MONTH_BY_MULTIPLE = [
   'claude-pro-month-output',
   'x-ultra-month',
   'codex-pro-month',
+  'google-ai-ultra-5x-month-neon',
   'volcengine-pro-month',
   'cursor-legacy-month',
+  'google-ai-ultra-5x-month-carbon',
 ];
 const MONTH_BY_USD = [
   'x-ultra-month',
   'codex-pro-month',
   'cursor-legacy-month',
+  'google-ai-ultra-5x-month-neon',
   'claude-pro-month-agentic',
+  'google-ai-ultra-5x-month-carbon',
   'claude-pro-month-output',
   'volcengine-pro-month',
 ];
@@ -28,17 +32,27 @@ const WEEK_BY_MULTIPLE = [
   'claude-pro-week-output',
   'x-ultra-week',
   'codex-pro-week',
+  'google-ai-ultra-5x-week-neon',
   'cursor-legacy-week',
+  'google-ai-ultra-5x-week-carbon',
 ];
 const WEEK_BY_USD = [
   'x-ultra-week',
   'codex-pro-week',
   'cursor-legacy-week',
+  'google-ai-ultra-5x-week-neon',
   'claude-pro-week-agentic',
   'volcengine-pro-week',
+  'google-ai-ultra-5x-week-carbon',
   'claude-pro-week-output',
 ];
-const FIVE_HOUR = ['claude-pro-5h-agentic', 'volcengine-pro-5h', 'claude-pro-5h-output'];
+const FIVE_HOUR = [
+  'google-ai-ultra-5x-5h-neon',
+  'google-ai-ultra-5x-5h-carbon',
+  'claude-pro-5h-agentic',
+  'volcengine-pro-5h',
+  'claude-pro-5h-output',
+];
 
 test('quota sort is one global ranking and reorders when the metric or window changes', { skip: !baseUrl }, async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.QUOTA_LEADERBOARD_TEST_CHROMIUM_PATH });
@@ -74,7 +88,7 @@ test('quota sort is one global ranking and reorders when the metric or window ch
         assert.equal(await high.getAttribute('aria-pressed'), 'true');
         assert.equal(await low.getAttribute('aria-pressed'), 'false');
         assert.equal(await cursor.getAttribute('data-unranked'), null);
-        assert.equal(await cursor.getAttribute('data-rank'), '6');
+        assert.equal(await cursor.getAttribute('data-rank'), '7');
         assert.match(await cursor.innerText(), /Cursor Ultra \(legacy\)/);
         assert.match(await cursor.innerText(), /composer-2\.5/);
         assert.equal(await board.getByTestId('quota-unranked').count(), 0);
@@ -85,7 +99,7 @@ test('quota sort is one global ranking and reorders when the metric or window ch
         assert.equal(await board.locator('th[aria-sort="ascending"]').count(), 1);
         await expectRanks([...MONTH_BY_MULTIPLE].reverse());
         assert.equal(await cursor.getAttribute('data-unranked'), null);
-        assert.equal(await cursor.getAttribute('data-rank'), '1');
+        assert.equal(await cursor.getAttribute('data-rank'), '2');
         await high.click();
         await status.getByText(locale === 'zh' ? '月费倍数 ↓' : 'Fee multiple ↓', { exact: true }).waitFor();
         await expectRanks(MONTH_BY_MULTIPLE);
