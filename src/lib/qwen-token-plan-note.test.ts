@@ -6,7 +6,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { QwenTokenPlanNote } from '../components/qwen-token-plan-note';
 import {
   QWEN_TOKEN_PLAN_CN_SOURCE, QWEN_TOKEN_PLAN_INTL_SOURCE,
-  QWEN_TOKEN_PLAN_NEW_USER_UNTIL, QWEN_TOKEN_PLAN_NIGHT_VERIFIED, QWEN_TOKEN_PLAN_VERIFIED, qwenTokenPlanCopy,
+  QWEN_TOKEN_PLAN_NEW_USER_UNTIL, QWEN_TOKEN_PLAN_NIGHT_MODELS,
+  QWEN_TOKEN_PLAN_NIGHT_VERIFIED, QWEN_TOKEN_PLAN_OFFPEAK_MODELS,
+  QWEN_TOKEN_PLAN_VERIFIED, qwenTokenPlanCopy,
 } from './qwen-token-plan-note';
 
 for (const locale of ['en', 'zh']) {
@@ -54,25 +56,35 @@ for (const locale of ['en', 'zh']) {
 }
 
 for (const locale of ['en', 'zh']) {
-  test(`${locale} night discount is visible with China-site evidence and its own verification date`, () => {
+  test(`${locale} off-peak and night discounts are visible with China-site evidence and their own verification date`, () => {
     const html = renderToStaticMarkup(createElement(QwenTokenPlanNote, { locale }));
-    const night = html.match(/<div[^>]*data-token-plan-offer="night-discount"[^>]*>([\s\S]*?)<\/div>/)?.[1];
-    assert.ok(night);
-    assert.match(night, /deepseek-v4\.1-flash-1214/);
-    assert.match(night, /22:00.*08:00/);
+    const offer = html.match(/<div[^>]*data-token-plan-offer="night-discount"[^>]*>([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(offer);
+    for (const model of QWEN_TOKEN_PLAN_OFFPEAK_MODELS) assert.ok(offer.includes(model), model);
+    for (const model of QWEN_TOKEN_PLAN_NIGHT_MODELS) assert.ok(offer.includes(model), model);
+    assert.equal(QWEN_TOKEN_PLAN_OFFPEAK_MODELS.length, 5);
+    assert.match(offer, /09:00–12:00.*14:00–18:00/);
+    assert.match(offer, /22:00.*08:00/);
+    assert.match(offer, /UTC\+8/);
     if (locale === 'zh') {
-      assert.match(night, /中国站 Token Plan 个人版限时夜间折扣/);
-      assert.match(night, /每晚 22:00 至次日 08:00.*享 5 折/);
-      assert.match(night, /活动内容和有效期以官方最新说明为准/);
+      assert.match(offer, /中国站 Token Plan 个人版限时空闲时段折扣/);
+      assert.match(offer, /周末含调休补班的周末及中国法定节假日全天为闲时/);
+      assert.match(offer, /共 5 款模型享 5 折/);
+      assert.match(offer, /中国站 Token Plan 个人版限时夜间折扣/);
+      assert.match(offer, /每晚 22:00 至次日 08:00（UTC\+8），调用 qwen3\.8-max \/ qwen3\.8-flash 享 4 折/);
+      assert.match(offer, /活动内容和有效期以官方最新说明为准/);
     } else {
-      assert.match(night, /Limited-time night discount.*China site/);
-      assert.match(night, /50% discount every night.*the next day/);
-      assert.match(night, /Offer terms and validity.*latest official documentation/);
+      assert.match(offer, /Limited-time off-peak discount.*China site/);
+      assert.match(offer, /weekends including statutory make-up work weekends and Chinese statutory holidays all day/);
+      assert.match(offer, /5 models.*receive 50% off/);
+      assert.match(offer, /Limited-time night discount.*China site/);
+      assert.match(offer, /every night 22:00–08:00 the next day \(UTC\+8\), calls to qwen3\.8-max \/ qwen3\.8-flash are billed at 40% of the standard rate \(60% off\)/);
+      assert.match(offer, /Offer terms and validity.*latest official documentation/);
     }
-    assert.ok(night.includes(`href="${QWEN_TOKEN_PLAN_CN_SOURCE}"`));
-    assert.ok(!night.includes(QWEN_TOKEN_PLAN_INTL_SOURCE));
-    assert.match(night, /dateTime="2026-12-15"/i);
-    assert.equal(QWEN_TOKEN_PLAN_NIGHT_VERIFIED, '2026-12-15');
+    assert.ok(offer.includes(`href="${QWEN_TOKEN_PLAN_CN_SOURCE}"`));
+    assert.ok(!offer.includes(QWEN_TOKEN_PLAN_INTL_SOURCE));
+    assert.match(offer, /dateTime="2026-12-18"/i);
+    assert.equal(QWEN_TOKEN_PLAN_NIGHT_VERIFIED, '2026-12-18');
     assert.match(html, /dateTime="2026-12-08"/i);
   });
 }

@@ -21,7 +21,9 @@ export function QwenTokenPlanNote({ locale }: { locale: string }) {
         <a href={QWEN_TOKEN_PLAN_INTL_SOURCE} rel="noopener" target="_blank" className="underline">{c.intlSource}</a>
       </div>
       <div className="space-y-2 border-t pt-3" data-token-plan-offer="night-discount">
+        <p className="text-sm leading-6">{c.offPeakDiscount}</p>
         <p className="text-sm leading-6">{c.nightDiscount}</p>
+        <p className="text-sm leading-6 text-zinc-600 dark:text-zinc-400">{c.discountTerms}</p>
         <p className="text-xs">{c.verifiedAt}: <time dateTime={QWEN_TOKEN_PLAN_NIGHT_VERIFIED}>{QWEN_TOKEN_PLAN_NIGHT_VERIFIED}</time></p>
         <a href={QWEN_TOKEN_PLAN_CN_SOURCE} rel="noopener" target="_blank" className="text-xs underline">{c.cnSource}</a>
       </div>
