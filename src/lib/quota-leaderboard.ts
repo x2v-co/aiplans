@@ -57,7 +57,7 @@ const volcengineRows: LeaderRow[] = (['5h', 'week', 'month'] as const).map(windo
     feeUsdMonthly: volcengineValuation.planPrice.amount / volcengineValuation.planPrice.cnyPerUsd,
     usd: scale(range(estimate.roundingLow, estimate.roundingHigh, estimate.sameMixTokens), volcengineSampleUsd / volcengineEvidence.totalTokens),
     rough: window === 'month', tierVerified: volcengine.tierVerified, date: volcengine.date,
-    confidence: 'low', anchor: '#volcengine-pro',
+    confidence: 'low', anchor: '/quota-bench/volcengine-pro',
   };
 });
 
@@ -71,9 +71,9 @@ const googleUltra5xRows: LeaderRow[] = googleUltra5x.models.flatMap(entry => {
   const wWeek = entry.windows.week;
   const weekRange = range(wWeek.low, wWeek.high, wWeek.mid);
   return [
-    { id: `google-ai-ultra-5x-5h-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: '5h' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: range(w5h.low, w5h.high, w5h.mid), rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
-    { id: `google-ai-ultra-5x-week-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'week' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: weekRange, rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
-    { id: `google-ai-ultra-5x-month-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'month' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: scale(weekRange, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '#google-ai-ultra-5x-quota' },
+    { id: `google-ai-ultra-5x-5h-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: '5h' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: range(w5h.low, w5h.high, w5h.mid), rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '/quota-bench/google-ai-ultra-5x' },
+    { id: `google-ai-ultra-5x-week-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'week' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: weekRange, rough: false, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '/quota-bench/google-ai-ultra-5x' },
+    { id: `google-ai-ultra-5x-month-${short}`, plan: googleUltra5x.planName, model: modelLabel, window: 'month' as const, mix: 'mixed' as const, feeUsdMonthly: googleUltra5x.planPriceUsdMonthly, usd: scale(weekRange, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: true, date: googleUltra5x.date, confidence: 'low' as const, anchor: '/quota-bench/google-ai-ultra-5x' },
   ];
 });
 
@@ -82,14 +82,14 @@ export const QUOTA_LEADER_ROWS: LeaderRow[] = [
   { id: 'x-ultra-week', plan: 'X Subscription Ultra', model: 'grok-4.7-medium (Cursor CLI)', window: 'week', mix: 'mixed', feeUsdMonthly: 200, usd: xUltraWeek, rough: false, tierVerified: true, date: '2026-11-05', confidence: 'low', anchor: '/guides/cursor-x-subscription-pricing' },
   { id: 'x-ultra-month', plan: 'X Subscription Ultra', model: 'grok-4.7-medium (Cursor CLI)', window: 'month', mix: 'mixed', feeUsdMonthly: 200, usd: scale(xUltraWeek, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: true, date: '2026-11-05', confidence: 'low', anchor: '/guides/cursor-x-subscription-pricing' },
   // Codex is measured weekly only; the monthly row is weekly × 4.35 (rough), per the boss on 2026-11-05.
-  { id: 'codex-pro-month', plan: codex.plan, model: codex.model, window: 'month', mix: 'input', feeUsdMonthly: codex.tierVerification!.priceUsdPerMonth!, usd: scale(codex.apiEquivalentUsd!, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: codex.tierVerified, date: codex.date, confidence: 'low', anchor: '#codex-pro' },
-  { id: 'codex-pro-week', plan: codex.plan, model: codex.model, window: 'week', mix: 'input', feeUsdMonthly: codex.tierVerification!.priceUsdPerMonth!, usd: codex.apiEquivalentUsd!, rough: false, tierVerified: codex.tierVerified, date: codex.date, confidence: 'low', anchor: '#codex-pro' },
+  { id: 'codex-pro-month', plan: codex.plan, model: codex.model, window: 'month', mix: 'input', feeUsdMonthly: codex.tierVerification!.priceUsdPerMonth!, usd: scale(codex.apiEquivalentUsd!, WEEKS_PER_MONTH), rough: true, derivedFromWeek: true, tierVerified: codex.tierVerified, date: codex.date, confidence: 'low', anchor: '/quota-bench/codex-pro-200' },
+  { id: 'codex-pro-week', plan: codex.plan, model: codex.model, window: 'week', mix: 'input', feeUsdMonthly: codex.tierVerification!.priceUsdPerMonth!, usd: codex.apiEquivalentUsd!, rough: false, tierVerified: codex.tierVerified, date: codex.date, confidence: 'low', anchor: '/quota-bench/codex-pro-200' },
   ...(['5h', 'week', 'month'] as const).flatMap(window => {
     const src = cw(window);
     const rough = window === 'month';
     return [
-      { id: `claude-pro-${window}-output`, plan: 'Claude Pro', model: claude.model, window, mix: 'output' as const, feeUsdMonthly: claude.planPriceUsdMonthly, usd: range(src.outputHeavy.apiUsd[0], src.outputHeavy.apiUsd[1]), rough, derivedFromWeek: rough, tierVerified: true, date: claude.date, confidence: 'low' as const, anchor: '#claude-pro-quota' },
-      { id: `claude-pro-${window}-agentic`, plan: 'Claude Pro', model: claude.model, window, mix: 'agentic' as const, feeUsdMonthly: claude.planPriceUsdMonthly, usd: range(src.agentic.apiUsd[0], src.agentic.apiUsd[1]), rough, derivedFromWeek: rough, tierVerified: true, date: claude.date, confidence: 'low' as const, anchor: '#claude-pro-quota' },
+      { id: `claude-pro-${window}-output`, plan: 'Claude Pro', model: claude.model, window, mix: 'output' as const, feeUsdMonthly: claude.planPriceUsdMonthly, usd: range(src.outputHeavy.apiUsd[0], src.outputHeavy.apiUsd[1]), rough, derivedFromWeek: rough, tierVerified: true, date: claude.date, confidence: 'low' as const, anchor: '/quota-bench/claude-pro' },
+      { id: `claude-pro-${window}-agentic`, plan: 'Claude Pro', model: claude.model, window, mix: 'agentic' as const, feeUsdMonthly: claude.planPriceUsdMonthly, usd: range(src.agentic.apiUsd[0], src.agentic.apiUsd[1]), rough, derivedFromWeek: rough, tierVerified: true, date: claude.date, confidence: 'low' as const, anchor: '/quota-bench/claude-pro' },
     ];
   }),
   ...volcengineRows,
@@ -97,8 +97,8 @@ export const QUOTA_LEADER_ROWS: LeaderRow[] = [
   // Monthly multiple = measured Cursor Models pool ÷ $200. Weekly row uses the same pool ÷ 4.35
   // and weekly fee = $200 ÷ 4.35, so the multiple matches; it is not a measured week.
   // composer-2.5 is not a flagship model and may have been billed as Fast. Stays off plan cards.
-  { id: 'cursor-legacy-month', plan: cursor.plan, model: cursor.model, window: 'month', mix: 'mixed', feeUsdMonthly: 200, usd: cursor.apiEquivalentUsd!, rough: true, tierVerified: cursor.tierVerified, date: cursor.date, confidence: 'low', anchor: '#cursor-ultra' },
-  { id: 'cursor-legacy-week', plan: cursor.plan, model: cursor.model, window: 'week', mix: 'mixed', feeUsdMonthly: 200, usd: scale(cursor.apiEquivalentUsd!, 1 / WEEKS_PER_MONTH), rough: true, tierVerified: cursor.tierVerified, date: cursor.date, confidence: 'low', anchor: '#cursor-ultra' },
+  { id: 'cursor-legacy-month', plan: cursor.plan, model: cursor.model, window: 'month', mix: 'mixed', feeUsdMonthly: 200, usd: cursor.apiEquivalentUsd!, rough: true, tierVerified: cursor.tierVerified, date: cursor.date, confidence: 'low', anchor: '/quota-bench/cursor-ultra-legacy' },
+  { id: 'cursor-legacy-week', plan: cursor.plan, model: cursor.model, window: 'week', mix: 'mixed', feeUsdMonthly: 200, usd: scale(cursor.apiEquivalentUsd!, 1 / WEEKS_PER_MONTH), rough: true, tierVerified: cursor.tierVerified, date: cursor.date, confidence: 'low', anchor: '/quota-bench/cursor-ultra-legacy' },
 ];
 
 /** Fee for one window: month = fee, week = fee ÷ 4.35. 5h has no fee basis (null). */

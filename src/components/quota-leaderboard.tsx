@@ -126,8 +126,13 @@ export function QuotaLeaderboard({ locale, rows = QUOTA_LEADER_ROWS }: { locale:
         {unverified.map(row => renderRow(row, null))}
       </tbody>}
     </table></div>}
-    <p className="text-xs text-zinc-500">{t.basis}</p>
-    <p className="text-xs text-zinc-500">{t.volcengine} <a className="underline" href="/reports/volcengine-api-valuation-2026-11-05.md">{t.valuation}</a></p>
     <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{t.disclaimer}</p>
+    <details className="rounded-md border border-zinc-200/80 bg-zinc-50/60 px-3.5 py-2.5 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400">
+      <summary className="cursor-pointer font-medium text-zinc-700 hover:text-zinc-950 dark:text-zinc-300 dark:hover:text-zinc-100">
+        {zh ? '展开完整口径、周转月换算与 Cursor 三池说明' : 'Methodology, weekly-to-monthly conversion & Cursor three-pool notes'}
+      </summary>
+      <p className="mt-2 leading-5">{t.basis}</p>
+      <p className="mt-2 leading-5">{t.volcengine} <a className="underline" href="/reports/volcengine-api-valuation-2026-11-05.md">{t.valuation}</a></p>
+    </details>
   </section>;
 }

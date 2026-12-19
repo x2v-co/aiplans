@@ -1,6 +1,7 @@
 import type { AiCatalogItem, AiCatalogKind } from '@/lib/ai-vertical-catalog';
 import { CALCULATOR_SCENARIO_SLUGS } from '@/lib/calculator-scenarios';
 import { PRICING_GUIDE_SLUGS } from '@/lib/pricing-guides';
+import { QUOTA_BENCH_SPOKES } from '@/lib/quota-bench-spokes';
 
 export type ChangeFrequency = 'always' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'never';
 
@@ -45,6 +46,12 @@ export const STATIC_PATHS: StaticSitemapPath[] = [
   })),
   { path: '/compare/plans', priority: 0.9, changefreq: 'daily', lastmod: DATA },
   { path: '/quota-bench', priority: 0.85, changefreq: 'weekly', lastmod: DATA },
+  ...QUOTA_BENCH_SPOKES.map((spoke) => ({
+    path: `/quota-bench/${spoke.slug}`,
+    priority: 0.78,
+    changefreq: 'weekly' as const,
+    lastmod: DATA,
+  })),
   { path: '/quota-changes', priority: 0.6, changefreq: 'daily', lastmod: DATA },
   { path: '/compare/models', priority: 0.8, changefreq: 'daily', lastmod: DATA },
   { path: '/compare/video-models', priority: 0.82, changefreq: 'weekly', lastmod: catalog(['video-model'], '2026-10-19') },
