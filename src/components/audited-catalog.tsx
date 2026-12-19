@@ -1,13 +1,13 @@
 import Link from 'next/link';
 import { videoPriceForDisplay } from '@/lib/video-output-sort';
 import type { AiCatalogItem } from '@/lib/ai-vertical-catalog';
-import { labelNonLlmPriceKey } from '@/lib/non-llm-price-labels';
 import { formatCurrencyAmount } from '@/lib/currency';
 import { catalogBillingUnit } from '@/lib/catalog-billing-unit';
 import { localizedCatalogNotes } from '@/lib/model-description-locale';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { CatalogProviderLogo } from '@/components/catalog-provider-logo';
+import { FormattedCatalogNotes, UsageRatesSection } from '@/components/pricing-facts-layout';
 
 export function auditedPrice(item: AiCatalogItem, locale: string): string {
   if (item.priceStatus === 'not-public') return locale === 'zh' ? '未公开价格' : 'Price not public';
@@ -49,28 +49,91 @@ export function AuditedPricingFacts({ item, locale }: { item: AiCatalogItem; loc
   const note = localizedCatalogNotes(item, locale);
   const money = (value: number | null | undefined) => value == null ? '—' : formatCurrencyAmount(value, item.currency);
   const priced = item.priceStatus === 'priced';
-  return <section className="mt-8 rounded-xl border p-6">
-    <h2 className="text-xl font-bold">{zh ? '价格与核验' : 'Pricing and verification'}</h2>
-    <p className="mt-3">{auditedPrice(item, locale)}</p>
-    {item.usageRates?.length ? <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-      {item.usageRates.map(rate => <div key={`${rate.priceKind}/${rate.unit}`}>
-        <dt>{labelNonLlmPriceKey(rate.priceKind, locale)}</dt>
-        <dd>{priced && Number.isFinite(rate.price) ? `${rate.approximate ? '≈' : ''}${formatCurrencyAmount(rate.price, item.currency)} / ${labelNonLlmPriceKey(rate.unit, locale)}` : (zh ? '待核验' : 'Needs verification')}</dd>
-      </div>)}
-    </dl> : null}
-    <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-      {item.kind === 'decision-model' && <>
-        <div><dt>{zh ? '每百万输入 token' : 'Per 1M input tokens'}</dt><dd>{money(item.inputPricePer1M)}</dd></div>
-        <div><dt>{zh ? '每百万输出 token' : 'Per 1M output tokens'}</dt><dd>{money(item.outputPricePer1M)}</dd></div>
-        <div><dt>{zh ? '每百万次任务' : 'Per 1M tasks'}</dt><dd>{money(item.pricePer1MTasks)}</dd></div>
-        <div><dt>{zh ? '上下文' : 'Context'}</dt><dd>{item.contextWindowLabel ?? '—'}</dd></div>
-      </>}
-      <div><dt>{zh ? '价格状态' : 'Price status'}</dt><dd>{item.priceStatus === 'needs-verification' ? (zh ? '待核验' : 'Needs verification') : item.priceStatus === 'priced' ? (zh ? '已标价' : 'Priced') : item.priceStatus === 'not-public' ? (zh ? '未公开价格' : 'Price not public') : item.priceStatus ?? '—'}</dd></div>
-      <div><dt>{zh ? '核验日期' : 'Verified'}</dt><dd>{item.verifiedAt ?? '—'}</dd></div>
-    </dl>
-    {note && <p className="mt-3 text-sm">{note}</p>}
-    {item.needsVerification?.map(note => <p className="mt-2 text-sm" key={note}>{zh ? '待核验' : 'Needs verification'}: {note}</p>)}
-  </section>;
+  const statusLabel = item.priceStatus === 'needs-verification'
+    ? (zh ? '待核验' : 'Needs verification')
+    : item.priceStatus === 'priced'
+      ? (zh ? '已标价' : 'Priced')
+      : item.priceStatus === 'not-public'
+        ? (zh ? '未公开价格' : 'Price not public')
+        : item.priceStatus ?? '—';
+  const statusTone = item.priceStatus === 'priced'
+    ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
+    : item.priceStatus === 'needs-verification'
+      ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
+      : 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300';
+
+  return (
+    <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200/80 pb-5 dark:border-zinc-800">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {zh ? '价格与核验' : 'Pricing and verification'}
+          </h2>
+          <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50">
+            {auditedPrice(item, locale)}
+          </p>
+        </div>
+        <dl className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-zinc-50/80 px-3 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <dt className="text-zinc-500 dark:text-zinc-400">{zh ? '价格状态' : 'Price status'}</dt>
+            <dd>
+              <span className={`inline-flex items-center rounded-full border px-2 py-0.5 font-medium ${statusTone}`}>
+                {statusLabel}
+              </span>
+            </dd>
+          </div>
+          <div className="flex items-center gap-1.5 rounded-full border border-zinc-200/80 bg-zinc-50/80 px-3 py-1.5 dark:border-zinc-800 dark:bg-zinc-900/60">
+            <dt className="text-zinc-500 dark:text-zinc-400">{zh ? '核验日期' : 'Verified'}</dt>
+            <dd className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{item.verifiedAt ?? '—'}</dd>
+          </div>
+        </dl>
+      </div>
+
+      {item.kind === 'decision-model' && (
+        <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{zh ? '每百万输入 token' : 'Per 1M input tokens'}</dt>
+            <dd className="mt-1 text-base font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">{money(item.inputPricePer1M)}</dd>
+          </div>
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{zh ? '每百万输出 token' : 'Per 1M output tokens'}</dt>
+            <dd className="mt-1 text-base font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">{money(item.outputPricePer1M)}</dd>
+          </div>
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{zh ? '每百万次任务' : 'Per 1M tasks'}</dt>
+            <dd className="mt-1 text-base font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">{money(item.pricePer1MTasks)}</dd>
+          </div>
+          <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{zh ? '上下文' : 'Context'}</dt>
+            <dd className="mt-1 text-base font-semibold text-zinc-950 dark:text-zinc-50">{item.contextWindowLabel ?? '—'}</dd>
+          </div>
+        </dl>
+      )}
+
+      {item.usageRates?.length ? (
+        <UsageRatesSection
+          rates={item.usageRates}
+          currency={item.currency}
+          priced={priced}
+          locale={locale}
+        />
+      ) : null}
+
+      {note && <FormattedCatalogNotes note={note} locale={locale} />}
+
+      {item.needsVerification?.length ? (
+        <div className="mt-5 rounded-xl border border-amber-200/80 bg-amber-50/70 p-4 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200">
+          <ul className="space-y-1.5">
+            {item.needsVerification.map(entry => (
+              <li key={entry}>
+                <span className="font-semibold">{zh ? '待核验' : 'Needs verification'}:</span> {entry}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </section>
+  );
 }
 
 export function DecisionModelCatalog({ items, locale }: { items: AiCatalogItem[]; locale: string }) {
