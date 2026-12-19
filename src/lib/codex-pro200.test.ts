@@ -7,6 +7,7 @@ import { PathnameContext } from 'next/dist/shared/lib/hooks-client-context.share
 import { CodexModelMeasurements } from '../components/codex-model-measurements';
 import CalculatorView from '../app/[locale]/calculator/calculator-view';
 import QuotaBenchPage from '../app/[locale]/quota-bench/page';
+import QuotaBenchSpokePage from '../app/[locale]/quota-bench/[slug]/page';
 import { buildModelPricingSeo } from './model-pricing-seo';
 import { buildCompareFaqs } from '../app/[locale]/compare/plans/[model]/faqs';
 import type { PlanComparison } from './compare-plans';
@@ -47,18 +48,20 @@ test('calculator and report index render both locales with current figures, cave
     const calculator = render(createElement(CalculatorView, {
       locale, products: [], initialState: { period: 'month', requests: 1, inputTokens: 1, outputTokens: 1, cacheRate: 0, batchRate: 0, region: 'all', modelSlugs: [] },
     }), locale);
-    const report = render(await QuotaBenchPage({ params: Promise.resolve({ locale }) }), locale);
-    for (const html of [calculator, report]) {
+    const hub = render(await QuotaBenchPage({ params: Promise.resolve({ locale }) }), locale);
+    const spoke = render(await QuotaBenchSpokePage({ params: Promise.resolve({ locale, slug: 'codex-pro-200' }) }), locale);
+    for (const html of [calculator, spoke]) {
       assert.ok(html.includes(codexQuotaCopy(locale).astraCapacity));
       assert.ok(html.includes(codexQuotaCopy(locale).solCapacity));
       assert.ok(html.includes('/reports/codex-models-2026-10-28.md'));
       assert.ok(html.includes('2026-10-30'));
       for (const note of codexQuotaCaveats(locale)) assert.ok(html.includes(note), note);
     }
+    assert.ok(hub.includes(`/${locale}/quota-bench/codex-pro-200`));
     assert.doesNotMatch(calculator, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
-    const codexArticle = report.match(/<article[^>]*id="codex-pro"[\s\S]*?<\/article>/)![0];
+    const codexArticle = spoke.match(/<article[^>]*id="codex-pro"[\s\S]*?<\/article>/)![0];
     assert.doesNotMatch(codexArticle, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
-    const schema = JSON.parse(report.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
+    const schema = JSON.parse(hub.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
     assert.ok(schema.mainEntity[0].acceptedAnswer.text.includes(codexQuotaCopy(locale).solCapacity));
     assert.doesNotMatch(schema.mainEntity[0].acceptedAnswer.text, /倍率|提升\s*[\dX]|\d+(?:\.\d+)?\s*倍|\d+(?:\.\d+)?\s*(?:x|times|fold)\b/i);
   }

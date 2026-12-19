@@ -46,9 +46,7 @@ export default function VerticalModelDetailPage({
   const providerSlug = item.providerSlug ?? item.provider.toLowerCase().replace(/\/.*$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const providerLogo = item.providerLogoUrl ?? getVerticalProviderLogo(providerSlug);
   const outbound = resolveOutboundLink(item.url, providerSlug);
-  const hasAuditedFacts = ['video-model', 'music-model', 'decision-model', 'embedding-model', 'rerank-model'].includes(kind);
-  const hasNonLlmFacts = ['voice-model', 'image-model'].includes(kind);
-  const factsHandlesCatalogNote = hasAuditedFacts || hasNonLlmFacts;
+  const factsHandlesCatalogNote = ['video-model', 'music-model', 'decision-model', 'embedding-model', 'rerank-model', 'voice-model', 'image-model'].includes(kind);
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-zinc-50 dark:from-black dark:to-zinc-900">
@@ -154,9 +152,9 @@ export default function VerticalModelDetailPage({
           </div>
         )}
 
-        {hasAuditedFacts && <AuditedPricingFacts item={item} locale={locale} />}
+        {['video-model', 'music-model', 'decision-model', 'embedding-model', 'rerank-model'].includes(kind) && <AuditedPricingFacts item={item} locale={locale} />}
 
-        {hasNonLlmFacts && <NonLlmFacts item={item} locale={locale} />}
+        {['voice-model', 'image-model'].includes(kind) && <NonLlmFacts item={item} locale={locale} />}
 
         {kind === 'world-model' && <WorldModelFacts item={item} locale={locale} />}
 
@@ -240,7 +238,7 @@ export default function VerticalModelDetailPage({
                   {usagePrices.map((price) => (
                     <div key={price.id} className="rounded-lg border border-zinc-200/80 bg-zinc-50/50 p-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900/40">
                       <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium text-zinc-700 dark:text-zinc-200">{price.price_kind}</span>
+                        <span className="font-medium text-zinc-700 dark:text-zinc-200">{price.price_kind}:</span>
                         <span className="shrink-0 font-semibold tabular-nums text-zinc-950 dark:text-zinc-50">
                           {price.price == null ? (isZh ? '见官方来源' : 'See official source') : formatMoney(price.price, price.currency)} / {price.unit}
                         </span>
