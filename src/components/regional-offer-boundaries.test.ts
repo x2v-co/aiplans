@@ -41,7 +41,7 @@ const protectedHashes: Record<string, string> = {
   "src/lib/price-offers/read.ts": "abb543752b3d867fb55e68adf9f48859a5bff8bb40c9bf5dd4e27f817022d3d0",
   "src/lib/price-offers/postgres.ts": "4353a21d04f7caddd085c2d28cd9fb064d114f29441ebcba13e4eb2d08388065",
   "src/lib/price-offers/writer.ts": "cab3a7666dfff1a141b92f1547352d764ae18326c0c3dda3a911b4ad6f745ffb",
-  "package.json": "4a4dd175293ed4a3b2c1890ca5145da9a1afd532e4cd2198164d04544b037fd7",
+  "package.json": "6035da3b3539c19e15af3e3506b26f4c8a208cd35261c0dd123b7340ecd13248",
   "package-lock.json": "9a16d112adbeba2b5b76eeaae1b9d5105b7f923abed6935d6bf45f1ec6c3eb54"
 };
 test('deployed cache/mobile/promotion sources, immutable PR1 modules and integrated loader remain hash-pinned', () => {

@@ -131,6 +131,7 @@
     "seed:catalog-2026-12-14-nano-banana-3": "tsx scripts/seed-catalog-2026-12-14-nano-banana-3.ts",
     "seed:catalog-2026-12-14-muse-ember": "tsx scripts/seed-catalog-2026-12-14-muse-ember.ts",
     "seed:catalog-2026-12-15-astra-standard": "tsx scripts/seed-catalog-2026-12-15-astra-standard.ts",
+    "seed:catalog-2026-12-19-gemini-helium-official": "tsx scripts/seed-catalog-2026-12-19-gemini-helium-official.ts",
     "seed:catalog-2026-11-05-image26": "tsx scripts/seed-catalog-2026-11-05-image26.ts",
     "seed:hy4-2026-11-04": "tsx scripts/seed-hy4-2026-11-04.ts",
     "seed:hy4-2026-11-04:apply": "tsx scripts/seed-hy4-2026-11-04.ts --apply",
