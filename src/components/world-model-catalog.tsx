@@ -99,22 +99,35 @@ export function WorldModelCatalog({ items, locale }: { items: AiCatalogItem[]; l
 
 export function WorldModelFacts({ item, locale }: { item: AiCatalogItem; locale: string }) {
   const labels = worldModelLabels(locale);
-  const fields = [
-    [labels.billingUnit, item.billingUnit ? labels[item.billingUnit] : '—'],
-    [labels.price, worldModelPrice(item, locale)], [labels.currency, item.currency ?? '—'],
-    [labels.cost, worldModelMinuteCost(item, locale)], [labels.resolution, item.resolutionTier ?? '—'],
-    [labels.fps, item.fps ?? '—'], [labels.realtime, realtimeLabel(item, locale)],
-    [labels.session, item.maxSessionLen ?? '—'], [labels.memory, item.memoryHorizon ?? '—'],
-    [labels.output, item.outputType?.map((output) => labels[output]).join(', ') || '—'],
-    [labels.access, item.accessNote ?? '—'], [labels.license, item.license ?? '—'],
-    [labels.hardware, item.selfHostHw ?? '—'], [labels.verified, item.verifiedAt ?? '—'],
+  const allFields: Array<{ label: string; value: string; alwaysShow?: boolean }> = [
+    { label: labels.price, value: worldModelPrice(item, locale), alwaysShow: true },
+    { label: labels.billingUnit, value: item.billingUnit ? labels[item.billingUnit] : '—' },
+    { label: labels.currency, value: item.currency ?? '—' },
+    { label: labels.cost, value: worldModelMinuteCost(item, locale) },
+    { label: labels.resolution, value: item.resolutionTier ?? '—' },
+    { label: labels.fps, value: item.fps == null ? '—' : String(item.fps) },
+    { label: labels.realtime, value: realtimeLabel(item, locale) },
+    { label: labels.session, value: item.maxSessionLen ?? '—' },
+    { label: labels.memory, value: item.memoryHorizon ?? '—' },
+    { label: labels.output, value: item.outputType?.map((output) => labels[output]).join(', ') || '—' },
+    { label: labels.access, value: item.accessNote ?? '—' },
+    { label: labels.license, value: item.license ?? '—' },
+    { label: labels.hardware, value: item.selfHostHw ?? '—' },
+    { label: labels.verified, value: item.verifiedAt ?? '—', alwaysShow: true },
   ];
+  const visibleFields = allFields.filter((f) => f.alwaysShow || f.value !== '—');
   return (
-    <section className="mt-10 rounded-xl border p-6" aria-label={labels.priceStatus}>
-      <h2 className="mb-5 text-2xl font-bold">{labels.priceStatus} <PriceStatus item={item} locale={locale} /></h2>
-      <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {fields.map(([label, value]) => (
-          <div key={label}><dt className="text-sm text-zinc-500">{label}</dt><dd className="mt-1 font-medium">{value}</dd></div>
+    <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-950" aria-label={labels.priceStatus}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200/80 pb-4 dark:border-zinc-800">
+        <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">{labels.priceStatus}</h2>
+        <PriceStatus item={item} locale={locale} />
+      </div>
+      <dl className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {visibleFields.map(({ label, value }) => (
+          <div key={label} className="rounded-xl border border-zinc-200/80 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <dt className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{label}</dt>
+            <dd className="mt-1 text-sm font-semibold text-zinc-950 dark:text-zinc-50">{value}</dd>
+          </div>
         ))}
       </dl>
       <WorldModelWarnings item={item} locale={locale} />
@@ -134,20 +147,26 @@ export function WorldModelFacts({ item, locale }: { item: AiCatalogItem; locale:
 export function WorldModelTiers({ item, locale }: { item: AiCatalogItem; locale: string }) {
   const labels = worldModelLabels(locale);
   return (
-    <section className="mt-10 rounded-xl border p-6">
-      <h2 className="text-2xl font-bold">{labels.tiers}</h2>
+    <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
+      <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">{labels.tiers}</h2>
       {item.planTiers?.length ? (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {item.planTiers.map((tier) => (
-            <div key={tier.name} className="rounded-lg border p-4 text-sm">
-              <h3 className="font-semibold">{tier.name}</h3>
-              <p className="mt-2">{formatWorldMoney(tier.price, tier.currency, locale)}</p>
-              <p className="mt-2">{labels.credits}: {tier.credits?.toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US') ?? '—'}</p>
-              {tier.note && <p className="mt-2 text-zinc-500">{tier.note}</p>}
+            <div key={tier.name} className="flex flex-col rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-4 text-sm dark:border-zinc-800 dark:bg-zinc-900/40">
+              <div className="flex items-baseline justify-between gap-2">
+                <h3 className="font-semibold text-zinc-950 dark:text-zinc-50">{tier.name}</h3>
+                <span className="text-base font-bold tabular-nums text-zinc-950 dark:text-zinc-50">
+                  {formatWorldMoney(tier.price, tier.currency, locale)}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-zinc-600 dark:text-zinc-400">
+                {labels.credits}: <span className="font-medium tabular-nums text-zinc-900 dark:text-zinc-100">{tier.credits?.toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US') ?? '—'}</span>
+              </p>
+              {tier.note && <p className="mt-2 border-t border-zinc-200/70 pt-2 text-xs leading-5 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">{tier.note}</p>}
             </div>
           ))}
         </div>
-      ) : <p className="mt-5">—</p>}
+      ) : <p className="mt-4 text-sm text-zinc-500">—</p>}
     </section>
   );
 }
