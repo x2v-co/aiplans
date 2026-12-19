@@ -22,10 +22,30 @@ test('groupUsageRates groups dense Kling and Wan Video tariffs by variant/region
   );
 
   const wan = AI_VERTICAL_CATALOG.find((item) => item.slug === 'wan-video')!;
-  const wanGroups = groupUsageRates(wan.usageRates!, 'zh');
-  assert.ok(wanGroups, 'Wan Video 36 rates should be grouped by region');
-  assert.equal(wanGroups.length, 6);
-  assert.equal(wanGroups[0].title, '华北2（北京）');
+  const wanGroupsZh = groupUsageRates(wan.usageRates!, 'zh');
+  assert.ok(wanGroupsZh, 'Wan Video 36 rates should be grouped by region (zh)');
+  assert.equal(wanGroupsZh.length, 6);
+  assert.equal(wanGroupsZh[0].title, '华北2（北京）');
+
+  const wanGroupsEn = groupUsageRates(wan.usageRates!, 'en');
+  assert.ok(wanGroupsEn, 'Wan Video 36 rates should be grouped by region (en)');
+  assert.equal(wanGroupsEn.length, 6);
+
+  const tts = AI_VERTICAL_CATALOG.find((item) => item.slug === 'gemini-3.8-flash-tts')!;
+  const ttsGroupsEn = groupUsageRates(tts.usageRates!, 'en');
+  assert.ok(ttsGroupsEn);
+  assert.deepEqual(ttsGroupsEn.map((g) => g.title), ['Text input', 'Audio output']);
+
+  for (const item of AI_VERTICAL_CATALOG) {
+    if (!item.usageRates?.length) continue;
+    for (const locale of ['zh', 'en']) {
+      const groups = groupUsageRates(item.usageRates, locale);
+      if (groups) {
+        const singles = groups.filter((g) => g.items.length === 1).length;
+        assert.ok(singles * 2 <= groups.length, `${locale}/${item.slug} has too many singleton groups`);
+      }
+    }
+  }
 });
 
 test('groupUsageRates keeps small rate lists ungrouped', () => {

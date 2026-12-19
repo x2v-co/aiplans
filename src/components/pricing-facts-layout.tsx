@@ -17,13 +17,13 @@ export interface UsageRateGroup {
 }
 
 const SPEC_BOUNDARY_RE =
-  /^(.*?)\s+((?:\d{3,4}[pP]|\d+[kK]|2K|4K|8K|V\d+(?:\.\d+)*|O\d+|audio=|\(|有声|无声).*)$/;
+  /^(.*?)\s+((?:\d{3,4}[pP]|\d+[kK]|2K|4K|8K|V\d+(?:\.\d+)*|O\d+|audio=|input image|\(|有声|无声|输入图片).*)$/i;
 
 const REGION_PREFIX_RE =
-  /^((?:华北|华东|华南|西南|中国香港|日本|德国|美国|新加坡)[^\s]*(?:\s+全球)?)\s+(.+)$/;
+  /^((?:华北|华东|华南|西南|中国香港|日本|德国|美国|新加坡)[^\s]*(?:\s+全球)?|Beijing\s*\([^)]+\)|Tokyo\s+global|Frankfurt\s+global|Virginia\s+global|Hong\s+Kong\s+global|Singapore\s+international)\s+(.+)$/;
 
 const CATEGORY_PREFIX_RE =
-  /^(Lyrics-to-song|Prompt-to-song|BGM|text input|image input|audio input|video input)\s+(.+)$/i;
+  /^(Lyrics-to-song|Prompt-to-song|BGM|(?:text|image|audio|video)\s+(?:input|output))\s+(.+)$/i;
 
 function splitRateLabel(label: string): { group: string; spec: string } | null {
   const regionMatch = label.match(REGION_PREFIX_RE);
@@ -77,7 +77,13 @@ export function groupUsageRates(
 
   const groups = [...groupMap.entries()].map(([title, items]) => ({ title, items }));
   const hasMultiItemGroup = groups.some((g) => g.items.length >= 2);
-  if (groups.length < 2 || !hasMultiItemGroup || matchedCount < Math.ceil(rates.length * 0.6)) {
+  const singleItemGroups = groups.filter((g) => g.items.length === 1).length;
+  if (
+    groups.length < 2
+    || !hasMultiItemGroup
+    || matchedCount < Math.ceil(rates.length * 0.6)
+    || singleItemGroups * 2 > groups.length
+  ) {
     return null;
   }
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QUOTA_BENCH_SPOKES, QUOTA_BENCH_SPOKE_SLUGS, getQuotaBenchSpoke } from './quota-bench-spokes';
-import { QUOTA_LEADER_ROWS } from './quota-leaderboard';
+import { feeMultiple, QUOTA_LEADER_ROWS } from './quota-leaderboard';
 import { STATIC_PATHS } from './sitemap-static-paths';
 import { QuotaBenchResults } from '../components/quota-bench-results';
 
@@ -26,4 +26,23 @@ test('QuotaBenchResults single-record mode renders only the selected plan with d
   assert.ok(!html.includes('Volcengine Coding Plan Pro'));
   assert.ok(!html.includes('Cursor Ultra (legacy)'));
   assert.match(html, /<details[^>]*open/);
+});
+
+test('spoke multipleLabel stays aligned with QUOTA_LEADER_ROWS monthly multiples', () => {
+  const formatMultiple = (n: number) => `${n >= 10 ? Math.round(n) : n.toFixed(1)}×`;
+  for (const spoke of QUOTA_BENCH_SPOKES) {
+    const monthlyRows = QUOTA_LEADER_ROWS.filter(
+      (row) => row.window === 'month' && row.anchor === `/quota-bench/${spoke.slug}`,
+    );
+    assert.ok(monthlyRows.length > 0, `Expected monthly leaderboard rows for ${spoke.slug}`);
+    for (const row of monthlyRows) {
+      const m = feeMultiple(row);
+      assert.ok(m, `Expected fee multiple for ${row.id}`);
+      const num = m.mid >= 10 ? String(Math.round(m.mid)) : m.mid.toFixed(1);
+      assert.ok(
+        spoke.multipleLabel.en.includes(num) || spoke.multipleLabel.en.includes(formatMultiple(m.mid)),
+        `${spoke.slug} multipleLabel "${spoke.multipleLabel.en}" drifted from ${formatMultiple(m.mid)}`,
+      );
+    }
+  }
 });

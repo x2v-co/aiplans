@@ -46,9 +46,9 @@ export default async function QuotaBenchSpokePage({ params }: { params: Promise<
   const lang: Locale = zh ? 'zh' : 'en';
   const faq = spokeFaq(spoke.slug, locale);
   const crumbs = breadcrumbList([
-    { name: zh ? '首页' : 'Home', url: `${SITE_URL}/${locale}` },
-    { name: zh ? '订阅额度排行' : 'Quota Leaderboard', url: `${SITE_URL}/${locale}/quota-bench` },
-    { name: spoke.planName[lang], url: `${SITE_URL}/${locale}/quota-bench/${spoke.slug}` },
+    { name: zh ? '首页' : 'Home', url: `${SITE_URL}/${lang}` },
+    { name: zh ? '订阅额度排行' : 'Quota Leaderboard', url: `${SITE_URL}/${lang}/quota-bench` },
+    { name: spoke.planName[lang], url: `${SITE_URL}/${lang}/quota-bench/${spoke.slug}` },
   ]);
   const siblings = QUOTA_BENCH_SPOKES.filter((entry) => entry.slug !== spoke.slug);
 
@@ -91,7 +91,10 @@ export default async function QuotaBenchSpokePage({ params }: { params: Promise<
           </dl>
         </header>
 
-        <section className="mt-8">
+        <section className="mt-8 space-y-4">
+          <h2 className="text-xl font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
+            {zh ? '实测数据与账本' : 'Measured data & ledger'}
+          </h2>
           {spoke.reportSource.kind === 'claude-pro' && (
             <div className="rounded-xl border border-zinc-200/80 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
               <ClaudeProQuota locale={locale} />
