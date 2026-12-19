@@ -188,16 +188,95 @@ const BROWSER_HEADERS = {
 };
 const PLAIN_HEADERS = { 'user-agent': 'aiplans-quota-monitor/1.1 (+https://aiplans.dev)', accept: 'text/html,text/plain' };
 
-/** One retry with alternate headers on 403/429; other statuses fail immediately. */
-export async function fetchSourceText(source: QuotaTextSource, fetcher: typeof fetch = fetch): Promise<string> {
-  let response = await fetcher(source.url, { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(30_000) });
-  if (response.status === 403 || response.status === 429) {
-    response = await fetcher(source.url, { headers: PLAIN_HEADERS, signal: AbortSignal.timeout(30_000) });
+export type PageRenderer = (url: string) => Promise<string>;
+
+const RENDER_USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36';
+const RENDER_HYDRATION_WAIT_MS = 7_000;
+
+/** Launch headless Chromium on demand for JS-rendered sources; dynamic import avoids loading Playwright otherwise. */
+export async function renderPageText(url: string, waitMs = RENDER_HYDRATION_WAIT_MS): Promise<string> {
+  const { chromium } = await import('playwright');
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({
+      userAgent: RENDER_USER_AGENT,
+      viewport: { width: 1440, height: 900 },
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(30_000);
+    const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
+    if (response && response.status() >= 400) throw new Error(`HTTP ${response.status()}`);
+    await page.waitForTimeout(waitMs);
+    return await page.evaluate(() => document.body?.innerText ?? '');
+  } finally {
+    await browser.close();
   }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const body = await response.text();
-  const text = normalizeQuotaText(response.headers.get('content-type')?.includes('text/plain') ? body : extractText(body));
-  if (!text) throw new Error('No quota text; page may require JavaScript/authentication (snapshot skipped)');
+}
+
+function isPlainOrMarkdown(contentType: string | null, url: string, body: string): boolean {
+  if (contentType && /\btext\/(?:plain|markdown|x-markdown)\b/i.test(contentType)) return true;
+  try {
+    if (new URL(url).pathname.toLowerCase().endsWith('.md') && !/^\s*(?:<!doctype\s+html|<html\b)/i.test(body)) {
+      return true;
+    }
+  } catch { /* fall back to HTML extraction */ }
+  return false;
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${JSON.stringify(k)}:${stableJson(v)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function extractRawBody(body: string, contentType: string | null, url: string): string {
+  if (contentType && /\bapplication\/json\b/i.test(contentType)) {
+    try {
+      const parsed = JSON.parse(body) as { data?: unknown };
+      if (Array.isArray(parsed?.data)) {
+        const priced = parsed.data
+          .filter((item): item is { id: string; pricing: unknown } =>
+            Boolean(item && typeof item === 'object' && typeof (item as { id?: unknown }).id === 'string' && (item as { pricing?: unknown }).pricing !== undefined))
+          .sort((a, b) => a.id.localeCompare(b.id))
+          .map((item) => `${item.id} tokens pricing: ${stableJson(item.pricing)}`);
+        if (priced.length > 0) return priced.join('\n');
+      }
+    } catch { /* fall back to raw body */ }
+    return body;
+  }
+  return isPlainOrMarkdown(contentType, url, body) ? body : extractText(body);
+}
+
+/** One retry with alternate headers on 403/429; other statuses fail immediately. */
+export async function fetchSourceText(
+  source: QuotaTextSource,
+  fetcher: typeof fetch = fetch,
+  renderer: PageRenderer = renderPageText,
+): Promise<string> {
+  const kind = source.kind ?? 'quota';
+  let raw: string;
+  if (source.render) {
+    raw = await renderer(source.url);
+  } else {
+    let response = await fetcher(source.url, { headers: BROWSER_HEADERS, signal: AbortSignal.timeout(30_000) });
+    if (response.status === 403 || response.status === 429) {
+      response = await fetcher(source.url, { headers: PLAIN_HEADERS, signal: AbortSignal.timeout(30_000) });
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.text();
+    raw = extractRawBody(body, response.headers.get('content-type'), source.url);
+  }
+  const text = normalizeQuotaText(raw, kind);
+  if (!text) {
+    throw new Error(kind === 'pricing'
+      ? 'No pricing text; page may require JavaScript/authentication (snapshot skipped)'
+      : 'No quota text; page may require JavaScript/authentication (snapshot skipped)');
+  }
   return text;
 }
 
@@ -234,7 +313,11 @@ async function writeState(path: string, state: FailureState) {
   await rename(`${path}.tmp`, path);
 }
 
-export async function main(args = process.argv.slice(2), loadEnv = () => { config({ path: resolve(process.cwd(), '.env.local'), quiet: true }); }, dependencies: { env?: NodeJS.ProcessEnv; sql?: Sql; fetcher?: typeof fetch } = {}) {
+export async function main(
+  args = process.argv.slice(2),
+  loadEnv = () => { config({ path: resolve(process.cwd(), '.env.local'), quiet: true }); },
+  dependencies: { env?: NodeJS.ProcessEnv; sql?: Sql; fetcher?: typeof fetch; renderer?: PageRenderer } = {},
+) {
   loadEnv();
   const env = dependencies.env ?? process.env;
   const { dryRun, sourceId, testAlert } = monitorOptions(args);
@@ -262,7 +345,7 @@ export async function main(args = process.argv.slice(2), loadEnv = () => { confi
       }
       let text: string;
       try {
-        text = await fetchSourceText(source, dependencies.fetcher);
+        text = await fetchSourceText(source, dependencies.fetcher, dependencies.renderer);
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
         results.push({ id: source.id, status: 'failed', detail });

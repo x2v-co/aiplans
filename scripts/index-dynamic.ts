@@ -52,6 +52,7 @@ import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
 import { scrapeGikyDynamic } from './scrapers/giky-dynamic';
+import { scrapeDMXAPIDynamic } from './scrapers/dmxapi-dynamic';
 
 import {
   upsertChannelPrice,
@@ -112,7 +113,12 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Grok', fn: scrapeGrokDynamic, priority: 1, fullCatalog: true },
 
   // Priority 2 (⭐⭐) - Medium priority
-  { name: 'Hunyuan', fn: scrapeHunyuanDynamic, priority: 2, fullCatalog: true },
+  // 2026-12-19: Refresh-only (not fullCatalog, createProducts: false). The old
+  // Hunyuan doc redirected to TokenHub, which omits most legacy hunyuan rows
+  // and lists new Hy4/Hy3 models (Hy4 has a promo discount and intl Hy4 lives
+  // under provider `tencent`). Keeping refresh-only prevents retiring legacy
+  // hunyuan rows or creating new hy4/hy3 products under hunyuan.
+  { name: 'Hunyuan', fn: scrapeHunyuanDynamic, priority: 2, createProducts: false },
   { name: 'Baidu', fn: scrapeBaiduDynamic, priority: 2, fullCatalog: true },
   { name: 'Fireworks AI', fn: scrapeFireworksDynamic, priority: 2 },
   { name: 'Replicate', fn: scrapeReplicateDynamic, priority: 2 },
@@ -132,6 +138,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Giky', fn: scrapeGikyDynamic, priority: 2, createProducts: false, usage: true },
+  { name: 'DMXAPI', fn: scrapeDMXAPIDynamic, priority: 2, createProducts: false },
 ];
 
 function printHelp(): void {

@@ -67,6 +67,22 @@ test('a second pricing tier cannot silently supply the cache price for another r
   assert.throws(() => hostedDetail(mixed, id, { input: 1.5, output: 7.5 }), /does not match/);
 });
 
+test('accepts a short badge like Time-based between API routes and Ofox Hosted, and rejects wrong ids', () => {
+  const dsId = 'ofox/deepseek-v4.1-flash';
+  const timeBasedDetail = `<section><h2 id="providers-heading">API routes</h2>
+    <span>Time-based</span> Ofox Hosted <code>${dsId}</code> 60% below DeepSeek direct · peak rate
+    Input Tokens $0.12/M Output Tokens $0.48/M Cache Read $0.0024/M
+    <a href="/models/deepseek/deepseek-v4.1-flash#providers-heading">View Ofox Standard</a></section>`;
+  assert.deepEqual(
+    hostedDetail(timeBasedDetail, dsId, { input: 0.12, output: 0.48 }),
+    { id: dsId, standardId: 'deepseek/deepseek-v4.1-flash', input: 0.12, output: 0.48, cache: 0.0024 },
+  );
+  assert.throws(() => hostedDetail(timeBasedDetail, 'ofox/deepseek-v4.1-pro', { input: 0.12, output: 0.48 }), /does not match/);
+  assert.throws(() => hostedDetail(timeBasedDetail, 'ofox/deepseek-v4.1', { input: 0.12, output: 0.48 }), /does not match/);
+  const longNoise = timeBasedDetail.replace('Time-based', 'Too many unexpected badge words here');
+  assert.throws(() => hostedDetail(longNoise, dsId, { input: 0.12, output: 0.48 }), /does not match/);
+});
+
 test('every Hosted route points to the same canonical model as its independent Standard listing', () => {
   for (const [slug, model] of Object.entries(ofoxHosted.models)) {
     const data = [model.standardId, model.id].map(id => ({
