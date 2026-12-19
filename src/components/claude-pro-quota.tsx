@@ -6,7 +6,7 @@ import {
 export function ClaudeProQuota({ locale }: { locale: string }) {
   const c = claudeProQuotaCopy(locale);
   return <section className="mb-8 space-y-2 border-t pt-3" aria-label={c.heading} data-quota-source="x2v-first-party">
-    <h4 className="font-semibold">{c.heading}</h4>
+    <h3 className="font-semibold">{c.heading}</h3>
     <p className="text-xs">{c.verifiedAt}: <time dateTime={CLAUDE_PRO_QUOTA_DATE}>{CLAUDE_PRO_QUOTA_DATE}</time></p>
     <div className="overflow-x-auto"><table className="w-full text-left text-xs">
       <thead><tr>{[c.window, c.outputHeavy, c.agentic].map(s => <th key={s} className="p-2">{s}</th>)}</tr></thead>

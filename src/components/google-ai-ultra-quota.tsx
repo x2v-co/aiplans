@@ -10,7 +10,7 @@ import {
 export function GoogleAiUltraQuota({ locale }: { locale: string }) {
   const c = googleAiUltraQuotaCopy(locale);
   return <section className="space-y-2" aria-label={c.heading} data-quota-source="x2v-first-party">
-    <h4 className="font-semibold">{c.heading}</h4>
+    <h3 className="font-semibold">{c.heading}</h3>
     <p className="text-xs">{c.verifiedAt}: <time dateTime={GOOGLE_ULTRA_5X_QUOTA_DATE}>{GOOGLE_ULTRA_5X_QUOTA_DATE}</time></p>
     <div className="overflow-x-auto"><table className="w-full text-left text-xs">
       <thead><tr>{[c.window, c.neon, c.carbon].map(s => <th key={s} className="p-2">{s}</th>)}</tr></thead>
