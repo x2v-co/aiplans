@@ -20,8 +20,9 @@ export const COPILOT_PREVIEW_PLANS = ['copilot-pro', 'copilot-pro-plus', 'copilo
 
 export const COPILOT_NOV_DEPRECATION_SOURCE = 'https://github.blog/changelog/2026-10-15-upcoming-deprecation-of-selected-github-copilot-models-in-mid-november';
 export const COPILOT_DEC_DEPRECATION_SOURCE = 'https://github.blog/changelog/2026-11-13-upcoming-deprecation-of-selected-github-copilot-models-in-december';
+export const COPILOT_DEC_18_DEPRECATION_SOURCE = 'https://github.blog/changelog/2026-12-18-github-copilot-models-deprecated-on-december-18-2026';
 /** Newest changelog; kept as a single URL for older imports. */
-export const COPILOT_DEPRECATION_SOURCE = COPILOT_DEC_DEPRECATION_SOURCE;
+export const COPILOT_DEPRECATION_SOURCE = COPILOT_DEC_18_DEPRECATION_SOURCE;
 
 /** Removed from all Copilot experiences on the date below, except as noted. */
 export const COPILOT_MODEL_DEPRECATIONS = [
@@ -33,7 +34,8 @@ export const COPILOT_MODEL_DEPRECATIONS = [
   { model: 'Gemini 3.8 Flash', date: '2026-12-14', replacement: 'Gemini 4 Hydrogen', exceptAnnualIndividual: false, source: COPILOT_DEC_DEPRECATION_SOURCE },
   { model: 'Gemini 4 Argon', date: '2026-12-14', replacement: 'Gemini 4 Carbon', exceptAnnualIndividual: false, source: COPILOT_DEC_DEPRECATION_SOURCE },
   { model: 'Grok 4.6', date: '2026-12-14', replacement: 'Grok 4.7', exceptAnnualIndividual: false, source: COPILOT_DEC_DEPRECATION_SOURCE },
-  { model: 'Kimi K3', date: '2026-12-14', replacement: 'To be announced', exceptAnnualIndividual: false, source: COPILOT_DEC_DEPRECATION_SOURCE },
+  { model: 'Kimi K3', date: '2026-12-18', replacement: 'Kimi K3.1 Pro', exceptAnnualIndividual: false, source: COPILOT_DEC_18_DEPRECATION_SOURCE },
+  { model: 'MAI-Code-1.1-Flash', date: '2026-12-18', replacement: 'MAI Code 2 Flash', exceptAnnualIndividual: false, source: COPILOT_DEC_18_DEPRECATION_SOURCE },
 ] as const;
 
 export const COPILOT_DEPRECATION_SOURCES = [...new Set(COPILOT_MODEL_DEPRECATIONS.map(item => item.source))];
