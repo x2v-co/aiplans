@@ -442,6 +442,21 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     notes: 'Public route pricing from ' + route.catalog + '. Check account rates before use.',
   } satisfies ProviderConfig])),
 
+  kunavo: {
+    name: 'Kunavo',
+    slug: 'kunavo',
+    pricingType: 'API',
+    pricingUrl: 'https://kunavo.com/pricing',
+    apiDocsUrl: 'https://kunavo.com/docs/quickstart',
+    apiUrl: 'https://kunavo.com/pricing.json',
+    website: 'https://kunavo.com',
+    type: 'aggregator',
+    region: 'global',
+    accessFromChina: null,
+    priority: 2,
+    notes: 'Text rates in USD per million tokens. Long-input prices are separate context bands.',
+  },
+
   ofox: {
     name: 'Ofox',
     slug: 'ofox',

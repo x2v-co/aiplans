@@ -46,6 +46,7 @@ import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
 import { ofoxHosted, channelRoutes } from '../src/lib/channel-routes';
 import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
 import { PROVIDER_CONFIGS } from './utils/provider-config';
+import { scrapeKunavoDynamic } from './scrapers/kunavo-dynamic';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
@@ -126,6 +127,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: ofoxHosted.name, fn: scrapeOfoxHosted, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'Kunavo', fn: scrapeKunavoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: FLASH_AI, fn: scrapeFlashAi, priority: 2, fullCatalog: false, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -706,6 +708,7 @@ function getChannelProviderKey(source: string): string {
     'Anyscale': 'ANYSCALE',
     'XiuRouter': 'XIUROUTER',
     'XycAi': 'XYCAI',
+    Kunavo: 'KUNAVO',
     Ofox: 'OFOX',
     [FLASH_AI]: 'FLASH_AI',
     'Impact Relay': 'IMPACT_RELAY',
@@ -758,6 +761,17 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
       pricing_url: route.catalog, api_docs_url: route.docs, notes: config.notes,
     } satisfies DynamicProviderMetadata];
   })),
+  Kunavo: {
+    name: 'Kunavo',
+    slug: 'kunavo',
+    website_url: 'https://kunavo.com',
+    region: 'global',
+    type: 'aggregator',
+    access_from_china: null,
+    pricing_url: PROVIDER_CONFIGS.kunavo.pricingUrl,
+    api_docs_url: PROVIDER_CONFIGS.kunavo.apiDocsUrl,
+    notes: PROVIDER_CONFIGS.kunavo.notes,
+  },
   Ofox: {
     name: 'Ofox',
     slug: 'ofox',
@@ -1094,6 +1108,7 @@ function getChannelWebsite(source: string): string {
     'Replicate': 'https://replicate.com',
     'Anyscale': 'https://anyscale.com',
     'XiuRouter': 'https://router.xiu.ai',
+    Kunavo: 'https://kunavo.com',
     Ofox: 'https://ofox.ai',
     [FLASH_AI]: FLASH_URL,
     'Impact Relay': 'https://impact-relay.com',
