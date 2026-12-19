@@ -62,15 +62,21 @@ export function AuditedPricingFacts({ item, locale }: { item: AiCatalogItem; loc
       ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
       : 'border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300';
 
+  const headline = auditedPrice(item, locale);
+  const compactHeadline = headline.length > 48;
+
   return (
     <section className="mt-8 rounded-2xl border border-zinc-200/80 bg-white p-6 shadow-xs dark:border-zinc-800 dark:bg-zinc-950">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-200/80 pb-5 dark:border-zinc-800">
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
             {zh ? '价格与核验' : 'Pricing and verification'}
           </h2>
-          <p className="mt-2 text-2xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50">
-            {auditedPrice(item, locale)}
+          <p className={compactHeadline
+            ? 'mt-2 max-w-3xl text-base font-medium leading-6 text-zinc-800 dark:text-zinc-200'
+            : 'mt-2 text-2xl font-bold tracking-tight tabular-nums text-zinc-950 dark:text-zinc-50'}
+          >
+            {headline}
           </p>
         </div>
         <dl className="flex flex-wrap items-center gap-3 text-xs">

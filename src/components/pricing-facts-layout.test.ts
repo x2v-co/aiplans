@@ -75,6 +75,13 @@ test('AuditedPricingFacts renders Kling grouped headers and bullet list instead 
   assert.match(html, /计费说明与细则/);
 });
 
+test('AuditedPricingFacts scales down headline font size for long pricing summaries', () => {
+  const jev = AI_VERTICAL_CATALOG.find((item) => item.slug === 'jev-1.16.0')!;
+  const html = renderToStaticMarkup(createElement(AuditedPricingFacts, { item: jev, locale: 'zh' }));
+  assert.match(html, /text-base font-medium/);
+  assert.doesNotMatch(html, /text-2xl font-bold/);
+});
+
 test('PricingSummaryList splits semicolon-separated pricing into list items', () => {
   const html = renderToStaticMarkup(
     createElement(PricingSummaryList, {
