@@ -1,157 +1,193 @@
 /**
- * DMXAPI / 大模型API Scraper - Dynamic fetching from API endpoint
- * NO FALLBACK DATA - Fails cleanly when scraping fails
+ * DMXAPI / 大模型API Scraper - Dynamic fetching from public RMB pricing API.
+ *
+ * 2026-12-19: The old /api/pricing endpoint now returns HTTP 403
+ * ("pricing is disabled"). The public pricing page https://www.dmxapi.cn/rmb
+ * loads https://www.dmxapi.cn/api/dmxapi/rmb/pricing/public (HTTP 200, no auth).
+ *
+ * For simple single-tier expressions `tier("base", p * A + c * B ...)`, the
+ * coefficients are DMXAPI's published CNY per 1M token prices (含税6%).
+ * Tiered (`len <= ...`), time-of-day (`hour(...)`), per-request (`fixed(...)`),
+ * `u("...tokens")`, non-text, and hidden models are skipped.
+ *
+ * NO FALLBACK DATA - Fails cleanly when scraping fails.
  */
 
-import { normalizeModelName } from '../utils/validator';
-import { PlaywrightScraper, PriceData, ScraperResult } from './lib/playwright-scraper';
+import { normalizeModelName, validatePrice, type ScrapedPrice, type ScraperResult } from '../utils/validator';
 
-const DMXAPI_PRICING_URL = 'https://www.dmxapi.cn/rmb';
-const DMXAPI_API_URL = 'https://www.dmxapi.cn/api/pricing';
+export const DMXAPI_PRICING_URL = 'https://www.dmxapi.cn/rmb';
+export const DMXAPI_PUBLIC_API_URL = 'https://www.dmxapi.cn/api/dmxapi/rmb/pricing/public';
+const DMXAPI_SOURCE = 'DMXAPI';
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+
+export interface DMXAPIModelEntry {
+  key?: unknown;
+  name?: unknown;
+  supplier?: unknown;
+  tags?: unknown;
+  hidden?: unknown;
+}
+
+export interface DMXAPIPublicPayload {
+  success?: unknown;
+  data?: {
+    currency?: unknown;
+    billingExpr?: Record<string, unknown>;
+    models?: DMXAPIModelEntry[];
+    modelParams?: Record<string, { context_length?: unknown } | undefined>;
+  };
+}
+
+export interface ParsedBaseTierExpr {
+  input: number;
+  output: number;
+  cached?: number;
+}
 
 /**
- * Base price per ratio unit in CNY
- * Based on analysis: gpt-4o has model_ratio=6.25 and official price ~¥15/1M input
- * So base ≈ ¥2.4 per ratio unit
+ * Parse a single base-tier linear token billing expression:
+ *   tier("base", p * A + c * B [+ cr * C ...])
+ * Rejects tiered (`len <= ...`), time-of-day (`hour(...)`), per-request
+ * (`fixed(...)`), `u("...tokens")`, non-base tiers, or malformed formulas.
  */
-const BASE_PRICE_CNY = 2.4;
+export function parseDMXAPIBaseExpr(expr: unknown): ParsedBaseTierExpr | null {
+  if (typeof expr !== 'string') return null;
+  const trimmed = expr.trim();
+  const outer = trimmed.match(/^tier\s*\(\s*"base"\s*,\s*([^()]+)\s*\)$/);
+  if (!outer) return null;
+
+  const body = outer[1].trim();
+  if (!body) return null;
+
+  const coeffs = new Map<string, number>();
+  for (const rawTerm of body.split('+')) {
+    const term = rawTerm.trim();
+    const match = term.match(/^([a-zA-Z][a-zA-Z0-9_]*)\s*\*\s*(\d+(?:\.\d+)?)$/);
+    if (!match) return null;
+    const variable = match[1];
+    const value = Number(match[2]);
+    if (!Number.isFinite(value) || coeffs.has(variable)) return null;
+    coeffs.set(variable, value);
+  }
+
+  const input = coeffs.get('p');
+  const output = coeffs.get('c');
+  if (input == null || output == null) return null;
+
+  const cached = coeffs.get('cr');
+  return { input, output, cached };
+}
 
 /**
- * Model name mappings for normalization
+ * Pure parser for the DMXAPI public RMB pricing JSON payload.
  */
-const MODEL_MAPPINGS: Record<string, { name: string; context: number }> = {
-  'gpt-4o': { name: 'gpt-4o', context: 128000 },
-  'gpt-4o-mini': { name: 'gpt-4o-mini', context: 128000 },
-  'gpt-4.1': { name: 'gpt-4.1', context: 128000 },
-  'gpt-4.1-mini': { name: 'gpt-4.1-mini', context: 128000 },
-  'gpt-4.1-nano': { name: 'gpt-4.1-nano', context: 128000 },
-  'o3-mini': { name: 'o3-mini', context: 200000 },
-  'o4-mini': { name: 'o4-mini', context: 128000 },
-  'claude-3-5-sonnet-20241022': { name: 'claude-3.5-sonnet', context: 200000 },
-  'claude-3-5-sonnet-20240620': { name: 'claude-3.5-sonnet', context: 200000 },
-  'claude-3-5-haiku-20241022': { name: 'claude-3.5-haiku', context: 200000 },
-  'claude-3-opus-20240229': { name: 'claude-3-opus', context: 200000 },
-  'claude-3-7-sonnet-20250219': { name: 'claude-3.7-sonnet', context: 200000 },
-  'deepseek-chat': { name: 'deepseek-chat', context: 128000 },
-  'deepseek-reasoner': { name: 'deepseek-r1', context: 128000 },
-  'gemini-2.5-pro-preview-05-06': { name: 'gemini-2.5-pro', context: 200000 },
-  'gemini-2.5-flash-preview-04-17': { name: 'gemini-2.5-flash', context: 200000 },
-  'qwen-max': { name: 'qwen-max', context: 128000 },
-  'qwen-plus': { name: 'qwen-plus', context: 128000 },
-};
-
-class DMXAPIScraper extends PlaywrightScraper {
-  getSourceName(): string {
-    return 'DMXAPI';
+export function parseDMXAPIPublicPricing(payload: DMXAPIPublicPayload): ScrapedPrice[] {
+  if (payload?.success !== true) return [];
+  const data = payload.data;
+  if (!data || !Array.isArray(data.models) || !data.billingExpr || typeof data.billingExpr !== 'object') {
+    return [];
+  }
+  if (data.currency != null && data.currency !== 'CNY') {
+    return [];
   }
 
-  getSourceUrl(): string {
-    return DMXAPI_PRICING_URL;
+  const prices: ScrapedPrice[] = [];
+  const seen = new Set<string>();
+
+  for (const model of data.models) {
+    if (!model || model.hidden === true) continue;
+    if (!Array.isArray(model.tags) || !model.tags.includes('文本')) continue;
+    const key = typeof model.key === 'string' ? model.key.trim() : '';
+    if (!key) continue;
+
+    const parsed = parseDMXAPIBaseExpr(data.billingExpr[key]);
+    if (!parsed) continue;
+
+    const { input, output, cached } = parsed;
+    if (input <= 0 || output <= 0 || !validatePrice(input) || !validatePrice(output)) continue;
+
+    const modelName = normalizeModelName(key).toLowerCase();
+    if (!modelName || seen.has(modelName)) continue;
+    seen.add(modelName);
+
+    const rawCtx = data.modelParams?.[key]?.context_length;
+    const parsedCtx = typeof rawCtx === 'number' ? rawCtx : Number(rawCtx);
+    const contextWindow = Number.isFinite(parsedCtx) && parsedCtx > 0 ? parsedCtx : undefined;
+
+    const cachedInputPricePer1M =
+      cached != null && validatePrice(cached) ? cached : undefined;
+
+    prices.push({
+      modelName,
+      modelSlug: modelName.replace(/\s+/g, '-'),
+      inputPricePer1M: input,
+      outputPricePer1M: output,
+      cachedInputPricePer1M,
+      contextWindow,
+      isAvailable: true,
+      currency: 'CNY',
+    });
   }
 
-  async scrape(): Promise<ScraperResult> {
-    const errors: string[] = [];
-    const prices: PriceData[] = [];
+  return prices;
+}
 
-    // Navigate to the main page first to establish context
-    await this.navigate(DMXAPI_PRICING_URL);
-    await this.page!.waitForTimeout(2000);
-
-    // Use the API endpoint to get pricing data
-    let response;
-    try {
-      const apiResponse = await this.page!.context().request.fetch(DMXAPI_API_URL);
-      response = await apiResponse.json();
-    } catch (error) {
-      errors.push(`Failed to fetch pricing data from DMXAPI API endpoint: ${error}`);
+export async function scrapeDMXAPIDynamic(): Promise<ScraperResult> {
+  try {
+    const res = await fetch(DMXAPI_PUBLIC_API_URL, {
+      headers: {
+        'User-Agent': BROWSER_UA,
+        'Accept': 'application/json',
+        'Referer': DMXAPI_PRICING_URL,
+      },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) {
       return {
+        source: DMXAPI_SOURCE,
         success: false,
-        source: this.getSourceName(),
         prices: [],
-        errors,
+        errors: [`DMXAPI public pricing endpoint returned HTTP ${res.status}`],
       };
     }
 
-    if (!response?.data?.model_info) {
-      errors.push('Failed to fetch pricing data from DMXAPI API endpoint');
+    const payload = (await res.json()) as DMXAPIPublicPayload;
+    if (payload?.success !== true) {
       return {
+        source: DMXAPI_SOURCE,
         success: false,
-        source: this.getSourceName(),
         prices: [],
-        errors,
+        errors: ['DMXAPI public pricing endpoint returned success!=true'],
       };
     }
 
-    const models = response.data.model_info as Array<{
-      model_name: string;
-      price_info: {
-        default: {
-          default: {
-            quota_type: number;
-            model_price: number;
-            model_ratio: number;
-            model_completion_ratio: number;
-          };
-        };
-      };
-    }>;
-
-    console.log(`📊 Found ${models.length} models in API response`);
-
-    for (const model of models) {
-      const priceInfo = model.price_info?.default?.default;
-      if (!priceInfo || priceInfo.quota_type !== 1) continue; // Skip non-token-based models
-
-      const mapping = MODEL_MAPPINGS[model.model_name];
-      if (!mapping) continue; // Skip unknown models
-
-      const inputRatio = priceInfo.model_ratio || 0;
-      const completionRatio = priceInfo.model_completion_ratio || 1;
-
-      if (inputRatio <= 0) continue;
-
-      // model_ratio is the input price ratio
-      // model_completion_ratio is the output/input price ratio
-      // So output = input_ratio * completion_ratio * base
-      const inputPrice = Math.round(inputRatio * BASE_PRICE_CNY * 100) / 100;
-      const outputPrice = Math.round(inputRatio * completionRatio * BASE_PRICE_CNY * 100) / 100;
-
-      // Avoid duplicates (some models have multiple versions)
-      if (!prices.some(p => p.modelName === normalizeModelName(mapping.name))) {
-        prices.push({
-          modelName: normalizeModelName(mapping.name),
-          inputPricePer1M: inputPrice,
-          outputPricePer1M: outputPrice,
-          contextWindow: mapping.context,
-          isAvailable: true,
-          currency: 'CNY',
-        });
-        console.log(`  ✅ Found: ${model.model_name} -> ${mapping.name} - ¥${inputPrice}/¥${outputPrice} per 1M tokens`);
-      }
-    }
-
+    const prices = parseDMXAPIPublicPricing(payload);
     if (prices.length === 0) {
-      errors.push('No pricing data could be extracted from DMXAPI API endpoint');
+      return {
+        source: DMXAPI_SOURCE,
+        success: false,
+        prices: [],
+        errors: ['No text model prices could be extracted from DMXAPI public pricing endpoint'],
+      };
     }
 
     return {
-      success: errors.length === 0 && prices.length > 0,
-      source: this.getSourceName(),
+      source: DMXAPI_SOURCE,
+      success: true,
       prices,
-      errors: errors.length > 0 ? errors : undefined,
+    };
+  } catch (error) {
+    return {
+      source: DMXAPI_SOURCE,
+      success: false,
+      prices: [],
+      errors: [`Failed to fetch DMXAPI public pricing endpoint: ${String(error)}`],
     };
   }
 }
 
-export async function scrapeDMXAPIDynamic(): Promise<ScraperResult> {
-  const scraper = new DMXAPIScraper();
-  return scraper.run();
-}
-
-// CLI test
 if (require.main === module) {
   scrapeDMXAPIDynamic().then(result => {
-    console.log('\n📊 Scrape Result:');
     console.log(JSON.stringify(result, null, 2));
   });
 }

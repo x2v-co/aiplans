@@ -25,18 +25,23 @@ export function extractText(html: string): string {
   return decodeEntities(visible);
 }
 
+export type NormalizeKind = 'quota' | 'pricing';
+
 // Avoid matching the letter x inside words such as "experience".
 const QUOTA_LINE = /\b(?:usage|limits?|messages?|tokens?|hours?|weekly|prompts?|requests?|5[- ]hour|x)\b|\b\d+(?:\.\d+)?\s*(?:x\b|×)|倍|额度|次/i;
 
+// Price-like tokens for pricing pages: currency amounts, credit/积分 amounts, or bare numeric table cells.
+const PRICING_LINE = /(?:US\$|[$¥￥€£₹])\s*(?:\d[\d,]*(?:\.\d+)?|\.\d+)|\b\d[\d,]*(?:\.\d+)?\s*(?:USD|CNY|RMB|EUR|INR)\b|\b(?:USD|CNY|RMB|EUR|INR)\s*\d[\d,]*(?:\.\d+)?\b|\d[\d,]*(?:\.\d+)?\s*元|\b\d[\d,]*(?:\.\d+)?\s*credits?\b|\bcredits?\s*[:/×x-]?\s*\d[\d,]*(?:\.\d+)?|\d[\d,]*(?:\.\d+)?\s*积分|积分\s*[:：]?\s*\d[\d,]*(?:\.\d+)?|^\d[\d,]*(?:\.\d+)?$/i;
+
 /** Ignore rendering whitespace and volatile metadata; preserve dates in quota/promotion prose. */
-export function normalizeQuotaText(text: string): string {
+export function normalizeQuotaText(text: string, kind: NormalizeKind = 'quota'): string {
   return text.normalize('NFKC').replace(/\r\n?/g, '\n').split('\n')
     .map((line) => line
       .replace(/[\u200b-\u200d\ufeff]/g, '')
       .replace(/\b(?:nonce|request[-_ ]?id|trace[-_ ]?id)\s*[:=]\s*[\w.-]+/gi, '')
       .replace(/\b(?:last updated|updated at|generated at|fetched at)\s*:?\s*\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?/gi, '')
       .replace(/\s+/g, ' ').trim())
-    .filter((line) => line.length > 0 && QUOTA_LINE.test(line))
+    .filter((line) => line.length > 0 && (QUOTA_LINE.test(line) || (kind === 'pricing' && PRICING_LINE.test(line))))
     .join('\n');
 }
 

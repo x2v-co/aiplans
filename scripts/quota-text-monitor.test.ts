@@ -194,6 +194,54 @@ test('fetchSourceText retries once on 403 with alternate headers, then warns', a
   await assert.rejects(fetchSourceText(source, empty), /No quota text/);
 });
 
+test('fetchSourceText handles text/markdown pricing, JSON pricing feeds, and rendered sources via injected renderer', async () => {
+  const mdSource = { id: 'vertical-md', name: 'MD', url: 'https://example.invalid/pricing.md', kind: 'pricing' as const };
+  const markdown = [
+    '# Pricing',
+    '| Model | Cost |',
+    '| Kling 4.5 | $0.049/s <span class="note">promo</span> |',
+    '| Image | ￥1.5 |',
+    'Plain intro without numbers',
+  ].join('\n');
+  const mdText = await fetchSourceText(mdSource, async () => new Response(markdown, {
+    headers: { 'content-type': 'text/markdown; charset=utf-8' },
+  }));
+  assert.equal(mdText, '| Kling 4.5 | $0.049/s <span class="note">promo</span> |\n| Image | ¥1.5 |');
+
+  const jsonSource = { id: 'vertical-json', name: 'JSON', url: 'https://example.invalid/v1/models', kind: 'pricing' as const };
+  const jsonBody = JSON.stringify({
+    data: [
+      { id: 'baseten/elephant-1', pricing: { output: '0', input: '0.000000035' } },
+      { id: 'baseten/bison-1', pricing: { input: '0.0000001', output: '0' } },
+    ],
+  });
+  const jsonText = await fetchSourceText(jsonSource, async () => new Response(jsonBody, {
+    headers: { 'content-type': 'application/json' },
+  }));
+  assert.equal(jsonText, [
+    'baseten/bison-1 tokens pricing: {"input":"0.0000001","output":"0"}',
+    'baseten/elephant-1 tokens pricing: {"input":"0.000000035","output":"0"}',
+  ].join('\n'));
+
+  const renderedUrls: string[] = [];
+  const renderSource = { id: 'vertical-spa', name: 'SPA', url: 'https://example.invalid/spa-pricing', kind: 'pricing' as const, render: true };
+  const renderedText = await fetchSourceText(
+    renderSource,
+    async () => { throw new Error('Static fetch must not run for render:true sources'); },
+    async (url) => {
+      renderedUrls.push(url);
+      return 'Welcome\nPro Plan\n$19.9\n20\n';
+    },
+  );
+  assert.deepEqual(renderedUrls, ['https://example.invalid/spa-pricing']);
+  assert.equal(renderedText, '$19.9\n20');
+
+  await assert.rejects(
+    fetchSourceText(renderSource, undefined, async () => 'Loading...'),
+    /No pricing text/,
+  );
+});
+
 test('disabled sources carry a reason', () => {
   for (const s of QUOTA_TEXT_SOURCES) if (s.enabled === false) assert.ok(s.disabledReason);
 });
@@ -345,10 +393,11 @@ test('source-failure state stays retryable without channels, then delivers via F
     }
     return new Response('', { status: 500 });
   };
-  await main(['--apply'], () => {}, { env, sql: db.sql, fetcher });
+  const renderer = async () => { throw new Error('HTTP 500'); };
+  await main(['--apply'], () => {}, { env, sql: db.sql, fetcher, renderer });
   const pending = JSON.parse(await readFile(stateFile, 'utf8')) as FailureState;
   assert.ok(Object.values(pending).every((entry) => entry.consecutive === 1 && !entry.alertedAt));
-  await main(['--apply'], () => {}, { env: { ...env, FEISHU_ALERT_WEBHOOK_URL: 'http://127.0.0.1/alert' }, sql: db.sql, fetcher });
+  await main(['--apply'], () => {}, { env: { ...env, FEISHU_ALERT_WEBHOOK_URL: 'http://127.0.0.1/alert' }, sql: db.sql, fetcher, renderer });
   assert.equal(messages.length, 1);
   const delivered = JSON.parse(await readFile(stateFile, 'utf8')) as FailureState;
   assert.ok(Object.values(delivered).every((entry) => entry.consecutive === 2 && entry.alertedAt));
