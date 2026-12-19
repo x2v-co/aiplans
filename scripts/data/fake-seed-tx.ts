@@ -6,7 +6,7 @@ export function fakeSeedTx(initial: Partial<Record<string, FakeRow[]>> = {}) {
   const data: Record<string, FakeRow[]> = { providers: [], models: [], plans: [], model_plan_mapping: [], usage_prices: [], api_channel_prices: [], api_channel_price_variants: [], ...structuredClone(initial) } as Record<string, FakeRow[]>;
   let id = 1000; let writes = 0;
   const frag = (v: unknown) => (v as { fragment: unknown }).fragment;
-  const unwrap = (v: unknown) => (v && typeof v === 'object' && '__fakeJson' in v ? structuredClone((v as { value: unknown }).value) : v);
+  const unwrap = (v: unknown) => (v && typeof v === 'object' && '__fakeJson' in v && 'value' in v ? structuredClone(v.value) : v);
   const unwrapPayload = (raw: Record<string, unknown>) =>
     Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, unwrap(v)]));
   const rawTx = (parts: TemplateStringsArray | unknown, ...values: unknown[]) => {
