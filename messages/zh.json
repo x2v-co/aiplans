@@ -482,6 +482,10 @@
     "window": "高峰：UTC 周一至周五 01:00–04:00 和 06:00–10:00，中国法定节假日除外。其余时间为低谷，周末和中国法定节假日全天为低谷（调休上班的周末也按低谷）。"
   },
   "nonLlmModels": {
+    "Active audio": "活跃音频",
+    "Active audio and video": "活跃音视频",
+    "Standby": "待机",
+    "USD / minute": "USD / 分钟",
     "Soniox Omnio v1 connection": "Soniox Omnio v1 连接时长",
     "connected_hour": "连接小时",
     "USD / connected hour": "USD / 连接小时",
