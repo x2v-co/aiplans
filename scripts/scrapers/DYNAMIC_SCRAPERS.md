@@ -85,6 +85,12 @@ These scrapers cover cloud providers, aggregators, and resellers.
   never published as a XiuRouter price.
 - Provider row seeded by `npm run seed:xiurouter` (id 69).
 
+#### Kunavo
+
+- The daily runner registers Kunavo as an aggregator for existing models. Check the [public USD catalog](https://kunavo.com/pricing.json) without database writes using `npx tsx scripts/scrapers/kunavo-dynamic.ts`.
+- Only reviewed text chat IDs with rates per million tokens are included. The headline applies up to and including `above_input_tokens` when present. The next band has its own input, output and cache rates. Exclude per-image, per-second and per-call charges.
+- A missing or duplicate mapped model fails the import. Check the [pricing page](https://kunavo.com/pricing) and update the reviewed map after a model retires.
+
 #### Ofox
 
 - The daily runner creates the global aggregator automatically. Check without database writes using `npx tsx scripts/scrapers/ofox-dynamic.ts`.
