@@ -535,8 +535,8 @@ async function processAPIScraper(
 
       updatedCount++;
     } catch (error) {
-      console.error(`  ❌ Error processing ${price.modelName}:`, error);
-      recordError(result.source, `${price.modelName}: ${errText(error)}`);
+      console.error(`  ❌ Error processing ${scrapedPrice.modelName}:`, error);
+      recordError(result.source, `${scrapedPrice.modelName}: ${errText(error)}`);
       errorCount++;
     }
   }
@@ -928,6 +928,8 @@ async function processUsageScraper(result: ScraperResult): Promise<ScraperRunRes
         const inserted = await db.from('usage_prices').insert({
           model_id: modelId,
           provider_id: providerId,
+          price_kind: row.priceKind,
+          unit: row.unit,
           ...desired,
         });
         if (inserted.error) throw inserted.error;
