@@ -6,6 +6,7 @@ import { ClaudeProQuota } from '@/components/claude-pro-quota';
 import { GoogleAiUltraQuota } from '@/components/google-ai-ultra-quota';
 import { QuotaBenchResults } from '@/components/quota-bench-results';
 import { GuideDates } from '@/components/guide-summary-card';
+import { splitFaqParagraphs, splitNotePrefix } from '@/components/quota-note-grid';
 import { claudeProQuotaFaq } from '@/lib/claude-pro-opus55';
 import { codexQuotaFaq } from '@/lib/codex-pro200';
 import { googleAiUltraQuotaFaq } from '@/lib/google-ai-ultra-5x';
@@ -111,10 +112,28 @@ export default async function QuotaBenchSpokePage({ params }: { params: Promise<
         </section>
 
         {faq && (
-          <section className="mt-8 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
-            <h2 className="text-base font-semibold text-zinc-950 dark:text-zinc-50">{faq.question}</h2>
-            <p className="mt-2 text-sm leading-6 text-zinc-600 dark:text-zinc-300">{faq.answer}</p>
-          </section>
+          <details className="mt-8 rounded-xl border border-zinc-200/80 bg-zinc-50/60 p-5 dark:border-zinc-800 dark:bg-zinc-900/40">
+            <summary className="cursor-pointer text-base font-semibold text-zinc-950 dark:text-zinc-50">
+              {faq.question}
+            </summary>
+            <div className="mt-3 space-y-2.5 border-t border-zinc-200/70 pt-3 text-sm leading-6 text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+              {splitFaqParagraphs(faq.answer).map((para) => {
+                const { label, body } = splitNotePrefix(para);
+                return (
+                  <p key={para}>
+                    {label ? (
+                      <>
+                        <strong className="font-semibold text-zinc-900 dark:text-zinc-100">{label}:</strong>{' '}
+                        {body}
+                      </>
+                    ) : (
+                      para
+                    )}
+                  </p>
+                );
+              })}
+            </div>
+          </details>
         )}
 
         {spoke.relatedGuide && (

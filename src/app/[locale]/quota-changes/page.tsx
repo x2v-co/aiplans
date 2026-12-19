@@ -20,8 +20,8 @@ export default async function QuotaChangesPage({ params }: { params: Promise<{ l
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: quotaHistoryJsonLd(locale === 'zh' ? 'zh' : 'en', changes) }} />
       <SiteHeader locale={locale} />
-      <div className="container mx-auto max-w-6xl px-4 py-6"><QuotaBenchResults locale={locale} compact /></div>
       <QuotaChanges changes={changes} locale={locale} />
+      <div className="container mx-auto max-w-6xl px-4 pb-10"><QuotaBenchResults locale={locale} compact /></div>
     </>
   );
 }

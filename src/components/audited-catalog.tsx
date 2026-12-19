@@ -145,15 +145,15 @@ export function AuditedPricingFacts({ item, locale }: { item: AiCatalogItem; loc
 export function DecisionModelCatalog({ items, locale }: { items: AiCatalogItem[]; locale: string }) {
   const zh = locale === 'zh';
   const money = (item: AiCatalogItem, price: number | null | undefined) => price == null ? '—' : formatCurrencyAmount(price, item.currency);
-  return <><DecisionModelCards items={items} locale={locale} /><div className="mt-8 overflow-x-auto rounded-xl border"><table className="w-full text-left text-sm">
-    <thead><tr>{[zh ? '模型' : 'Model', zh ? '每百万输入 token（原币种）' : 'Per 1M input tokens (native currency)', zh ? '每百万输出 token（原币种）' : 'Per 1M output tokens (native currency)', zh ? '每百万次任务（原币种）' : 'Per 1M tasks (native currency)', zh ? '状态 / 核验' : 'Status / verification', zh ? '来源' : 'Sources'].map(h => <th key={h} className="p-4">{h}</th>)}</tr></thead>
-    <tbody>{items.map(item => <tr key={item.slug} className="border-t align-top">
-      <td className="p-4"><Link className="text-blue-600 underline" href={`/${locale}/decision-models/${item.slug}`}>{item.name}</Link><p>{item.provider}</p>{item.contextWindowLabel && <p>{item.contextWindowLabel}{item.status === 'preview' && ` · ${zh ? '公开预览' : 'Public preview'}`}</p>}</td>
-      <td className="p-4">{money(item, item.inputPricePer1M)}</td><td className="p-4">{money(item, item.outputPricePer1M)}</td><td className="p-4">{money(item, item.pricePer1MTasks)}</td>
-      <td className="p-4">{item.priceStatus === 'priced' ? (zh ? '已标价' : 'Priced') : (zh ? '待核验' : 'Needs verification')}<p>{item.verifiedAt}</p><p>{item.notes}</p></td>
-      <td className="p-4">{item.sourceUrls?.map(source => <a key={source.url} className="block text-blue-600 underline" href={source.url} target="_blank" rel="noreferrer">{source.label}</a>) ?? '—'}</td>
+  return <><DecisionModelCards items={items} locale={locale} /><div className="mt-8 overflow-x-auto rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950"><table className="w-full text-left text-sm">
+    <thead className="border-b border-zinc-200/80 bg-zinc-50/80 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400"><tr>{[zh ? '模型' : 'Model', zh ? '每百万输入 token（原币种）' : 'Per 1M input tokens (native currency)', zh ? '每百万输出 token（原币种）' : 'Per 1M output tokens (native currency)', zh ? '每百万次任务（原币种）' : 'Per 1M tasks (native currency)', zh ? '状态 / 核验' : 'Status / verification', zh ? '来源' : 'Sources'].map(h => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+    <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80">{items.map(item => <tr key={item.slug} className="align-top hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+      <td className="px-4 py-3.5"><Link className="font-semibold text-blue-600 hover:underline dark:text-blue-400" href={`/${locale}/decision-models/${item.slug}`}>{item.name}</Link><p className="mt-0.5 text-xs text-zinc-500">{item.provider}</p>{item.contextWindowLabel && <p className="mt-1 text-xs text-zinc-500">{item.contextWindowLabel}{item.status === 'preview' && ` · ${zh ? '公开预览' : 'Public preview'}`}</p>}</td>
+      <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums">{money(item, item.inputPricePer1M)}</td><td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums">{money(item, item.outputPricePer1M)}</td><td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums">{money(item, item.pricePer1MTasks)}</td>
+      <td className="max-w-md px-4 py-3.5"><span className="font-medium text-zinc-900 dark:text-zinc-100">{item.priceStatus === 'priced' ? (zh ? '已标价' : 'Priced') : (zh ? '待核验' : 'Needs verification')}</span><p className="mt-0.5 text-xs tabular-nums text-zinc-500">{item.verifiedAt}</p>{item.notes && <p className="mt-1.5 text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.notes}</p>}</td>
+      <td className="px-4 py-3.5 text-xs">{item.sourceUrls?.map(source => <a key={source.url} className="mb-1 block text-blue-600 hover:underline dark:text-blue-400" href={source.url} target="_blank" rel="noreferrer">{source.label}</a>) ?? '—'}</td>
     </tr>)}</tbody>
-  </table><p className="p-4 text-sm">{zh ? '— 表示未知；审计未提供每百万次任务的价格，不能从 token 价格推算。' : '— means unknown. The audit supplies no per-million-task prices; token prices cannot determine task prices.'}</p></div></>;
+  </table><p className="border-t border-zinc-200/80 bg-zinc-50/50 px-4 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/30">{zh ? '— 表示未知；审计未提供每百万次任务的价格，不能从 token 价格推算。' : '— means unknown. The audit supplies no per-million-task prices; token prices cannot determine task prices.'}</p></div></>;
 }
 
 /** Card view shared with the other vertical pages (Card + provider logo); the table below stays the source of exact prices. */
@@ -162,17 +162,17 @@ export function DecisionModelCards({ items, locale }: { items: AiCatalogItem[]; 
   return <section className="mt-8" aria-labelledby="decision-model-cards-heading" data-testid="decision-model-cards">
     <h2 id="decision-model-cards-heading" className="text-2xl font-bold">{zh ? '模型卡片' : 'Model cards'}</h2>
     <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">{items.filter(item => item.slug).map(item =>
-      <Link key={item.slug} href={`/${locale}/decision-models/${item.slug}`} className="block h-full">
-        <Card className="h-full transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-800 dark:hover:bg-blue-950/20">
-          <CardContent className="flex h-full flex-col p-5">
+      <Link key={item.slug} href={`/${locale}/decision-models/${item.slug}`} className="block h-full min-w-0">
+        <Card className="h-full overflow-hidden transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-800 dark:hover:bg-blue-950/20">
+          <CardContent className="flex h-full min-w-0 flex-col p-5">
             <div className="flex items-center gap-2"><CatalogProviderLogo item={item} size={24} className="rounded-md" />
-              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">{item.provider}</p></div>
+              <p className="truncate text-xs font-medium uppercase tracking-wide text-zinc-500">{item.provider}</p></div>
             <h3 className="mt-2 text-lg font-bold">{item.name}</h3>
             <p className="mt-3 flex-1 text-sm leading-6 text-zinc-600 dark:text-zinc-400">{auditedPrice(item, locale)}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap gap-1.5">
               <Badge variant="secondary">{item.priceStatus === 'priced' ? (zh ? '已标价' : 'Priced') : (zh ? '待核验' : 'Needs verification')}</Badge>
               {item.status === 'preview' && <Badge variant="outline">{zh ? '公开预览' : 'Public preview'}</Badge>}
-              {item.contextWindowLabel && <Badge variant="outline">{item.contextWindowLabel}</Badge>}
+              {item.contextWindowLabel && <Badge variant="outline" className="max-w-full truncate" title={item.contextWindowLabel}>{item.contextWindowLabel}</Badge>}
             </div>
           </CardContent>
         </Card>
@@ -183,13 +183,13 @@ export function DecisionModelCards({ items, locale }: { items: AiCatalogItem[]; 
 /** Shared source-backed rate table for embeddings and rerankers. */
 export function EmbeddingModelCatalog({ items, locale }: { items: AiCatalogItem[]; locale: string }) {
   const zh = locale === 'zh';
-  return <div className="mt-8 overflow-x-auto rounded-xl border"><table className="w-full text-left text-sm">
-    <thead><tr>{[zh ? '模型' : 'Model', zh ? '价格' : 'Pricing', zh ? '状态 / 核验' : 'Status / verification', zh ? '来源' : 'Sources'].map(h => <th key={h} className="p-4">{h}</th>)}</tr></thead>
-    <tbody>{items.map(item => <tr key={item.slug} className="border-t align-top">
-      <td className="p-4"><Link className="text-blue-600 underline" href={`/${locale}/${item.kind === 'rerank-model' ? 'rerank-models' : 'embedding-models'}/${item.slug}`}>{item.name}</Link><p>{item.provider}</p></td>
-      <td className="p-4">{item.pricing}<p>{item.notes}</p></td>
-      <td className="p-4">{item.shutdownDate ? (zh ? '已下线' : 'Shut down') : item.status}<p>{item.verifiedAt}</p></td>
-      <td className="p-4">{item.sourceUrls?.map(source => <a key={source.url} className="block text-blue-600 underline" href={source.url} target="_blank" rel="noreferrer">{source.label}</a>)}</td>
+  return <div className="mt-8 overflow-x-auto rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-950"><table className="w-full text-left text-sm">
+    <thead className="border-b border-zinc-200/80 bg-zinc-50/80 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/70 dark:text-zinc-400"><tr>{[zh ? '模型' : 'Model', zh ? '价格' : 'Pricing', zh ? '状态 / 核验' : 'Status / verification', zh ? '来源' : 'Sources'].map(h => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
+    <tbody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/80">{items.map(item => <tr key={item.slug} className="align-top hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+      <td className="w-48 px-4 py-4"><Link className="font-semibold text-blue-600 hover:underline dark:text-blue-400" href={`/${locale}/${item.kind === 'rerank-model' ? 'rerank-models' : 'embedding-models'}/${item.slug}`}>{item.name}</Link><p className="mt-0.5 text-xs text-zinc-500">{item.provider}</p></td>
+      <td className="px-4 py-4"><p className="font-semibold text-zinc-950 dark:text-zinc-50">{item.pricing}</p>{item.notes && <p className="mt-1.5 max-w-2xl text-xs leading-5 text-zinc-500 dark:text-zinc-400">{item.notes}</p>}</td>
+      <td className="whitespace-nowrap px-4 py-4"><Badge variant="secondary">{item.shutdownDate ? (zh ? '已下线' : 'Shut down') : item.status}</Badge><p className="mt-1.5 text-xs tabular-nums text-zinc-500">{item.verifiedAt}</p></td>
+      <td className="w-44 px-4 py-4 text-xs">{item.sourceUrls?.map(source => <a key={source.url} className="mb-1 block text-blue-600 hover:underline dark:text-blue-400" href={source.url} target="_blank" rel="noreferrer">{source.label}</a>)}</td>
     </tr>)}</tbody>
   </table></div>;
 }
