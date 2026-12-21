@@ -170,6 +170,12 @@ function channelCurrency(cp: { currency?: string | null } | null | undefined): C
   return (cp?.currency || 'USD') as CurrencyCode;
 }
 
+// Keep the trailing decimal for whole millions without rounding 50k up to 0.1M.
+function formatMonthlyTokens(tokens: number): string {
+  const millions = tokens / 1_000_000;
+  return `${Number.isInteger(millions) ? millions.toFixed(1) : millions}M`;
+}
+
 async function getProductWithChannels(slug: string, now = new Date()) {
   // Get model with provider info
   const [model] = await sql<any[]>`
@@ -1109,7 +1115,7 @@ export default async function ModelPage({
                     <TableRow key={usage.level}>
                       <TableCell className="font-medium">{usage.level}</TableCell>
                       <TableCell>
-                        {(usage.inputTokens / 1000000).toFixed(1)}M in + {(usage.outputTokens / 1000000).toFixed(1)}M out
+                        {formatMonthlyTokens(usage.inputTokens)} in + {formatMonthlyTokens(usage.outputTokens)} out
                       </TableCell>
                       {sortedChannelPrices.slice(0, 4).map((cp: any) => {
                         const costInChannelCurrency = cp.input_price_per_1m == null || cp.output_price_per_1m == null ? null :
