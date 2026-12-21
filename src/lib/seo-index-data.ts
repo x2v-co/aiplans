@@ -31,6 +31,14 @@ export const getSeoIndexCatalog = cache(async (): Promise<SeoIndexRow[]> => {
                 (v.cached_input_price_per_1m >= 0 AND v.cached_input_price_per_1m < 'Infinity'::real)
               ))
         )) AS api_price_count,
+      (SELECT count(*)::int = 1 AND bool_and(p.slug = 'openrouter')
+        FROM api_channel_prices cp
+        JOIN providers p ON p.id = cp.provider_id
+        WHERE cp.model_id = m.id AND cp.is_available = true AND (
+          (cp.input_price_per_1m >= 0 AND cp.input_price_per_1m < 'Infinity'::real) OR
+          (cp.output_price_per_1m >= 0 AND cp.output_price_per_1m < 'Infinity'::real) OR
+          (cp.cached_input_price_per_1m >= 0 AND cp.cached_input_price_per_1m < 'Infinity'::real)
+        )) AS openrouter_only_api,
       (SELECT count(*)::int FROM usage_prices up
         LEFT JOIN plans pl ON pl.id = up.plan_id
         WHERE up.model_id = m.id AND up.is_available = true

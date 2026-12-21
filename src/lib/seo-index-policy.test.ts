@@ -217,3 +217,22 @@ test('batch-API variants are noindex, out of the sitemap and self-canonical', ()
   assert.equal(modelCanonicalSlug('gpt-5.2-(batch)'), 'gpt-5.2-(batch)');
   assert.equal(modelCanonicalSlug('openai-gpt-5-4'), 'gpt-5.4');
 });
+
+test('OpenRouter-only models without plans or authored descriptions are omitted from the sitemap but stay indexable', () => {
+  const orOnly = facts({ slug: 'aion-labs-aion-2-0', api_price_count: 1, openrouter_only_api: true });
+  const orWithPlan = facts({ slug: 'or-with-plan', api_price_count: 1, openrouter_only_api: true, priced_plan_count: 1 });
+  const orWithCopy = facts({
+    slug: 'or-with-copy',
+    api_price_count: 1,
+    openrouter_only_api: true,
+    description: 'Independent editorial benchmark summary written by aiplans analysts.',
+  });
+  const multiChannel = facts({ slug: 'kimi-k3', api_price_count: 2, openrouter_only_api: false });
+
+  assert.equal(modelShouldIndex(orOnly), true);
+  assert.deepEqual(
+    selectSeoModels([orOnly, orWithPlan, orWithCopy, multiChannel]).map(row => row.slug),
+    ['or-with-plan', 'or-with-copy', 'kimi-k3'],
+  );
+  assert.equal(selectSeoModels([orOnly], false).length, 1);
+});

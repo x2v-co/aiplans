@@ -9,6 +9,7 @@ import {
 } from './submit-indexnow';
 import { CALCULATOR_SCENARIO_SLUGS } from '../src/lib/calculator-scenarios';
 import { PRICING_GUIDE_SLUGS } from '../src/lib/pricing-guides';
+import { QUOTA_BENCH_SPOKE_SLUGS } from '../src/lib/quota-bench-spokes';
 import { STATIC_PATHS } from '../src/lib/sitemap-static-paths';
 import type { GroupedProduct } from '../src/lib/grouped-products';
 import type { ListedPlan } from '../src/lib/plans';
@@ -25,6 +26,9 @@ test('RESEARCH_PATHS covers every pricing guide and calculator scenario in both 
       assert.ok(pathSet.has(`/${locale}/calculator/${slug}`), `Missing /${locale}/calculator/${slug}`);
     }
     assert.ok(pathSet.has(`/${locale}/quota-bench`), `Missing /${locale}/quota-bench`);
+    for (const slug of QUOTA_BENCH_SPOKE_SLUGS) {
+      assert.ok(pathSet.has(`/${locale}/quota-bench/${slug}`), `Missing /${locale}/quota-bench/${slug}`);
+    }
     assert.ok(pathSet.has(`/${locale}/calculator`), `Missing /${locale}/calculator`);
   }
 

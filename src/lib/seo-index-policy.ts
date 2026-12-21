@@ -14,6 +14,8 @@ export interface SeoIndexFacts extends PlanComparisonCandidate {
   priced_subscription_count: number;
   priced_subscription_provider_count: number;
   available_api_count: number;
+  /** True when the only available priced API channel is OpenRouter (aggregator-only). */
+  openrouter_only_api?: boolean;
   active: boolean;
   is_llm: boolean;
 }
@@ -91,6 +93,17 @@ export function isLowValueModel(facts: SeoIndexFacts): boolean {
   return !hasModelPriceData(facts) && !publicModelDescription(facts.description);
 }
 
+/** Aggregator-only (single OpenRouter channel, no plans, no usage prices, no authored description)
+ * pages stay reachable and indexable, but are omitted from the sitemap so crawl budget
+ * concentrates on multi-channel comparisons, official prices, plans, and original benchmarks.
+ */
+export function isSitemapLowValueAggregatorModel(facts: SeoIndexFacts): boolean {
+  return Boolean(facts.openrouter_only_api)
+    && facts.priced_plan_count === 0
+    && facts.usage_price_count === 0
+    && !publicModelDescription(facts.description);
+}
+
 /** /compare/plans/[model] compares subscriptions for ONE model, not a model pair.
  * There is no independently authored comparison text in this route. Require two
  * priced subscriptions from two vendors; same-vendor tier permutations add no
@@ -113,7 +126,9 @@ export function selectSeoModels<T extends SeoIndexFacts>(rows: T[], applyPolicy 
   return rows.filter(row => row.active && row.is_llm && row.available_api_count > 0)
     .slice(0, 2000)
     .filter(row => !isGluedModelSlug(row.slug) && (!applyPolicy
-      || (isCatalogDirectoryModelSlug(row.slug) && !isLowValueModel(row))));
+      || (isCatalogDirectoryModelSlug(row.slug)
+        && !isLowValueModel(row)
+        && !isSitemapLowValueAggregatorModel(row))));
 }
 
 /**
