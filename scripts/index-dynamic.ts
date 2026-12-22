@@ -46,6 +46,8 @@ import { scrapeXycAiDynamic } from './scrapers/xycai-dynamic';
 import { ofoxHosted, channelRoutes } from '../src/lib/channel-routes';
 import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
 import { PROVIDER_CONFIGS } from './utils/provider-config';
+import { gatewayScrapers } from './scrapers/gateways';
+import { gateways } from './scrapers/gateways/common';
 import { scrapeKunavoDynamic } from './scrapers/kunavo-dynamic';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
@@ -133,6 +135,7 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'XiuRouter', fn: scrapeXiuRouterDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'XycAi', fn: scrapeXycAiDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: ofoxHosted.name, fn: scrapeOfoxHosted, priority: 2, fullCatalog: true, createProducts: false },
+  ...gatewayScrapers,
   { name: 'Kunavo', fn: scrapeKunavoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: FLASH_AI, fn: scrapeFlashAi, priority: 2, fullCatalog: false, createProducts: false },
@@ -766,6 +769,13 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
       name: route.name, slug: route.slug, website_url: route.catalog,
       region: 'global', type: 'aggregator', access_from_china: null,
       pricing_url: route.catalog, api_docs_url: route.docs, notes: config.notes,
+    } satisfies DynamicProviderMetadata];
+  })),
+  ...Object.fromEntries(Object.entries(gateways).map(([slug, g]) => {
+    return [g.name, {
+      name: g.name, slug, website_url: g.website, region: 'global',
+      type: slug === 'tokendesk' ? 'reseller' : 'aggregator', access_from_china: null,
+      pricing_url: g.pricing, api_docs_url: g.docs, notes: g.notes,
     } satisfies DynamicProviderMetadata];
   })),
   Kunavo: {
