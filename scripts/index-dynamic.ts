@@ -56,6 +56,17 @@ import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
 import { scrapeGikyDynamic } from './scrapers/giky-dynamic';
 import { scrapeDMXAPIDynamic } from './scrapers/dmxapi-dynamic';
+import { scrapeVercelAiGatewayDynamic } from './scrapers/vercel-ai-gateway-dynamic';
+import { scrapeXiaomiMiMoChinaDynamic, scrapeXiaomiMiMoGlobalDynamic } from './scrapers/xiaomi-mimo-dynamic';
+import { scrapeOpenCodeGoDynamic } from './scrapers/opencode-go-dynamic';
+import { scrapeOpenCodeZenDynamic } from './scrapers/opencode-zen-dynamic';
+import { scrapeMinimaxGlobalDynamic } from './scrapers/minimax-global-dynamic';
+import { scrapeZhipuGlobalDynamic } from './scrapers/zhipu-global-dynamic';
+import { scrapeBaiduGlobalDynamic } from './scrapers/baidu-global-dynamic';
+import { scrapeMeituanLongCatDynamic } from './scrapers/meituan-longcat-dynamic';
+import { scrapeLiquidDynamic } from './scrapers/liquid-dynamic';
+import { scrapePerplexityDynamic } from './scrapers/perplexity-dynamic';
+import { scrapeCloudflareWorkersAiDynamic } from './scrapers/cloudflare-workers-ai-dynamic';
 
 import {
   upsertChannelPrice,
@@ -71,6 +82,7 @@ import {
 import type { ScraperResult } from './utils/validator';
 import type { PlanScraperResult } from './utils/plan-validator';
 import { canonicalizeModelSlug, normalizeModelName, normalizeSlug } from './utils/model-normalizer';
+import { existingChannel, type ChannelRow } from './utils/existing-channel';
 import { checkModelIdentity } from './utils/model-identity-guard';
 import { closeBrowser } from './scrapers/base-fetcher';
 import { runWithTransientDegrade, type ScraperRunResult } from './utils/scraper-degrade';
@@ -86,6 +98,7 @@ interface ScraperConfig {
   fullCatalog?: boolean;
   /** Resellers/aggregators must not create canonical model rows from channel data. */
   createProducts?: boolean;
+  refreshProviderSlug?: string;
   /** Write usage_prices (per image / per second) instead of token channel rows. */
   usage?: boolean;
 }
@@ -144,6 +157,19 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Giky', fn: scrapeGikyDynamic, priority: 2, createProducts: false, usage: true },
   { name: 'DMXAPI', fn: scrapeDMXAPIDynamic, priority: 2, createProducts: false },
+  // Class-A official/gateway providers (refresh-only: never create models or retire unseen rows)
+  { name: 'Vercel AI Gateway', fn: () => scrapeVercelAiGatewayDynamic(), priority: 2, refreshProviderSlug: 'vercel-ai-gateway', createProducts: false },
+  { name: 'Xiaomi MiMo China', fn: () => scrapeXiaomiMiMoChinaDynamic(), priority: 2, refreshProviderSlug: 'xiaomi-mimo-china', createProducts: false },
+  { name: 'Xiaomi MiMo Global', fn: () => scrapeXiaomiMiMoGlobalDynamic(), priority: 2, refreshProviderSlug: 'xiaomi-mimo-global', createProducts: false },
+  { name: 'OpenCode Go', fn: () => scrapeOpenCodeGoDynamic(), priority: 2, refreshProviderSlug: 'opencode-go', createProducts: false },
+  { name: 'OpenCode Zen', fn: () => scrapeOpenCodeZenDynamic(), priority: 2, refreshProviderSlug: 'opencode-zen', createProducts: false },
+  { name: 'Minimax Global', fn: () => scrapeMinimaxGlobalDynamic(), priority: 2, refreshProviderSlug: 'minimax-global', createProducts: false },
+  { name: 'Zhipu Global', fn: () => scrapeZhipuGlobalDynamic(), priority: 2, refreshProviderSlug: 'zhipu-global', createProducts: false },
+  { name: 'Baidu Global', fn: () => scrapeBaiduGlobalDynamic(), priority: 2, refreshProviderSlug: 'baidu-global', createProducts: false },
+  { name: 'Meituan LongCat', fn: () => scrapeMeituanLongCatDynamic(), priority: 2, refreshProviderSlug: 'meituan', createProducts: false },
+  { name: 'Liquid', fn: () => scrapeLiquidDynamic(), priority: 2, refreshProviderSlug: 'liquid', createProducts: false },
+  { name: 'Perplexity', fn: () => scrapePerplexityDynamic(), priority: 2, refreshProviderSlug: 'perplexity', createProducts: false },
+  { name: 'Cloudflare Workers AI', fn: () => scrapeCloudflareWorkersAiDynamic(), priority: 2, refreshProviderSlug: 'cloudflare', createProducts: false },
 ];
 
 function printHelp(): void {
@@ -288,7 +314,8 @@ async function processAPIScraper(
   result: ScraperResult,
   channelName: string,
   fullCatalog = false,
-  createProducts = true
+  createProducts = true,
+  refreshProviderSlug?: string,
 ) {
   console.log(`\n🔄 Processing ${result.source} API results...`);
 
@@ -307,8 +334,27 @@ async function processAPIScraper(
     console.warn(`⚠️ ${result.source}: ${warningCount} item(s) skipped:\n   ${result.warnings!.join('\n   ')}`);
   }
 
-  // Get or create the channel's provider row.
-  const channelProviderId = await getChannelProviderId(result.source);
+  let existing: ReturnType<typeof existingChannel> | undefined;
+  if (refreshProviderSlug) {
+    const { databaseSql } = await import('./db/postgres-admin');
+    const rows = await databaseSql<ChannelRow[]>`
+      SELECT cp.provider_id, cp.model_id, m.slug, cp.currency, v.variant_key
+      FROM providers p JOIN api_channel_prices cp ON cp.provider_id = p.id
+      JOIN models m ON m.id = cp.model_id
+      LEFT JOIN api_channel_price_variants v ON v.provider_id = p.id AND v.model_id = m.id
+        AND v.is_available AND v.price_unit = cp.price_unit AND v.currency = cp.currency
+      WHERE p.slug = ${refreshProviderSlug} AND cp.is_available AND cp.price_unit = 'per_1m_tokens'
+        AND (m.shutdown_date IS NULL OR m.shutdown_date > (now() AT TIME ZONE 'UTC')::date)`;
+    existing = existingChannel(result, rows);
+    if (!existing.prices.length) {
+      console.warn('No matching active prices for ' + refreshProviderSlug + ', skipping refresh');
+      return { updated: 0, errors: 0, warnings: warningCount + 1 };
+    }
+    result = { source: result.source, success: true, prices: existing.prices, variants: existing.variants };
+  }
+  const channelProviderId = existing
+    ? existing.products.values().next().value?.provider_id
+    : await getChannelProviderId(result.source);
 
   if (!channelProviderId) {
     console.error(`❌ No provider ID found for channel: ${result.source}`);
@@ -328,6 +374,10 @@ async function processAPIScraper(
     const providerId = inferProviderId(price.modelName, channelName);
     const normalizedName = normalizeModelName(price.modelName);
     const normalizedSlug = canonicalizeModelSlug(price.modelSlug || normalizeSlug(price.modelName));
+    if (existing) {
+      const row = existing.products.get(normalizedSlug);
+      return row ? { id: row.model_id, slug: row.slug } : null;
+    }
     const OFFICIAL_PROVIDER_IDS = [33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50];
 
     // OpenRouter namespaces identify producers even when our hardcoded producer
@@ -867,14 +917,13 @@ async function getChannelProviderId(source: string): Promise<number | null> {
     region: metadata.region,
   });
 
-  const updates = {
+  const updates: Record<string, unknown> = {
     region: metadata.region,
     type: metadata.type,
     access_from_china: metadata.access_from_china,
     pricing_url: metadata.pricing_url,
     api_docs_url: metadata.api_docs_url,
-    logo: metadata.logo_url,
-    logo_url: metadata.logo_url,
+    ...(metadata.logo_url !== undefined ? { logo: metadata.logo_url, logo_url: metadata.logo_url } : {}),
     notes: metadata.notes,
     updated_at: new Date().toISOString(),
   };
@@ -1004,7 +1053,7 @@ async function runScraperQueue(
           value: await runWithTransientDegrade(scraper.name, scraper.fn,
             result => scraper.usage
               ? processUsageScraper(result)
-              : processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts)),
+              : processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts, scraper.refreshProviderSlug)),
         };
       } catch (reason) {
         results[index] = { status: 'rejected', reason };
@@ -1106,7 +1155,7 @@ function inferChannelType(source: string): string {
 }
 
 function inferRegion(source: string): string {
-  const chinaChannels = ['moonshot', 'minimax', 'zhipu', 'stepfun', 'qwen', 'seed', 'hunyuan', 'baidu', 'aliyun', 'bailian', 'volcengine', 'qianfan', 'siliconflow', 'dmxapi'];
+  const chinaChannels = ['moonshot', 'minimax', 'zhipu', 'stepfun', 'qwen', 'seed', 'hunyuan', 'baidu', 'aliyun', 'bailian', 'volcengine', 'qianfan', 'siliconflow', 'dmxapi', 'mimo', 'meituan'];
   const globalChannels = ['global', '国际版'];
   const slug = source.toLowerCase();
 

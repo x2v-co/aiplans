@@ -4,6 +4,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { BailianDeepSeekFlashNote } from '../components/bailian-deepseek-flash-note';
+import { BAILIAN_DEEPSEEK_FLASH_VERIFIED } from './bailian-deepseek-flash-note';
 
 for (const locale of ['en', 'zh']) {
   test(`${locale} 1214 list prices preserve region, currency, token units and peak/off-peak rates`, () => {
@@ -24,18 +25,22 @@ for (const locale of ['en', 'zh']) {
     if (locale === 'zh') {
       assert.match(html, /按量计费刊例.*人民币元\/每百万 Token/);
       assert.match(html, /输入单价不含缓存命中价格，输出包含思维链与回答/);
-      assert.match(html, /忙时：北京时间 08:00 至 22:00；闲时：北京时间 22:00 至次日 08:00/);
+      assert.match(html, /忙时：UTC\+8 周一至周五 09:00–12:00、14:00–18:00/);
+      assert.match(html, /闲时：其余时段，周末（含调休补班的周末）及中国法定节假日全天为闲时/);
       assert.match(html, /以响应结束时刻所属时段确定适用单价/);
       assert.match(html, /同地域、同部署范围的 1017 版本相同/);
     } else {
       assert.match(html, /Pay-as-you-go list prices in CNY per million tokens/);
       assert.match(html, /Input rates exclude cache-hit pricing; output includes reasoning and answers/);
-      assert.match(html, /Peak: 08:00–22:00 Beijing time; off-peak: 22:00–08:00 the next day/);
+      assert.match(html, /Peak: UTC\+8 Mon–Fri 09:00–12:00 and 14:00–18:00/);
+      assert.match(html, /off-peak: all other times, with weekends \(including statutory make-up work weekends\) and Chinese statutory holidays off-peak all day/);
       assert.match(html, /response completion time determines the applicable rate/);
       assert.match(html, /1017 version in the same region and deployment scope/);
     }
     assert.match(html, /UTC\+8/);
-    assert.match(html, /dateTime="2026-12-15"/i);
+    assert.match(html, /dateTime="2026-12-18"/i);
+    assert.equal(BAILIAN_DEEPSEEK_FLASH_VERIFIED, '2026-12-18');
+    assert.doesNotMatch(html, /08:00 至 22:00|08:00–22:00|22:00 至次日 08:00|22:00–08:00/);
     assert.ok(html.includes('href="https://help.aliyun.com/zh/model-studio/model-pricing"'));
     assert.doesNotMatch(html, /USD|US\$|href="[^\"]*\/models\//);
   });

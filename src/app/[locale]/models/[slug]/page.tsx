@@ -1,3 +1,4 @@
+import { gemini4CacheWriteNote, GEMINI_4_CACHE_WRITE_SOURCE } from '@/lib/gemini-4-cache-write-note';
 import { deriveProviderRegions, shouldShowChinaBadge, chinaAccessMark } from '@/lib/supported-regions';
 import { getSeoIndexCatalog } from '@/lib/seo-index-data';
 import { modelCanonicalSlug, modelShouldIndex } from '@/lib/seo-index-policy';
@@ -168,6 +169,12 @@ const channelTypeColors: Record<string, string> = {
  */
 function channelCurrency(cp: { currency?: string | null } | null | undefined): CurrencyCode {
   return (cp?.currency || 'USD') as CurrencyCode;
+}
+
+// Keep the trailing decimal for whole millions without rounding 50k up to 0.1M.
+function formatMonthlyTokens(tokens: number): string {
+  const millions = tokens / 1_000_000;
+  return `${Number.isInteger(millions) ? millions.toFixed(1) : millions}M`;
 }
 
 async function getProductWithChannels(slug: string, now = new Date()) {
@@ -640,6 +647,12 @@ export default async function ModelPage({
               {benchmarkScores.length > 0 && <a className="hover:underline" href="#benchmark-heading">{isZh ? '性能评测' : 'Benchmarks'}</a>}
             </nav>
           )}
+          {gemini4CacheWriteNote(product.slug, locale) && (
+            <p className="my-3 text-sm text-zinc-600 dark:text-zinc-400">
+              {gemini4CacheWriteNote(product.slug, locale)}{' '}
+              <a href={GEMINI_4_CACHE_WRITE_SOURCE} target="_blank" rel="noopener noreferrer" className="underline">{isZh ? 'Google 官方说明' : 'Google documentation'}</a>
+            </p>
+          )}
           <div className="flex flex-wrap gap-3">
             {product.context_window && (
               <Badge variant="outline" className="text-sm">
@@ -1109,7 +1122,7 @@ export default async function ModelPage({
                     <TableRow key={usage.level}>
                       <TableCell className="font-medium">{usage.level}</TableCell>
                       <TableCell>
-                        {(usage.inputTokens / 1000000).toFixed(1)}M in + {(usage.outputTokens / 1000000).toFixed(1)}M out
+                        {formatMonthlyTokens(usage.inputTokens)} in + {formatMonthlyTokens(usage.outputTokens)} out
                       </TableCell>
                       {sortedChannelPrices.slice(0, 4).map((cp: any) => {
                         const costInChannelCurrency = cp.input_price_per_1m == null || cp.output_price_per_1m == null ? null :

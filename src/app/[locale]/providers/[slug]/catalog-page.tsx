@@ -38,6 +38,7 @@ import { getTranslations } from 'next-intl/server';
 import { getGroupedProducts } from '@/lib/grouped-products';
 import { ProviderApiModels } from '@/components/provider-api-models';
 import { OpenAIPrivateInferenceNote } from '@/components/openai-private-inference-note';
+import { OpenAIChatWorkMergeNote } from '@/components/openai-chat-work-merge-note';
 import { ModelLifecycleBadge } from '@/components/model-lifecycle-badge';
 import { ProviderOutboundLink } from '@/components/provider-outbound-link';
 import { outboundChannelDataset } from '@/lib/funnel-analytics';
@@ -52,7 +53,10 @@ import { QoderMiniMaxM4FreeNote } from '@/components/qoder-minimax-m4-free-note'
 import { QwenTokenPlanNote } from '@/components/qwen-token-plan-note';
 import { VolcengineAgentPlanNote } from '@/components/volcengine-agent-plan-note';
 import { BailianDeepSeekFlashNote } from '@/components/bailian-deepseek-flash-note';
+import { QwenOmniRealtimeNote } from '@/components/qwen-omni-realtime-note';
 import { TogetherDeepSeekFlash1214Note } from '@/components/together-deepseek-flash-1214-note';
+import { PerplexityHydra1FlashNote } from '@/components/perplexity-hydra-1-flash-note';
+import { MiniMaxM4UsHostingNote } from '@/components/minimax-m4-us-hosting-note';
 import { guideForProviderSlug, PRICING_GUIDES } from '@/lib/pricing-guides';
 import {
   featureLooksEstimated,
@@ -316,6 +320,9 @@ export default async function ProviderPage({
           </div>
           {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
           {providerSlug === 'together-ai' && <TogetherDeepSeekFlash1214Note locale={locale} />}
+          {providerSlug === 'perplexity' && <PerplexityHydra1FlashNote locale={locale} />}
+          {providerSlug === 'minimax-global' && <MiniMaxM4UsHostingNote locale={locale} />}
+          {providerSlug === 'qwen' && <QwenOmniRealtimeNote locale={locale} />}
           {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>
@@ -339,6 +346,8 @@ export default async function ProviderPage({
             </Link>
           </div>
         </div>
+
+        {providerSlug === 'openai' && <OpenAIChatWorkMergeNote locale={locale} />}
 
         {/* Plans, grouped by product line. Two plans are only alternatives to
             each other when they share a plan_kind, so each kind gets its own

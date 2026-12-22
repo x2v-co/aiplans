@@ -122,7 +122,7 @@ test('only audited video/music values are numeric; range and approximation are e
 
 test('decision models distinguish free output from unknown task prices in en/zh', () => {
   const items = catalogForKind('decision-model');
-  assert.equal(items.length, 26); // 23 existing + Liquid d1.3 / d1.3-ultra + TypeSafe Jev 1.16.0
+  assert.equal(items.length, 29);
   assert.ok(!items.some(item => item.slug === 'decision-1'));
   for (const item of items) assert.equal(item.pricePer1MTasks, null);
   const snap = items.find(i => i.slug === 'subq-snap')!;
@@ -174,13 +174,15 @@ test('audited entries have factual modalities and the static audit passes withou
   assert.deepEqual(lyria.inputModalities, ['text']);
   assert.deepEqual(lyria.outputModalities, ['audio']);
   const multimodal: Record<string, string[]> = {
-    'cloudflare-clef': ['text', 'image'], 'cloudflare-clef-omni': ['text', 'image', 'audio', 'video'],
+    'cloudflare-clef-2': ['text', 'image'], 'cloudflare-clef': ['text', 'image'], 'cloudflare-clef-omni': ['text', 'image', 'audio', 'video'],
     'cloudflare-clef-flash': ['text', 'image'], 'cloudflare-clairic': ['text', 'image'],
     'subq-snap': ['text', 'image'],
     'liquid-d1': ['text', 'image'], 'liquid-d1-ultra': ['text', 'image'],
     'liquid-d1-3': ['text', 'image', 'audio'], 'liquid-d1-3-ultra': ['text', 'image', 'audio'],
+    'gemini-decision-2': ['text','image','video','audio'],
     'morph-reflex': ['text', 'image'], 'gemini-decision-1': ['text', 'image', 'video', 'audio'],
     'perplexity-pplx-decider-v1-3': ['text', 'image'], 'perplexity-pplx-decider-flash-v1-3': ['text', 'image'],
+    'perplexity-guardian-1-decider': ['text', 'image'],
   };
   for (const item of catalogForKind('decision-model')) {
     assert.deepEqual(item.inputModalities, multimodal[item.slug!] ?? ['text'], item.slug);
@@ -209,4 +211,13 @@ test('static audit still warns when verified prices lack numeric values or verif
   assert.equal(result.status, 0, result.stdout);
   for (const [slug] of invalid) assert.ok(result.stdout.includes(`:${slug}: pricingConfidence=verified`), result.stdout);
   assert.match(result.stdout, /0 critical, 8 warnings/);
+});
+
+test('Google December 15 releases use separate decision and editing units',()=>{
+  const music = catalogForKind('music-model').find(i=>i.slug==='lyria-4')!;
+  const decision = catalogForKind('decision-model').find(i=>i.slug==='gemini-decision-2')!;
+  for (const locale of ["zh","en"]) assert.match(renderToStaticMarkup(createElement(AuditedPricingFacts,{item:music,locale})),locale==="zh" ? /次请求/ : /request/);
+  assert.deepEqual([music.billingUnit,music.pricePerUnit],['per_request',0.1]);
+  assert.deepEqual([decision.inputPricePer1M,decision.outputPricePer1M],[0.1,0]);
+  for (const model of [music,decision]) assert.equal(model.releasedAt,'2026-12-15');
 });

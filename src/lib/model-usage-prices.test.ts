@@ -184,6 +184,19 @@ test('existing API official quotes keep exactly the same rendered page when usag
   assert.equal(officialUsageFallback([{ ...channel, providers: { type: 'aggregator' } }], rows).length, 3);
 });
 
+test('monthly estimates show the 50k output tokens used for the Light cost in both locales', async () => {
+  const azure: PricingChannel = { ...channel, input_price_per_1m: 5, output_price_per_1m: 30,
+    providers: { name: 'Azure OpenAI', type: 'cloud' } };
+  for (const locale of ['en', 'zh']) {
+    const html = await modelHtml([], [azure], locale);
+    const light = html.split('</tr>').find(row => row.includes('Light</td>'));
+    assert.ok(light);
+    assert.ok(light.includes('0.1M in + 0.05M out'));
+    assert.ok(light.includes('$2.00')); // 0.1 × $5 + 0.05 × $30
+    assert.ok(html.includes('1.0M in + 0.5M out'));
+  }
+});
+
 test('plan-only usage rows populate the matching plan card without becoming official quotes', async () => {
   assert.deepEqual(officialUsageFallback([], planRows), []);
   for (const locale of ['en', 'zh']) {

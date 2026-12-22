@@ -33,7 +33,7 @@ test('input-only policy covers exactly the 8 verified specs on their verified ch
     }
     assert.equal(isVerifiedFreePrice(spec.slug, channels[0]), false, 'input is never free');
   }
-  for (const slug of ['gpt-oss-120b', 'cloudflare-clef-2', 'clef', undefined]) assert.equal(isVerifiedFreeOutput(slug, 'cloudflare', 0.24), false);
+  for (const slug of ['gpt-oss-120b', 'clef', undefined]) assert.equal(isVerifiedFreeOutput(slug, 'cloudflare', 0.24), false);
   // Earlier exceptions are unchanged.
   assert.equal(isVerifiedFreeOutput('scaledown-extract', 'openrouter', 0.1), true);
   assert.equal(isVerifiedFreeOutput('perplexity-pplx-decider-v1-2', 'vercel-ai-gateway', 0.02), true);

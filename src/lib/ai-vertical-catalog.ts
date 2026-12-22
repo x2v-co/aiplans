@@ -1,3 +1,7 @@
+import { EVENING_CATALOG as GOOGLE_EVENING_CATALOG } from './evening-google-2026-12-14';
+import { EVENING_CATALOG as BAILIAN_EVENING_CATALOG } from './evening-bailian-2026-12-14';
+import { EVENING_CATALOG as CLOUDFLARE_EVENING_CATALOG } from './evening-cloudflare-2026-12-14';
+import { EVENING_CATALOG as AGNES_EVENING_CATALOG } from './evening-agnes-2026-12-14';
 import { CATALOG_1104, MUREKA_1104 } from './catalog-2026-11-04';
 import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
@@ -5,6 +9,12 @@ import { EMBEDDING_MODELS_1106 } from './catalog-2026-11-06-embeddings';
 import { QWEN_AUDIO_CATALOG } from './qwen-audio-2026-12-14';
 import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
 import { SONIOX_OMNIO } from './soniox-omnio';
+import { LINGX_TTS_2 } from './lingx-tts-2';
+import { PERPLEXITY_GUARDIAN_1_DECIDER } from './perplexity-guardian-1-decider';
+import { HY_IMAGE_3_5 } from './hy-image-3-5';
+import { MUSE_REALTIME_VOICE_ITEM } from './muse-realtime-voice';
+import { GPT_LIVE_1_2 } from './gpt-live-1-2';
+import { SEED_TTS_3_0 } from './seed-tts-3-0';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -80,7 +90,7 @@ export interface AiCatalogItem {
   /** zh copy for /zh/models/[slug]; replaces the English DB description (bestFor + notes) on zh pages. */
   descriptionZh?: string;
   benchmarkSummaries?: AiBenchmarkSummary[];
-  billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song';
+  billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song' | 'per_request';
   pricePerUnit?: number | null;
   pricePerUnitHigh?: number;
   /** Active video output ranges by currency when a single price cannot represent the model. */
@@ -127,16 +137,26 @@ const VERIFIED_AT = '2026-09-15';
  * logos and benchmark summaries for these static entries.
  */
 export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
+  ...GOOGLE_EVENING_CATALOG,
+  ...BAILIAN_EVENING_CATALOG,
+  ...CLOUDFLARE_EVENING_CATALOG,
+  ...AGNES_EVENING_CATALOG,
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
   FISH_AUDIO_REALTIME1_MINI,
   SONIOX_OMNIO,
+  LINGX_TTS_2,
+  HY_IMAGE_3_5,
+  MUSE_REALTIME_VOICE_ITEM,
+  GPT_LIVE_1_2,
+  SEED_TTS_3_0,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...CATALOG_1113,
   ...IMAGE_MODEL_CATALOG,
   ...PERPLEXITY_DECIDER_CATALOG,
+  PERPLEXITY_GUARDIAN_1_DECIDER,
   ...DECISION_MODELS_2026_11_03,
   ...DECISION_MODELS_2026_11_05,
   ...DECISION_MODELS_2026_11_12,
@@ -452,11 +472,12 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     capabilities: ['text-to-video', 'video editing'], bestFor: 'Video generation and editing on the Gemini API paid tier.', modelCategory: 'video', access: ['api'],
     inputModalities: ['text', 'image', 'video', 'audio'], outputModalities: ['video', 'text'],
     pricingConfidence: 'verified', lastVerified: '2026-11-06', verifiedAt: '2026-11-06',
-    notes: 'Generally available on the Gemini API paid tier (no free tier). The headline is the video-output rate per 1M tokens. At 720p, 5,792 output tokens/second gives an estimated $0.10136/second for video output only; input and text output are billed separately. Replacement for the Veo 3.1 previews and gemini-omni-flash-preview, which shut down 2026-10-22. Vertex AI pricing was not verified. Effective December 3, 2026, all API requests to gemini-omni-1.1-flash automatically route to gemini-omni-1.2-flash and are billed at gemini-omni-1.2-flash rates. Listed 1.1 prices are unchanged until that date.',
-    descriptionZh: 'Gemini Omni 1.1 Flash（gemini-omni-1.1-flash）API 价格。付费档（无免费档）。输入 $1.50/1M（文本 / 图像 / 视频 / 音频），文本输出 $9.00/1M，视频输出 $17.50/1M。720p 下 5,792 输出 tokens/秒，仅视频输出约 $0.10136/秒；输入与文本输出另计。用于替代已于 2026-10-22 停用的 Veo 3.1 预览版与 gemini-omni-flash-preview。Vertex AI 价格未核验。2026-12-03 起自动路由到 1.2，之后按 gemini-omni-1.2-flash 价格计费；在此之前仍按上面列出的 1.1 价格。',
+    notes: 'Generally available on the Gemini API paid tier (no free tier). The headline is the video-output rate per 1M tokens. At 720p, 5,792 output tokens/second gives an estimated $0.10136/second for video output only; input and text output are billed separately. Replacement for the Veo 3.1 previews and gemini-omni-flash-preview, which shut down 2026-10-22. Vertex AI pricing was not verified. Effective December 10, 2026, all API requests to gemini-omni-1.1-flash automatically route to gemini-omni-1.2-flash and are billed at gemini-omni-1.2-flash rates. Listed 1.1 prices are unchanged until that date.',
+    descriptionZh: 'Gemini Omni 1.1 Flash（gemini-omni-1.1-flash）API 价格。付费档（无免费档）。输入 $1.50/1M（文本 / 图像 / 视频 / 音频），文本输出 $9.00/1M，视频输出 $17.50/1M。720p 下 5,792 输出 tokens/秒，仅视频输出约 $0.10136/秒；输入与文本输出另计。用于替代已于 2026-10-22 停用的 Veo 3.1 预览版与 gemini-omni-flash-preview。Vertex AI 价格未核验。2026-12-10 起自动路由到 1.2，之后按 gemini-omni-1.2-flash 价格计费；在此之前仍按上面列出的 1.1 价格。',
     sourceUrls: [
       { label: 'Gemini API pricing', url: 'https://ai.google.dev/gemini-api/docs/pricing', publisher: 'Google' },
       { label: 'Gemini API deprecations', url: 'https://ai.google.dev/gemini-api/docs/deprecations', publisher: 'Google' },
+      { label: 'Gemini API changelog — effective December 10, 2026', url: 'https://ai.google.dev/gemini-api/docs/changelog', publisher: 'Google' },
     ], url: 'https://ai.google.dev/gemini-api/docs/pricing',
   },
   {
@@ -472,11 +493,40 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     capabilities: ['text-to-video'], bestFor: 'Video generation on the Gemini API paid tier.', modelCategory: 'video', access: ['api'],
     inputModalities: ['text', 'image', 'video'], outputModalities: ['video', 'text'],
     pricingConfidence: 'verified', lastVerified: '2026-11-06', verifiedAt: '2026-11-06',
-    notes: 'Paid tier only on the Gemini API (free tier not available). The headline is the video-output rate per 1M tokens; text output includes thinking tokens. At 720p, 5,792 output tokens/second × $12/1M gives an estimated $0.069504/second (listed ≈ $0.07/second) for video output only; input and text output are billed separately. Official effective rates also list 360p ≈ $0.023/second, 1080p upsample ≈ $0.104/second, and 4K upsample ≈ $0.209/second. Max native video length is 15 seconds. From December 3, 2026, gemini-omni-1.1-flash API requests automatically route here and are billed at these rates. Vertex AI pricing was not verified. Checked 2026-11-06.',
-    descriptionZh: 'Gemini Omni 1.2 Flash（gemini-omni-1.2-flash）API 价格。仅付费档（免费档不可用）。输入 $1.50/1M（文本 / 图像 / 视频），文本输出（含思考）$9.00/1M，视频输出 $12.00/1M。720p 下 5,792 输出 tokens/秒，仅视频输出约 $0.07/秒（5,792 tokens/秒 × $12/1M）；输入与文本输出另计。官方同时列出的有效价：360p 约 $0.023/秒，1080p 上采样约 $0.104/秒，4K 上采样约 $0.209/秒。原生视频最长 15 秒。2026-12-03 起，gemini-omni-1.1-flash 的 API 请求自动路由到本模型并按本价格计费。Vertex AI 价格未核验。核对日期 2026-11-06。',
+    notes: 'Paid tier only on the Gemini API (free tier not available). The headline is the video-output rate per 1M tokens; text output includes thinking tokens. At 720p, 5,792 output tokens/second × $12/1M gives an estimated $0.069504/second (listed ≈ $0.07/second) for video output only; input and text output are billed separately. Official effective rates also list 360p ≈ $0.023/second, 1080p upsample ≈ $0.104/second, and 4K upsample ≈ $0.209/second. Max native video length is 15 seconds. From December 10, 2026, gemini-omni-1.1-flash API requests automatically route here and are billed at these rates. Vertex AI pricing was not verified. Checked 2026-11-06.',
+    descriptionZh: 'Gemini Omni 1.2 Flash（gemini-omni-1.2-flash）API 价格。仅付费档（免费档不可用）。输入 $1.50/1M（文本 / 图像 / 视频），文本输出（含思考）$9.00/1M，视频输出 $12.00/1M。720p 下 5,792 输出 tokens/秒，仅视频输出约 $0.07/秒（5,792 tokens/秒 × $12/1M）；输入与文本输出另计。官方同时列出的有效价：360p 约 $0.023/秒，1080p 上采样约 $0.104/秒，4K 上采样约 $0.209/秒。原生视频最长 15 秒。2026-12-10 起，gemini-omni-1.1-flash 的 API 请求自动路由到本模型并按本价格计费。Vertex AI 价格未核验。核对日期 2026-11-06。',
     sourceUrls: [
       { label: 'Gemini API pricing — Gemini Omni 1.2 Flash', url: 'https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash', publisher: 'Google' },
+      { label: 'Gemini API changelog — effective December 10, 2026', url: 'https://ai.google.dev/gemini-api/docs/changelog', publisher: 'Google' },
     ], url: 'https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash',
+  },
+  {
+    kind: 'music-model', slug: 'lyria-4', name: 'Lyria 4', provider: 'Google', providerSlug: 'google',
+    status: 'available', releasedAt: '2026-12-15', pricing: '$0.10 per request including each edit', unit: 'request',
+    pricingUnit: 'per_request', billingUnit: 'per_request', pricePerUnit: 0.10, currency: 'USD', priceStatus: 'priced',
+    capabilities: [], bestFor: 'Generate stereo songs and edit individual stems.', modelCategory: 'music', access: ['api'],
+    inputModalities: ['text','audio'], outputModalities: ['audio'],
+    pricingConfidence: 'verified', lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Paid tier only. Each generation and each edit is billed separately. Blocked requests incur no charge.',
+    descriptionZh: '生成立体声歌曲，也可单独编辑音轨。仅付费层可用，每次生成和每轮编辑各收取 0.10 美元，被拦截的请求不计费。',
+    url: 'https://aistudio.google.com/docs/models/lyria-4',
+    sourceUrls: [{ label: 'Lyria 4 pricing', url: 'https://aistudio.google.com/docs/pricing#lyria-4', publisher: 'Google' },
+      { label: 'Release notes', url: 'https://aistudio.google.com/docs/changelog#12-15-2026', publisher: 'Google' }],
+  },
+  {
+    kind: 'decision-model', slug: 'gemini-decision-2', name: 'Gemini Decision 2', provider: 'Google', providerSlug: 'google',
+    modelCategory: 'decision', status: 'available', releasedAt: '2026-12-15',
+    pricing: '$0.10/M input tokens. No output tokens.', unit: '$/1M input tokens', pricingUnit: 'per_1m_tokens',
+    billingUnit: 'per_token', inputPricePer1M: 0.10, outputPricePer1M: 0, pricePerUnit: null, pricePer1MTasks: null,
+    currency: 'USD', priceStatus: 'priced', access: ['api'], inputModalities: ['text','image','video','audio'],
+    outputModalities: ['text'], capabilities: [], bestFor: 'Evaluate yes/no questions over shared multimodal inputs.',
+    pricingProviderSlug: 'google', pricingChannel: 'Official', pricingConfidence: 'verified',
+    lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Decisions API returns probabilities without generating text. Shared input is billed once. PDF input is supported.',
+    descriptionZh: '通过 Decisions API 对文本、图片、视频、音频和 PDF 进行是非判断，返回概率。每百万输入 token 收费 0.10 美元，共享输入只计费一次，无输出 token。',
+    url: 'https://aistudio.google.com/docs/models/gemini-decision-2',
+    sourceUrls: [{ label: 'Gemini Decision 2 pricing', url: 'https://aistudio.google.com/docs/pricing#gemini-decision-2', publisher: 'Google' },
+      { label: 'Release notes', url: 'https://aistudio.google.com/docs/changelog#12-15-2026', publisher: 'Google' }],
   },
   {
     kind: 'music-model', slug: 'lyria-3-5', name: 'Lyria 3.5', provider: 'Google', providerSlug: 'google',
@@ -780,23 +830,27 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     provider: 'ByteDance / Volcano Engine',
     providerSlug: 'volcengine',
     status: 'available',
-    pricing: 'Volcengine Ark (CNY, no input video): token price ¥46/1M (2.0, 480p/720p), ¥51/1M (2.0 1080p), ¥37/1M (2.0-fast), ¥23/1M (2.0-mini), ¥70/1M (2.5 480p/720p). Estimated / 推算 examples (16:9, 5s): 2.0 ≈¥0.46/s (480p), ≈¥0.99/s (720p), ≈¥2.48/s (1080p), ≈¥5.05/s (4k); 2.0-fast ≈¥0.37/¥0.80 per second (480p/720p); 2.0-mini ≈¥0.23/¥0.50 (480p/720p); 2.5 ≈¥0.67/¥1.51/¥3.74 (480p/720p/1080p)',
+    pricing: 'Volcengine Ark (CNY, per 1M tokens): 2.0 (no input video) ¥46 (480p/720p), ¥51 (1080p); 2.0-fast ¥37; 2.0-mini ¥23; 2.5 ¥70 (480p/720p); 2.6 no input video ¥70.00 (720p), ¥77.00 (1080p), ¥31.00 (4K) / with video input ¥42.00 (720p), ¥46.00 (1080p), ¥19.00 (4K); 2.6 Flash (no 4K) no input video ¥28.00 (720p), ¥25.00 (1080p) / with video input ¥17.00 (720p), ¥15.00 (1080p). Estimated / 推算 examples (16:9, 5s, no input video): 2.0 ≈¥0.46/s (480p), ≈¥0.99/s (720p), ≈¥2.48/s (1080p), ≈¥5.05/s (4k); 2.0-fast ≈¥0.37/¥0.80 per second (480p/720p); 2.0-mini ≈¥0.23/¥0.50 (480p/720p); 2.5 ≈¥0.67/¥1.51/¥3.74 (480p/720p/1080p); 2.6 ≈¥1.51/¥3.74/¥6.03 per second (720p/1080p/4K); 2.6 Flash ≈¥0.60/¥1.22 per second (720p/1080p). BytePlus international (USD, per 1M tokens, no 480p): 2.6 (dreamina-seedance-2-6-261215) no input video $11.70 (720p), $12.80 (1080p), $5.20 (4K) / with video input $7.00 (720p), $7.70 (1080p), $3.20 (4K); 2.6 Flash (dreamina-seedance-2-6-flash-261215, no 4K) no input video $4.70 (720p), $4.20 (1080p) / with video input $2.80 (720p), $2.50 (1080p).',
     unit: 'per_1m_tokens',
     capabilities: ['video generation', 'API', 'China access'],
     bestFor: 'Developer and enterprise video generation in ByteDance ecosystem.',
     modelCategory: 'video',
-    inputModalities: ['text', 'image'],
+    inputModalities: ['text', 'image', 'video'],
     outputModalities: ['video'],
     access: ['cloud-api', 'enterprise'],
     pricingUnit: 'per_1m_tokens',
     pricingConfidence: 'verified',
     sourceUrls: [
+      { label: 'Volcengine Ark model pricing (zh)', url: 'https://docs.volcengine.com/docs/ark/model-pricing?lang=zh', publisher: 'Volcengine' },
+      { label: 'BytePlus ModelArk model pricing', url: 'https://docs.byteplus.com/en/docs/ModelArk/1544106', publisher: 'BytePlus' },
+      { label: 'BytePlus ModelArk pricing (ap-southeast-1)', url: 'https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing', publisher: 'BytePlus' },
       { label: 'Volcengine Ark model pricing', url: 'https://www.volcengine.com/docs/82379/1544106', publisher: 'Volcengine' },
       { label: 'Volcengine Ark', url: 'https://www.volcengine.com/product/ark', publisher: 'Volcengine' },
       { label: 'Seedance model page', url: 'https://www.volcengine.com/docs/82379/1520757', publisher: 'Volcengine' },
     ],
-    lastVerified: '2026-10-30', verifiedAt: '2026-10-30',
-    notes: 'All prices are CNY (Volcengine China), billed per 1M tokens. The headline is the 2.0 no-input-video 480p–1080p token-price band. Per-second values are estimates from the official 5 s, 16:9, no-input-video examples (2.0 720p 5s ¥4.97; 2.5 720p 5s ¥7.56); token consumption depends on dimensions, frame rate and input video. 4k, fast, mini and 2.5 tiers are listed in the pricing text only. BytePlus (international) USD pricing is a separate channel and not listed here.',
+    lastVerified: '2026-12-19', verifiedAt: '2026-12-19',
+    notes: 'Headline is the Volcengine Ark (China, CNY) 2.0 no-input-video 480p–1080p token-price band (¥46–¥51/1M tokens). Legacy 2.0 / 2.5 China CNY rates (no input video): 2.0 ¥46/1M (480p/720p), ¥51/1M (1080p); 2.0-fast ¥37/1M; 2.0-mini ¥23/1M; 2.5 ¥70/1M (480p/720p); official 5s 16:9 no-input-video examples: 2.0 720p 5s ¥4.97 (≈¥0.46/¥0.99/¥2.48/¥5.05 per second for 480p/720p/1080p/4K), 2.0-fast ≈¥0.37/¥0.80 per second (480p/720p), 2.0-mini ≈¥0.23/¥0.50 per second (480p/720p), 2.5 720p 5s ¥7.56 (≈¥0.67/¥1.51/¥3.74 per second for 480p/720p/1080p). Updated 2026-12-18, verified 2026-12-19 (per 1M tokens): Volcengine Ark China (CNY, https://docs.volcengine.com/docs/ark/model-pricing?lang=zh): Seedance 2.6 without video input 720p ¥70.00, 1080p ¥77.00, 4K ¥31.00; with video input 720p ¥42.00, 1080p ¥46.00, 4K ¥19.00 (official 5s 16:9 no-video-input examples ≈¥1.51 / ¥3.74 / ¥6.03 per second). Seedance 2.6 Flash without video input 720p ¥28.00, 1080p ¥25.00; with video input 720p ¥17.00, 1080p ¥15.00 (4K not supported; official 5s 16:9 no-video-input examples ≈¥0.60 / ¥1.22 per second). BytePlus international is a separate USD channel (https://docs.byteplus.com/en/docs/ModelArk/1544106, https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing; model IDs dreamina-seedance-2-6-261215 and dreamina-seedance-2-6-flash-261215; no 480p): Seedance 2.6 without video input 720p $11.70, 1080p $12.80, 4K $5.20; with video input 720p $7.00, 1080p $7.70, 4K $3.20. Seedance 2.6 Flash without video input 720p $4.70, 1080p $4.20; with video input 720p $2.80, 1080p $2.50 (4K not supported). Token consumption depends on dimensions, frame rate and input video.',
+    descriptionZh: '标题区间为火山方舟国内（CNY）Seedance 2.0 无视频输入 480p–1080p 每百万 token 刊例（¥46–¥51/1M tokens）。既有 2.0 / 2.5 国内人民币价（无视频输入）：2.0 480p/720p ¥46/1M、1080p ¥51/1M；2.0-fast ¥37/1M；2.0-mini ¥23/1M；2.5 480p/720p ¥70/1M；官方 5 秒 16:9 无视频输入示例：2.0 720p 5 秒 ¥4.97（480p/720p/1080p/4K 折合每秒约 ¥0.46 / ¥0.99 / ¥2.48 / ¥5.05），2.0-fast 480p/720p 约 ¥0.37 / ¥0.80 每秒，2.0-mini 480p/720p 约 ¥0.23 / ¥0.50 每秒，2.5 720p 5 秒 ¥7.56（480p/720p/1080p 折合每秒约 ¥0.67 / ¥1.51 / ¥3.74）。2026-12-18 更新、2026-12-19 核验（单位：每百万 token）：火山方舟国内（CNY，来源 https://docs.volcengine.com/docs/ark/model-pricing?lang=zh ）：Seedance 2.6 无视频输入 720p ¥70.00、1080p ¥77.00、4K ¥31.00；含视频输入 720p ¥42.00、1080p ¥46.00、4K ¥19.00（官方 5 秒 16:9 无视频输入示例折合每秒 ¥1.51 / ¥3.74 / ¥6.03）。Seedance 2.6 Flash 无视频输入 720p ¥28.00、1080p ¥25.00；含视频输入 720p ¥17.00、1080p ¥15.00（不支持 4K；官方 5 秒 16:9 无视频输入示例折合每秒 ¥0.60 / ¥1.22）。BytePlus 国际为独立美元渠道（USD，来源 https://docs.byteplus.com/en/docs/ModelArk/1544106 与 https://ai.byteplus.com/ark/region:ap-southeast-1/docs/model-pricing ；模型 ID dreamina-seedance-2-6-261215 / dreamina-seedance-2-6-flash-261215，不含 480p）：Seedance 2.6 无视频输入 720p $11.70、1080p $12.80、4K $5.20；含视频输入 720p $7.00、1080p $7.70、4K $3.20。Seedance 2.6 Flash 无视频输入 720p $4.70、1080p $4.20；含视频输入 720p $2.80、1080p $2.50（不支持 4K）。实际 token 消耗取决于画面尺寸、帧率及是否含视频输入。',
   },
   {
     kind: 'video-model',
@@ -961,6 +1015,31 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     descriptionZh: 'Video Rebirth 公布的 BACH 1.0 Pro 视频生成价格：1080p 为 USD $0.12/秒。来源：https://www.videorebirth.com/。核对日期：2026-12-15。',
   },
   {
+    kind: 'video-model', slug: 'eleven-lipsync', name: 'Eleven Lipsync',
+    provider: 'ElevenLabs', providerSlug: 'elevenlabs', status: 'available',
+    priceStatus: 'priced', billingUnit: 'per_minute', currency: 'USD', pricePerUnit: 3.3, pricePerUnitHigh: 4.95,
+    pricingProviderSlug: 'elevenlabs', pricingChannel: 'ElevenLabs API',
+    pricing: 'ElevenLabs API: $3.30 / minute at 1080p (video up to 60 minutes); $4.95 / minute at 4K (video up to 15 minutes).',
+    unit: 'minute', pricingUnit: 'per_minute', pricingConfidence: 'verified',
+    usageRates: [
+      { priceKind: 'Eleven Lipsync 1080p (up to 60 min)', unit: 'minute', price: 3.3 },
+      { priceKind: 'Eleven Lipsync 4K (up to 15 min)', unit: 'minute', price: 4.95 },
+    ],
+    capabilities: ['lip sync', 'video dubbing', 'audio-driven video editing', 'API'],
+    bestFor: 'Audio-driven lip sync for video localization, dubbing and post-production via the ElevenLabs API.',
+    modelCategory: 'video', inputModalities: ['video', 'audio'], outputModalities: ['video'], access: ['api'],
+    resolutionTier: '1080p / 4K',
+    releasedAt: '2026-12-17',
+    url: 'https://elevenlabs.io/pricing/api',
+    sourceUrls: [
+      { label: 'ElevenLabs API pricing', url: 'https://elevenlabs.io/pricing/api', publisher: 'ElevenLabs' },
+      { label: 'Eleven Lipsync announcement', url: 'https://elevenlabs.io/blog/eleven-lipsync', publisher: 'ElevenLabs' },
+    ],
+    lastVerified: '2026-12-18', verifiedAt: '2026-12-18',
+    notes: 'ElevenLabs official API pricing (billed per minute of video, not credits): 1080p $3.30/minute for videos up to 60 minutes; 4K $4.95/minute for videos up to 15 minutes. Takes input video and audio to output lip-synced video. Released 2026-12-17. Sources: https://elevenlabs.io/pricing/api | https://elevenlabs.io/blog/eleven-lipsync. Verified 2026-12-18.',
+    descriptionZh: 'ElevenLabs Eleven Lipsync 官方 API 价格（按视频分钟计费，非积分制）：1080p 为 $3.30/分钟（支持最长 60 分钟视频），4K 为 $4.95/分钟（支持最长 15 分钟视频）。输入视频与音频，输出口型同步后的视频，适用于视频本地化、配音与后期制作。发布日期：2026-12-17。来源：https://elevenlabs.io/pricing/api | https://elevenlabs.io/blog/eleven-lipsync。核对日期：2026-12-18。',
+  },
+  {
     kind: 'video-model', slug: 'pixverse-v6-max', name: 'PixVerse V6 Max',
     provider: 'PixVerse', providerSlug: 'pixverse', status: 'available',
     priceStatus: 'priced', billingUnit: 'per_second', currency: 'CNY', pricePerUnit: 0.18, pricePerUnitHigh: 0.83,
@@ -1087,9 +1166,11 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { label: 'Suno pricing', url: 'https://suno.com/pricing', publisher: 'Suno' },
       { label: 'Suno', url: 'https://suno.com/', publisher: 'Suno' },
       { label: 'Suno pricing', url: 'https://suno.com/pricing', publisher: 'Suno' },
+      { label: 'Suno Spin help', url: 'https://help.suno.com/en/articles/15345601', publisher: 'Suno' },
     ],
     lastVerified: '2026-10-15', verifiedAt: '2026-10-15',
-    notes: 'Official plan prices (annual billing) checked 2026-10-15; no public per-song API price.',
+    descriptionZh: '官方套餐价（年付）于 2026-10-15 核验；暂无公开的按首 API 价格。\nSuno Spin 每月时长额度（仅限 Suno 移动端 App，iOS/Android 1.101 及以上版本），与歌曲积分分开计算，2026-12-21 核验：\n• Free：约 30 分钟（每月初重置）\n• Pro：2–4 小时（每个按月计费周期初重置）\n• Premier：5–9 小时（每个按月计费周期初重置）\n• 更换 Spin 的元素（ingredients）或跳到下一首会消耗该额度；官方说明未来版本可能调整。',
+    notes: 'Official plan prices (annual billing) checked 2026-10-15; no public per-song API price.\nSuno Spin monthly allowance (mobile app only, iOS/Android v1.101+), separate from song credits, checked 2026-12-21:\n• Free: about 30 minutes (resets at the beginning of each month)\n• Pro: 2–4 hours (resets at the start of each monthly billing cycle)\n• Premier: 5–9 hours (resets at the start of each monthly billing cycle)\n• Changing Spin ingredients or skipping to the next song uses the allowance; Suno notes this may change in future versions.',
   },
   {
     kind: 'music-model',

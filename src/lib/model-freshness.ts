@@ -22,6 +22,8 @@ export function isPrimaryModelVariant(slug: string): boolean {
   return normalized.length <= 80
     && !isBareModelNamespace(normalized)
     && !isGluedModelSlug(normalized)
+    // Channel tiers can be appended without a separator (1214fast, prous-geo-pinned).
+    && !/(?:-spot|[0-9]fast|us-geo-pinned)$/.test(normalized)
     // AI Studio anchor text leaked into some stored Gemini headings.
     && !/^gemini-\d.*-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/.test(normalized)
     && !/(?:\(batch\)|:batch|-batch|\(free\)|:free|-free|\(exacto\)|:exacto|-exacto|-highspeed|-fast|-us)$/.test(normalized);
