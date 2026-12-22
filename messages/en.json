@@ -610,6 +610,7 @@
     "minimax_h3_input_image": "MiniMax-H3 input image (after 5 free/task)",
     "minimax_h3_highspeed_input_image": "MiniMax-H3-Highspeed input image (after 5 free/task)",
     "minimax_h3_lite_input_image": "MiniMax-H3-Lite input image (after 5 free/task)",
+    "audio_input_tokens": "Audio input tokens",
     "video_output_tokens": "Video output tokens",
     "image_input_tokens": "Image input tokens",
     "image_output_tokens": "Image output tokens",

@@ -21,8 +21,8 @@ test('gemini-omni-1.1-flash is its own available row, no longer folded into the 
   assert.notEqual(parentSlugFor('video-model', 'gemini-omni-1-1-flash'), 'gemini-omni-flash');
   assert.equal(row.lastVerified, '2026-11-06');
   assert.equal(row.verifiedAt, '2026-11-06');
-  assert.match(row.notes ?? '', /Effective December 3, 2026, all API requests to gemini-omni-1\.1-flash automatically route to gemini-omni-1\.2-flash/);
+  assert.match(row.notes ?? '', /Effective December 10, 2026, all API requests to gemini-omni-1\.1-flash automatically route to gemini-omni-1\.2-flash/);
   assert.match(row.notes ?? '', /Listed 1\.1 prices are unchanged until that date/);
-  assert.match(row.descriptionZh ?? '', /2026-12-03 起自动路由到 1\.2/);
+  assert.match(row.descriptionZh ?? '', /2026-12-10 起自动路由到 1\.2/);
   assert.match(row.descriptionZh ?? '', /\$17\.50\/1M/);
 });

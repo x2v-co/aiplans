@@ -610,6 +610,7 @@
     "minimax_h3_input_image": "MiniMax-H3 输入图像（每任务前 5 张免费）",
     "minimax_h3_highspeed_input_image": "MiniMax-H3-Highspeed 输入图像（每任务前 5 张免费）",
     "minimax_h3_lite_input_image": "MiniMax-H3-Lite 输入图像（每任务前 5 张免费）",
+    "audio_input_tokens": "音频输入 token",
     "video_output_tokens": "视频输出 token",
     "image_input_tokens": "图像输入 token",
     "image_output_tokens": "图像输出 token",

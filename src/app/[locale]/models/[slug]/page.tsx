@@ -1,3 +1,4 @@
+import { gemini4CacheWriteNote, GEMINI_4_CACHE_WRITE_SOURCE } from '@/lib/gemini-4-cache-write-note';
 import { deriveProviderRegions, shouldShowChinaBadge, chinaAccessMark } from '@/lib/supported-regions';
 import { getSeoIndexCatalog } from '@/lib/seo-index-data';
 import { modelCanonicalSlug, modelShouldIndex } from '@/lib/seo-index-policy';
@@ -639,6 +640,12 @@ export default async function ModelPage({
               {plans.length > 0 && <a className="hover:underline" href="#subscription-plans">{isZh ? '订阅套餐' : 'Plans'}</a>}
               {benchmarkScores.length > 0 && <a className="hover:underline" href="#benchmark-heading">{isZh ? '性能评测' : 'Benchmarks'}</a>}
             </nav>
+          )}
+          {gemini4CacheWriteNote(product.slug, locale) && (
+            <p className="my-3 text-sm text-zinc-600 dark:text-zinc-400">
+              {gemini4CacheWriteNote(product.slug, locale)}{' '}
+              <a href={GEMINI_4_CACHE_WRITE_SOURCE} target="_blank" rel="noopener noreferrer" className="underline">{isZh ? 'Google 官方说明' : 'Google documentation'}</a>
+            </p>
           )}
           <div className="flex flex-wrap gap-3">
             {product.context_window && (
