@@ -11,6 +11,7 @@ import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
 import { SONIOX_OMNIO } from './soniox-omnio';
 import { LINGX_TTS_2 } from './lingx-tts-2';
 import { PERPLEXITY_GUARDIAN_1_DECIDER } from './perplexity-guardian-1-decider';
+import { HY_IMAGE_3_5 } from './hy-image-3-5';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -139,6 +140,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   FISH_AUDIO_REALTIME1_MINI,
   SONIOX_OMNIO,
   LINGX_TTS_2,
+  HY_IMAGE_3_5,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),

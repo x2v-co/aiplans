@@ -1,7 +1,6 @@
 import en from '../../messages/en.json';
 import zh from '../../messages/zh.json';
 import { catalogForKind } from '@/lib/ai-vertical-catalog';
-import { IMAGE_MODEL_CATALOG } from '@/lib/image-model-catalog';
 import { NON_LLM_CATALOG } from '@/lib/non-llm-catalog';
 
 type PriceCopy = Record<string, string>;
@@ -33,7 +32,7 @@ export function catalogPriceLabelKeys(): string[] {
   const keys = new Set<string>();
   const items = [
     ...NON_LLM_CATALOG,
-    ...IMAGE_MODEL_CATALOG,
+    ...catalogForKind('image-model'),
     ...catalogForKind('video-model'),
     ...catalogForKind('music-model'),
     ...catalogForKind('voice-model'),
