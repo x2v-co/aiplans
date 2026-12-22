@@ -33,3 +33,9 @@ test('orders latest models and keeps the newest version in a series', () => {
     'claude-opus-5',
   ]);
 });
+
+test('excludes spot and glued fast tiers while retaining dated base models', () => {
+  assert.equal(isPrimaryModelVariant('kimi-k3-spot'), false);
+  assert.equal(isPrimaryModelVariant('deepseek-v4.1-flash-1214fast'), false);
+  assert.equal(isPrimaryModelVariant('deepseek-v4.1-flash-1214'), true);
+});

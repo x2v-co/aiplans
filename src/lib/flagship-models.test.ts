@@ -128,3 +128,14 @@ test('newly ingested namespaces cannot replace models in the comparison defaults
     assert.deepEqual(selectLatestVendorModels(items).map(x => x.product.slug), [model]);
   }
 });
+
+test('channel additions do not displace Kimi K3.1 Pro in recent comparison defaults', async () => {
+  const { selectLatestVendorModels } = await import('./flagship-models');
+  const providers = {id: 1, name: 'Moonshot', slug: 'moonshotai', logo: ''};
+  const variants = ['kimi-k3-spot', 'kimi-k3.1-pro-us-geo-pinned', 'kimi-k3.1-prous-geo-pinned'];
+  const items = [
+    product({slug: 'moonshotai-kimi-k3-1-pro', providers, released_at: '2026-10-23'}),
+    ...variants.map(slug => product({slug, providers, created_at: '2026-12-02'})),
+  ];
+  assert.deepEqual(selectLatestVendorModels(items).map(x => x.product.slug), ['moonshotai-kimi-k3-1-pro']);
+});
