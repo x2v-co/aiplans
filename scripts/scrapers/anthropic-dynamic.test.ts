@@ -99,3 +99,20 @@ test('Opus 4.8 fast mode becomes unavailable at removal midnight UTC, without ch
     assert.equal(opus48.isHeadline, false);
   }
 });
+
+test('Opus and Sonnet 5.6 use the documented 1M context without changing older cards', () => {
+  const result = parseAnthropicPricing([
+    'Opus 5.6 Input $4 Output $20',
+    'Sonnet 5.6 Input $2 Output $10',
+    'Opus 4.5 Input $5 Output $25',
+  ], []);
+  assert.deepEqual(result.prices.map(p => [p.modelSlug, p.contextWindow]), [
+    ['claude-opus-5.6', 1_000_000], ['claude-sonnet-5.6', 1_000_000], ['claude-opus-4.5', 200_000],
+  ]);
+});
+
+test('Google Cloud fast mode is not a direct Claude API offer for Opus 5.6', () => {
+  assert.deepEqual(parseAnthropicFastMode([
+    { cells: ['Claude Opus 5.6', '$8', '$40'], heading: 'Fast mode' },
+  ]), []);
+});

@@ -29,6 +29,8 @@ export function parseAnthropicFastMode(rows: AnthropicPricingRow[], now: Date = 
     if (dollars.length !== 2 || dollars.some(price => !Number.isFinite(price) || price <= 0)) continue;
     const versions = [...label.matchAll(/Opus\s+(\d+(?:\.\d+)?)/gi)].map(match => match[1]);
     for (const version of versions) {
+      // Opus 5.6 fast mode is Google Cloud only. This scraper writes Claude API rates.
+      if (version === '5.6') continue;
       const ga = version === '5.5';
       const slug = `claude-opus-${version}`;
       const deprecation = ANTHROPIC_FAST_MODE_DEPRECATIONS[slug];
@@ -64,7 +66,10 @@ export function parseAnthropicPricing(cards: string[], rows: AnthropicPricingRow
     if (input == null || output == null) continue;
     const slug = `claude-${model[1].toLowerCase()}-${model[2]}`;
     prices.push({ modelName: slug, modelSlug: slug, inputPricePer1M: input, outputPricePer1M: output,
-      cachedInputPricePer1M: parseLabeledPrice(compact, 'Read'), contextWindow: 200_000, isAvailable: true, currency: 'USD' });
+      cachedInputPricePer1M: parseLabeledPrice(compact, 'Read'),
+      // https://platform.claude.com/docs/en/about-claude/models/overview
+      contextWindow: /^claude-(opus|sonnet)-5\.6$/.test(slug) ? 1_000_000 : 200_000,
+      isAvailable: true, currency: 'USD' });
   }
   const variants: ScrapedPriceVariant[] = [];
   let foundHaiku = cards.some(card => /Haiku\s+5\.5/i.test(card));
@@ -138,9 +143,19 @@ export async function scrapeAnthropicDynamic(): Promise<ScraperResult> {
       const rows: AnthropicPricingRow[] = [];
       for (const element of document.querySelectorAll('h2, h3, h4, table')) {
         if (element.tagName !== 'TABLE') { heading = element.textContent ?? ''; continue; }
+        const headers = [...element.querySelectorAll('th')].map(h => h.textContent?.trim());
+        const outputSecond = headers.join('|').includes('Name|Input|Output|5m writes|1h writes|Hits and refreshes');
         for (const row of element.querySelectorAll('tr')) {
-          const cells = [...row.querySelectorAll('td')].map(cell => cell.textContent?.trim() ?? '');
-          if (cells.length) rows.push({ cells, heading });
+          const cells = [...row.querySelectorAll('td')].map(cell => cell.innerText.trim());
+          if (!cells.length) continue;
+          // The >100K rate shares its model name with the preceding row.
+          const previous = row.previousElementSibling?.querySelector('td');
+          if (previous?.rowSpan === 2 && previous.parentElement?.children.length === cells.length + 1) {
+            cells.unshift(previous.innerText.trim());
+          }
+          // Normalize the new layout to input, writes, hits, output.
+          if (outputSecond && cells.length === 6) cells.push(...cells.splice(2, 1));
+          rows.push({ cells, heading });
         }
       }
       return rows;
