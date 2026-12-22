@@ -54,6 +54,7 @@ import { VolcengineAgentPlanNote } from '@/components/volcengine-agent-plan-note
 import { BailianDeepSeekFlashNote } from '@/components/bailian-deepseek-flash-note';
 import { TogetherDeepSeekFlash1214Note } from '@/components/together-deepseek-flash-1214-note';
 import { PerplexityHydra1FlashNote } from '@/components/perplexity-hydra-1-flash-note';
+import { MiniMaxM4UsHostingNote } from '@/components/minimax-m4-us-hosting-note';
 import { guideForProviderSlug, PRICING_GUIDES } from '@/lib/pricing-guides';
 import {
   featureLooksEstimated,
@@ -318,6 +319,7 @@ export default async function ProviderPage({
           {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
           {providerSlug === 'together-ai' && <TogetherDeepSeekFlash1214Note locale={locale} />}
           {providerSlug === 'perplexity' && <PerplexityHydra1FlashNote locale={locale} />}
+          {providerSlug === 'minimax-global' && <MiniMaxM4UsHostingNote locale={locale} />}
           {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>
