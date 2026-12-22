@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { Cpu, CreditCard, Building2, CornerDownLeft, FileText, Search } from 'lucide-react';
+import { Cpu, CreditCard, Building2, CornerDownLeft, FileText, Search, X } from 'lucide-react';
 import { rankSearch } from '@/lib/search-match';
 import { useTranslations } from '@/lib/translations';
 import { trackAnalyticsEvent } from '@/lib/analytics';
@@ -85,20 +85,26 @@ export default function GlobalSearch({
     }
   }
 
-  useEffect(() => {
-    if (!open) return;
-    const focusTimer = window.setTimeout(() => inputRef.current?.focus(), 0);
+  // Use the top layer to escape the header's backdrop filter. Close before
+  // React removes the dialog so the browser restores focus to the opener.
+  const mountDialog = useCallback((dialog: HTMLDialogElement | null) => {
+    if (!dialog) return;
+    dialog.showModal();
+    inputRef.current?.focus();
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    if (!cachedIndex) {
-      fetchIndex()
-        .then(setIndex)
-        .catch(() => setLoadError(true));
-    }
     return () => {
-      window.clearTimeout(focusTimer);
+      dialog.close();
+      composingRef.current = false;
       document.body.style.overflow = previousOverflow;
     };
+  }, []);
+
+  useEffect(() => {
+    if (!open || cachedIndex) return;
+    fetchIndex()
+      .then(setIndex)
+      .catch(() => setLoadError(true));
   }, [open]);
 
   // Cmd/Ctrl-K toggles the palette from any page.
@@ -181,7 +187,8 @@ export default function GlobalSearch({
   if (!open) return null;
 
   const onInputKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Escape') {
+    // A populated search input otherwise consumes Escape to clear its value.
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
       event.preventDefault();
       onOpenChange(false);
     } else if (event.key === 'ArrowDown') {
@@ -206,13 +213,13 @@ export default function GlobalSearch({
   let flatIndex = -1;
 
   return (
-    <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/40 px-4 pt-[12vh] backdrop-blur-sm"
-      onMouseDown={(event) => {
+    <dialog
+      ref={mountDialog}
+      className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none items-start justify-center bg-black/40 px-4 pt-[12vh] text-inherit backdrop-blur-sm open:flex backdrop:bg-transparent"
+      onCancel={() => onOpenChange(false)}
+      onClick={(event) => {
         if (event.target === event.currentTarget) onOpenChange(false);
       }}
-      role="dialog"
-      aria-modal="true"
       aria-label={t('placeholder')}
     >
       <div className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-950">
@@ -236,8 +243,16 @@ export default function GlobalSearch({
             placeholder={t('placeholder')}
             aria-label={t('placeholder')}
             aria-controls="global-search-results"
-            className="h-14 w-full bg-transparent text-base outline-none placeholder:text-zinc-400"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-zinc-400"
           />
+          <button
+            type="button"
+            aria-label={t('close')}
+            onClick={() => onOpenChange(false)}
+            className="-mr-2 grid size-10 shrink-0 place-items-center rounded-md text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+          >
+            <X className="size-5" />
+          </button>
         </div>
 
         <div id="global-search-results" ref={listRef} className="max-h-[55vh] overflow-y-auto p-2">
@@ -301,12 +316,12 @@ export default function GlobalSearch({
             <kbd className="rounded border border-zinc-300 px-1.5 py-0.5 font-sans dark:border-zinc-700">↵</kbd>
             {t('open')}
           </span>
-          <span className="flex items-center gap-1">
+          <button type="button" className="flex items-center gap-1" onClick={() => onOpenChange(false)}>
             <kbd className="rounded border border-zinc-300 px-1.5 py-0.5 font-sans dark:border-zinc-700">esc</kbd>
             {t('close')}
-          </span>
+          </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
