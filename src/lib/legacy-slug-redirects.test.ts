@@ -293,3 +293,20 @@ test('no legacy redirect lands on a noindex OpenRouter ~alias page', () => {
     }
   }
 });
+
+test('Claude 5.6 anthropic-prefixed and hyphenated slugs 301 to canonical dot-versioned models', () => {
+  const groups: Array<[string, string[]]> = [
+    ['claude-opus-5.6', ['anthropic-claude-opus-5-6', 'anthropic-claude-opus-5.6', 'claude-opus-5-6']],
+    ['claude-sonnet-5.6', ['anthropic-claude-sonnet-5-6', 'anthropic-claude-sonnet-5.6', 'claude-sonnet-5-6']],
+  ];
+  for (const locale of ['en', 'zh']) {
+    for (const [canonical, aliases] of groups) {
+      for (const alias of aliases) {
+        for (const section of ['models', 'compare/plans']) {
+          assert.equal(legacySlugRedirect(`/${locale}/${section}/${alias}`), `/${locale}/models/${canonical}`);
+        }
+      }
+      assert.equal(legacySlugRedirect(`/${locale}/models/${canonical}`), null);
+    }
+  }
+});
