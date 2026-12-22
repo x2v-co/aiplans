@@ -68,3 +68,16 @@ test('API conditions remove long raw URLs in both locales and hide absent verifi
     assert.match(markup, /href="https:\/\/developers.openai.com/);
   }
 });
+
+test('trust card resets table-cell nowrap and wraps long condition strings inside its box', () => {
+  const markup = html(createElement(DataTrustLabel, {
+    locale: 'zh',
+    fact: {
+      ...verified,
+      conditions: ['billing expr: tier("base"), p * 1.2 + cache_read * 0.06 + cache_write * 2.4; very_long_unbroken_token_without_spaces_1234567890'],
+    },
+  }));
+  assert.match(markup, /\bwhitespace-normal\b/);
+  assert.match(markup, /\bbreak-words\b/);
+  assert.match(markup, /\[overflow-wrap:anywhere\]/);
+});

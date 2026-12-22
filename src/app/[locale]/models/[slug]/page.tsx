@@ -769,8 +769,8 @@ export default async function ModelPage({
                   return (
                     <TableBody key={cp.id} data-preview-extra={index >= channelPreviewSize || undefined} className="border-b last:border-0">
                       <TableRow className={isCheapest ? "bg-green-50 dark:bg-green-950/30" : ""}>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
+                        <TableCell className="font-medium whitespace-normal">
+                          <div className="flex flex-wrap items-center gap-2">
                             {cp.providers.name}
                             {Array.isArray(cp.price_variants) && cp.price_variants.length > 1 && (
                               <Badge variant="secondary" className="text-xs">
@@ -861,18 +861,18 @@ export default async function ModelPage({
                         </TableCell>
                       </TableRow>
                       {cp.notes?.startsWith('[needs-verification]') && (
-                        <TableRow><TableCell colSpan={8} className="text-xs text-amber-700 dark:text-amber-400">{cp.notes}</TableCell></TableRow>
+                        <TableRow><TableCell colSpan={8} className="whitespace-normal text-xs text-amber-700 dark:text-amber-400">{cp.notes}</TableCell></TableRow>
                       )}
                       {Array.isArray(cp.price_variants) && cp.price_variants.length > 1 && (
                           <TableRow key={`${cp.id}-variants`} className="bg-zinc-50/70 dark:bg-zinc-900/50">
-                            <TableCell colSpan={8}>
+                            <TableCell colSpan={8} className="whitespace-normal">
                               <details className="text-sm">
                                 <summary className="cursor-pointer text-zinc-600 hover:text-blue-600">
                                   {isZh ? '查看该渠道的全部报价变体' : 'Show all price variants for this channel'}
                                 </summary>
                                 <div className="mt-3 grid gap-2 md:grid-cols-2 lg:grid-cols-3">
                                   {cp.price_variants.map((variant: any) => (
-                                    <div key={variant.id} className="rounded-md border bg-white p-3 dark:bg-zinc-950">
+                                    <div key={variant.id} className="min-w-0 rounded-md border bg-white p-3 dark:bg-zinc-950">
                                       <div className="mb-1 flex items-center gap-2">
                                         <span className="font-medium">{variant.variant_name}</span>
                                         {variant.is_headline && <Badge className="text-xs">{isZh ? '默认' : 'Default'}</Badge>}

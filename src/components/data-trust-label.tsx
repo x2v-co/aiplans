@@ -24,7 +24,7 @@ export function DataTrustLabel({ fact, locale }: { fact: TrustAssessment; locale
       data-trust-expired={flags.expired ? 'true' : 'false'}
       data-trust-stale={flags.stale ? 'true' : 'false'}
       data-trust-unverified={flags.unverified ? 'true' : 'false'}
-      className={`mt-2 max-w-xl rounded-md border px-2 py-1.5 text-[11px] leading-4 ${tone}`}
+      className={`mt-2 w-full max-w-xl whitespace-normal break-words [overflow-wrap:anywhere] rounded-md border px-2 py-1.5 text-[11px] leading-4 ${tone}`}
     >
       <p>
         <span className="font-semibold">{isZh ? '来源' : 'Source'}: </span>
