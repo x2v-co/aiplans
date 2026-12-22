@@ -41,6 +41,15 @@ export const LEGACY_MODEL_SLUGS: Record<string, LegacySlugTarget> = {
   'gpt-6.1-sol': { models: 'openai-gpt-6-1-sol', compare: 'openai-gpt-6-1-sol' },
   'gpt-6-astra': { models: 'openai-gpt-6-astra' },
   'gpt-6-luna': { models: 'openai-gpt-6-luna' },
+  // Claude 5.6 canonical slugs are dot-versioned without vendor prefix (verified 2026-12-22:
+  // /models/claude-opus-5.6 and /models/claude-sonnet-5.6 return 200). Redirect the older
+  // anthropic-prefixed and hyphen-versioned slug forms so bookmarks/external links do not 404.
+  'anthropic-claude-opus-5-6': { models: 'claude-opus-5.6' },
+  'anthropic-claude-opus-5.6': { models: 'claude-opus-5.6' },
+  'claude-opus-5-6': { models: 'claude-opus-5.6' },
+  'anthropic-claude-sonnet-5-6': { models: 'claude-sonnet-5.6' },
+  'anthropic-claude-sonnet-5.6': { models: 'claude-sonnet-5.6' },
+  'claude-sonnet-5-6': { models: 'claude-sonnet-5.6' },
   'claude-opus-5.5': { models: 'anthropic-claude-opus-5-5' },
   'claude-opus-5-batch': { models: 'anthropic-claude-opus-5-batch' },
   'claude-opus-4.8': { models: 'anthropic-claude-opus-4-8' },
