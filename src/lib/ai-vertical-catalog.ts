@@ -14,6 +14,7 @@ import { PERPLEXITY_GUARDIAN_1_DECIDER } from './perplexity-guardian-1-decider';
 import { HY_IMAGE_3_5 } from './hy-image-3-5';
 import { MUSE_REALTIME_VOICE_ITEM } from './muse-realtime-voice';
 import { GPT_LIVE_1_2 } from './gpt-live-1-2';
+import { SEED_TTS_3_0 } from './seed-tts-3-0';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -145,6 +146,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   HY_IMAGE_3_5,
   MUSE_REALTIME_VOICE_ITEM,
   GPT_LIVE_1_2,
+  SEED_TTS_3_0,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
