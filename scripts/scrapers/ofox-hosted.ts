@@ -32,11 +32,13 @@ export function hostedDetail(html: string, id: string, card: { input: number; ou
   const body = text(section);
   const rates = body.match(/Input Tokens \$(\d+(?:\.\d+)?)\/M Output Tokens \$(\d+(?:\.\d+)?)\/M(?= |$)/);
   const cache = body.match(/Cache Read \$(\d+(?:\.\d+)?)\/M(?= |$)/);
+  const escapedId = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const routeHeader = new RegExp(`^API routes (?:[A-Za-z][\\w-]*(?: [A-Za-z][\\w-]*)? )?Ofox Hosted ${escapedId} `);
   if ((body.match(/\bInput Tokens\b/g)?.length ?? 0) !== 1 ||
       (body.match(/\bOutput Tokens\b/g)?.length ?? 0) !== 1 ||
       (body.match(/\bCache Read\b/g)?.length ?? 0) > 1 ||
       (section.match(/>View Ofox Standard/g)?.length ?? 0) !== 1 ||
-      !standardId || !body.startsWith('API routes Ofox Hosted ' + id + ' ') || !rates ||
+      !standardId || !routeHeader.test(body) || !rates ||
       Number(rates[1]) !== card.input || Number(rates[2]) !== card.output ||
       (body.includes('Cache Read') && !cache)) {
     throw new Error('Hosted detail does not match catalog rates: ' + id);

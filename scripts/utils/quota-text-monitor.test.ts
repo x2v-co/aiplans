@@ -83,11 +83,68 @@ test('CLI is safe by default, supports source filtering and rejects ambiguous fl
   }
 });
 
-test('official source ids are unique, stable and use HTTPS', () => {
+test('pricing normalization keeps currency, credit, bare numeric and quota lines while default quota mode stays unchanged', () => {
+  const sample = [
+    'Hero tagline without price',
+    'Usage limits: 50 messages',
+    'Standard video $0.12/s',
+    'Enterprise US$1,200/month',
+    'CN tier ￥1.5 / min',
+    'RMB rate 0.8元/次',
+    'INR tier ₹9,999',
+    'EUR plan €9.99',
+    'Starter pack 600 credits',
+    '充值 500 积分',
+    '20',
+    '1,200',
+    '0.005',
+    'Contact sales',
+    'Updated at: 2026-12-19',
+  ].join('\n');
+  // Default quota behavior must remain unchanged.
+  assert.equal(normalizeQuotaText(sample), 'Usage limits: 50 messages\nRMB rate 0.8元/次');
+  assert.equal(normalizeQuotaText(sample, 'quota'), normalizeQuotaText(sample));
+  // Pricing mode retains quota lines plus prices, credits, and bare numeric cells.
+  assert.equal(normalizeQuotaText(sample, 'pricing'), [
+    'Usage limits: 50 messages',
+    'Standard video $0.12/s',
+    'Enterprise US$1,200/month',
+    'CN tier ¥1.5 / min',
+    'RMB rate 0.8元/次',
+    'INR tier ₹9,999',
+    'EUR plan €9.99',
+    'Starter pack 600 credits',
+    '充值 500 积分',
+    '20',
+    '1,200',
+    '0.005',
+  ].join('\n'));
+  // Zero-width chars and whitespace normalization still apply in pricing mode.
+  assert.equal(
+    normalizeQuotaText('  Video\u200b  $0.12 / s  nonce=abc  ', 'pricing'),
+    normalizeQuotaText('Video $0.12 / s nonce=xyz', 'pricing'),
+  );
+  assert.notEqual(
+    contentHash(normalizeQuotaText('Video $0.12 / s', 'pricing')),
+    contentHash(normalizeQuotaText('Video $0.15 / s', 'pricing')),
+  );
+});
+
+test('official source ids are unique, stable, use HTTPS, and vertical sources are configured as pricing', () => {
   assert.equal(new Set(QUOTA_TEXT_SOURCES.map((source) => source.id)).size, QUOTA_TEXT_SOURCES.length);
-  assert.equal(QUOTA_TEXT_SOURCES.length, 19);
+  assert.equal(new Set(QUOTA_TEXT_SOURCES.map((source) => source.url)).size, QUOTA_TEXT_SOURCES.length);
+  assert.ok(QUOTA_TEXT_SOURCES.length >= 19);
   for (const id of ['opencode-go', 'google-ai-ultra', 'worldlabs-api-pricing', 'decart-pricing', 'fal-cosmos-3', 'odyssey', 'runway-gwm']) {
     assert.ok(QUOTA_TEXT_SOURCES.some((source) => source.id === id));
   }
-  for (const source of QUOTA_TEXT_SOURCES) assert.equal(new URL(source.url).protocol, 'https:');
+  const verticalSources = QUOTA_TEXT_SOURCES.filter((source) => source.id.startsWith('vertical-'));
+  assert.ok(verticalSources.length > 0);
+  for (const source of QUOTA_TEXT_SOURCES) {
+    assert.equal(new URL(source.url).protocol, 'https:');
+    if (source.enabled === false) assert.ok(source.disabledReason);
+    if (source.id.startsWith('vertical-')) {
+      assert.equal(source.kind, 'pricing', `${source.id} must have kind 'pricing'`);
+      assert.ok(source.provider, `${source.id} must declare provider`);
+    }
+  }
 });

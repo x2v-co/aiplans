@@ -1,8 +1,38 @@
-/** Tencent Hunyuan official list prices from the published pricing table. */
-import type { ScraperResult } from '../utils/validator';
-import { PlaywrightScraper, type PriceData } from './lib/playwright-scraper';
+/**
+ * Tencent Hunyuan official list prices from the published pricing table.
+ *
+ * 2026-12-19: The old Hunyuan pricing doc
+ * (https://cloud.tencent.com/document/product/1729/97731) now 301-redirects to
+ * https://cloud.tencent.com/document/product/1823/130054 (TokenHub 计费方式),
+ * which has no 刊例价 table, and headless Chromium hits an anti-bot challenge.
+ * The current official TokenHub price list is at
+ * https://cloud.tencent.com/document/product/1823/130055 ("模型价格"), served
+ * as SSR HTML via fetch with a normal browser UA.
+ *
+ * Safety: The TokenHub table lists new Hy4/Hy3/Hy-MT3 models (Hy4 has a
+ * limited-time 50% discount until 2026-12-31, and international Hy4 lives
+ * under provider `tencent`) plus third-party vendors, while most legacy
+ * `hunyuan` DB rows (hunyuan-a13b, hunyuan-t1-vision, hunyuan-translation,
+ * hunyuan-translation-lite, hunyuan-turbos-vision, hy-vision-1.5) are absent.
+ * This scraper therefore runs refresh-only (not fullCatalog, createProducts:
+ * false in scripts/index-dynamic.ts) and only emits prices for legacy hunyuan
+ * slugs that map unambiguously to the current table.
+ */
+import type { ScrapedPrice, ScraperResult } from '../utils/validator';
 
-const HUNYUAN_PRICING_URL = 'https://cloud.tencent.com/document/product/1729/97731';
+export const HUNYUAN_PRICING_URL = 'https://cloud.tencent.com/document/product/1823/130055';
+const HUNYUAN_SOURCE = 'Hunyuan-Tencent';
+
+const LEGACY_HUNYUAN_SLUGS = new Set([
+  'hunyuan-a13b',
+  'hunyuan-role',
+  'hunyuan-t1-vision',
+  'hunyuan-translation',
+  'hunyuan-translation-lite',
+  'hunyuan-turbos-vision',
+  'hy-vision-1.5',
+  'hy-vision-1.5-instruct',
+]);
 
 function canonicalModel(raw: string): string | null {
   const clean = raw.trim().toLowerCase().replace(/\s+/g, '-');
@@ -26,14 +56,157 @@ export function isTencentModelName(name: string): boolean {
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 
 function decodeEntities(text: string): string {
-  return text.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+  return text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
 }
 
+function cleanCell(text: string): string {
+  return decodeEntities(text.replace(/<[^>]+>/g, ' '))
+    .replace(/[\s\uFEFF\u200B-\u200D]+/g, ' ')
+    .trim();
+}
+
+function parseNumeric(text: string | undefined): number | undefined {
+  const value = (text ?? '').replace(/[\s\uFEFF\u200B-\u200D]+/g, '').trim();
+  return /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : undefined;
+}
+
 /**
- * Row texts of the server-rendered 刊例价 table. Since 2026-10 the docs site
- * serves headless Chromium a ~10KB shell without the tables, while a normal
- * browser UA still gets the full SSR HTML, so parse that first.
+ * Extract the first TokenHub language-model token pricing table (广州 region)
+ * as a 2D array of cell texts. The second matching table is 新加坡 with
+ * different prices and must not be used.
+ */
+export function extractTokenHubTableRows(html: string): string[][] {
+  const tables = html.match(/<table[\s\S]*?<\/table>/gi) ?? [];
+  for (const table of tables) {
+    const trs = table.match(/<tr[\s\S]*?<\/tr>/gi) ?? [];
+    if (trs.length < 2) continue;
+    const rows = trs.map(tr =>
+      (tr.match(/<t[hd]\b[^>]*>[\s\S]*?<\/t[hd]>/gi) ?? []).map(cleanCell)
+    );
+    const header = rows[0] ?? [];
+    const hasModelCol = header.some(h => /model\s*[（(]\s*调用参数\s*[）)]/i.test(h));
+    const hasInputCol = header.some(h => h.includes('推理输入'));
+    if (hasModelCol && hasInputCol) {
+      return rows;
+    }
+  }
+  return [];
+}
+
+export interface TokenHubHyRow {
+  modelId: string;
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+  cachedInputPricePer1M?: number;
+}
+
+/**
+ * Parse Tencent Hy/Hunyuan rows from the TokenHub token-pricing table,
+ * excluding all third-party vendors (DeepSeek, GLM, Kimi, MiniMax, Qwen, etc.).
+ */
+export function extractTokenHubHyEntries(rows: string[][]): Map<string, TokenHubHyRow> {
+  const entries = new Map<string, TokenHubHyRow>();
+  if (rows.length < 2) return entries;
+
+  const header = rows[0];
+  const modelIdx = header.findIndex(h => /model\s*[（(]\s*调用参数\s*[）)]/i.test(h));
+  const inputIdx = header.findIndex(h => h.includes('推理输入'));
+  const outputIdx = header.findIndex(h => h.includes('推理输出'));
+  const cacheIdx = header.findIndex(h => h.includes('缓存命中'));
+  if (modelIdx < 0 || inputIdx < 0 || outputIdx < 0) return entries;
+
+  for (const cells of rows.slice(1)) {
+    const rawModelCell = (cells[modelIdx] ?? '').trim();
+    if (!rawModelCell) continue;
+
+    const hyIds = rawModelCell
+      .split(/[\s,，、/]+/)
+      .map(s => s.trim().toLowerCase())
+      .filter(id => /^(hy|hunyuan)/.test(id));
+    if (hyIds.length === 0) continue;
+
+    const input = parseNumeric(cells[inputIdx]);
+    const output = parseNumeric(cells[outputIdx]);
+    if (input == null || output == null || input <= 0 || output < input) continue;
+
+    const cached = cacheIdx >= 0 ? parseNumeric(cells[cacheIdx]) : undefined;
+    for (const modelId of hyIds) {
+      if (entries.has(modelId)) continue;
+      entries.set(modelId, {
+        modelId,
+        inputPricePer1M: input,
+        outputPricePer1M: output,
+        cachedInputPricePer1M: cached,
+      });
+    }
+  }
+  return entries;
+}
+
+/**
+ * Map TokenHub Hy rows strictly to existing legacy `hunyuan` slugs that can be
+ * matched unambiguously. Never emits new hy4/hy3/hy-mt3 products.
+ */
+export function parseTokenHubRows(rows: string[][]): ScrapedPrice[] {
+  const hyEntries = extractTokenHubHyEntries(rows);
+  if (hyEntries.size === 0) return [];
+
+  const prices: ScrapedPrice[] = [];
+  const emitted = new Set<string>();
+
+  for (const slug of LEGACY_HUNYUAN_SLUGS) {
+    const exact = hyEntries.get(slug);
+    if (!exact) continue;
+    prices.push({
+      modelName: slug,
+      modelSlug: slug,
+      inputPricePer1M: exact.inputPricePer1M,
+      outputPricePer1M: exact.outputPricePer1M,
+      cachedInputPricePer1M: exact.cachedInputPricePer1M,
+      contextWindow: slug.includes('vision') ? 32_000 : 128_000,
+      isAvailable: true,
+      currency: 'CNY',
+    });
+    emitted.add(slug);
+  }
+
+  // TokenHub lists both `hy-role` and `hunyuan-role-latest` for role-play.
+  // Only map to legacy `hunyuan-role` when both rows exist and agree exactly
+  // on input/output prices (and cache price if present).
+  if (!emitted.has('hunyuan-role')) {
+    const hyRole = hyEntries.get('hy-role');
+    const hyRoleLatest = hyEntries.get('hunyuan-role-latest');
+    if (
+      hyRole &&
+      hyRoleLatest &&
+      hyRole.inputPricePer1M === hyRoleLatest.inputPricePer1M &&
+      hyRole.outputPricePer1M === hyRoleLatest.outputPricePer1M &&
+      hyRole.cachedInputPricePer1M === hyRoleLatest.cachedInputPricePer1M
+    ) {
+      prices.push({
+        modelName: 'hunyuan-role',
+        modelSlug: 'hunyuan-role',
+        inputPricePer1M: hyRole.inputPricePer1M,
+        outputPricePer1M: hyRole.outputPricePer1M,
+        cachedInputPricePer1M: hyRole.cachedInputPricePer1M,
+        contextWindow: 128_000,
+        isAvailable: true,
+        currency: 'CNY',
+      });
+      emitted.add('hunyuan-role');
+    }
+  }
+
+  return prices;
+}
+
+/**
+ * Legacy fallback: row texts of the old server-rendered 刊例价 table.
  */
 export function extractListPriceRows(html: string): string[] {
   const tables = html.match(/<table[\s\S]*?<\/table>/gi) ?? [];
@@ -43,8 +216,8 @@ export function extractListPriceRows(html: string): string[] {
     .map(row => decodeEntities(row.replace(/<[^>]+>/g, ' ')).replace(/[\s\uFEFF\u200B]+/g, ' ').trim());
 }
 
-export function parseListPriceRows(rows: string[]): PriceData[] {
-  const prices: PriceData[] = [];
+export function parseListPriceRows(rows: string[]): ScrapedPrice[] {
+  const prices: ScrapedPrice[] = [];
   const seen = new Set<string>();
   for (const text of rows) {
     const match = text.replace(/[\s\uFEFF\u200B]+/g, ' ').trim()
@@ -57,6 +230,7 @@ export function parseListPriceRows(rows: string[]): PriceData[] {
     if (input <= 0 || output < input) continue;
     prices.push({
       modelName,
+      modelSlug: modelName,
       inputPricePer1M: input,
       outputPricePer1M: output,
       contextWindow: modelName.includes('vision') ? 32_000 : 128_000,
@@ -68,39 +242,52 @@ export function parseListPriceRows(rows: string[]): PriceData[] {
   return prices;
 }
 
-class HunyuanScraper extends PlaywrightScraper {
-  getSourceName(): string { return 'Hunyuan-Tencent'; }
-  getSourceUrl(): string { return HUNYUAN_PRICING_URL; }
+export async function scrapeHunyuanDynamic(): Promise<ScraperResult> {
+  try {
+    const res = await fetch(HUNYUAN_PRICING_URL, {
+      headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'zh-CN,zh;q=0.9' },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!res.ok) {
+      return {
+        source: HUNYUAN_SOURCE,
+        success: false,
+        prices: [],
+        errors: [`Failed to fetch Hunyuan TokenHub pricing page (${HUNYUAN_PRICING_URL}): HTTP ${res.status}`],
+      };
+    }
 
-  async scrape(): Promise<ScraperResult> {
-    let prices: PriceData[] = [];
-    try {
-      const res = await fetch(HUNYUAN_PRICING_URL, {
-        headers: { 'User-Agent': BROWSER_UA, 'Accept-Language': 'zh-CN,zh;q=0.9' },
-        signal: AbortSignal.timeout(30_000),
-      });
-      if (res.ok) prices = parseListPriceRows(extractListPriceRows(await res.text()));
-    } catch (error) {
-      console.warn(`Hunyuan SSR fetch failed, falling back to browser: ${String(error)}`);
+    const html = await res.text();
+    const tokenHubRows = extractTokenHubTableRows(html);
+    let prices: ScrapedPrice[] = [];
+    if (tokenHubRows.length > 0) {
+      prices = parseTokenHubRows(tokenHubRows);
+    } else {
+      // Legacy fallback only when the old 刊例价 table is present.
+      const legacyRows = extractListPriceRows(html);
+      if (legacyRows.length > 0) {
+        prices = parseListPriceRows(legacyRows);
+      }
     }
 
     if (prices.length === 0) {
-      await this.navigate(HUNYUAN_PRICING_URL);
-      await this.page!.waitForTimeout(2_000);
-      const rows = await this.page!.locator('table').filter({ hasText: '刊例价' }).first()
-        .locator('tr').allTextContents();
-      prices = parseListPriceRows(rows);
+      return {
+        source: HUNYUAN_SOURCE,
+        success: false,
+        prices: [],
+        errors: [`No matching legacy Hunyuan prices found in ${HUNYUAN_PRICING_URL}`],
+      };
     }
 
-    const errors = prices.length === 0
-      ? ['No Hunyuan list prices found in the official pricing table']
-      : undefined;
-    return { source: this.getSourceName(), success: prices.length > 0, prices, errors };
+    return { source: HUNYUAN_SOURCE, success: true, prices };
+  } catch (error) {
+    return {
+      source: HUNYUAN_SOURCE,
+      success: false,
+      prices: [],
+      errors: [`Failed to scrape Hunyuan pricing (${HUNYUAN_PRICING_URL}): ${String(error)}`],
+    };
   }
-}
-
-export async function scrapeHunyuanDynamic(): Promise<ScraperResult> {
-  return new HunyuanScraper().run() as Promise<ScraperResult>;
 }
 
 if (require.main === module) {
