@@ -120,6 +120,12 @@ export function parseGikyPayload(payload: GikyPayload): ParsedGikyCatalog {
       errors.push('model missing slug');
       continue;
     }
+    // Music is billed per audio item, outside this image/video importer.
+    // A mapped model changing kind still needs review.
+    if (model.kind === 'music' && !Object.prototype.hasOwnProperty.call(GIKY_MODEL_SLUGS, sourceSlug)) {
+      skipped.push(`${sourceSlug}: music outside image/video catalog`);
+      continue;
+    }
     if (model.kind !== 'image' && model.kind !== 'video') {
       errors.push(`${sourceSlug}: unexpected kind ${String(model.kind ?? '(missing)')}`);
       continue;
@@ -233,6 +239,7 @@ export async function scrapeGikyDynamic(): Promise<ScraperResult> {
     console.log(`✅ Giky scrape completed in ${Date.now() - startTime}ms`);
     console.log(`   - Models priced: ${parsed.modelCount}`);
     console.log(`   - Usage rates: ${parsed.usagePrices.length}`);
+    for (const reason of parsed.skipped) console.log(`   - Skipped model: ${reason}`);
     console.log(`   - Skipped: ${parsed.skipped.length}`);
     console.log(`   - Errors: ${errors.length}`);
     return {

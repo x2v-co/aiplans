@@ -129,3 +129,15 @@ test('Giky scrape fails under the rate floor and succeeds for the mapped catalog
     globalThis.fetch = original;
   }
 });
+
+test('music additions stay out of visual rates without hiding schema changes', () => {
+  const mapped = Object.keys(GIKY_MODEL_SLUGS)[0];
+  const parsed = parseGikyPayload({ currency: 'USD', models: [
+    ...['suno', 'udio'].map(slug => ({ slug, kind: 'music', generationAvailable: true, prices: [{ unit: 'audio' }] })),
+    { slug: mapped, kind: 'music' },
+    { slug: 'unknown', kind: 'other' },
+  ] });
+  assert.deepEqual(parsed.skipped.map(s => s.split(':')[0]), ['suno', 'udio']);
+  assert.deepEqual(parsed.errors, [`${mapped}: unexpected kind music`, 'unknown: unexpected kind other']);
+  assert.equal(parsed.usagePrices.length, 0);
+});
