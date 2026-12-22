@@ -570,6 +570,7 @@
     "subscription": "订阅内含",
     "subscription_only": "仅订阅（无 API）",
     "per_second": "每秒",
+    "per_request": "每次请求",
     "per_song": "每首",
     "megapixel": "百万像素",
     "second": "秒",

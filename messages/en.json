@@ -570,6 +570,7 @@
     "subscription": "included in subscription",
     "subscription_only": "subscription only (no API)",
     "per_second": "per second",
+    "per_request": "per request",
     "per_song": "per song",
     "megapixel": "megapixel",
     "second": "second",

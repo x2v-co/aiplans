@@ -84,7 +84,7 @@ export interface AiCatalogItem {
   /** zh copy for /zh/models/[slug]; replaces the English DB description (bestFor + notes) on zh pages. */
   descriptionZh?: string;
   benchmarkSummaries?: AiBenchmarkSummary[];
-  billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song';
+  billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song' | 'per_request';
   pricePerUnit?: number | null;
   pricePerUnitHigh?: number;
   /** Active video output ranges by currency when a single price cannot represent the model. */
@@ -484,6 +484,34 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { label: 'Gemini API pricing — Gemini Omni 1.2 Flash', url: 'https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash', publisher: 'Google' },
       { label: 'Gemini API changelog — effective December 10, 2026', url: 'https://ai.google.dev/gemini-api/docs/changelog', publisher: 'Google' },
     ], url: 'https://ai.google.dev/gemini-api/docs/pricing#gemini-omni-1.2-flash',
+  },
+  {
+    kind: 'music-model', slug: 'lyria-4', name: 'Lyria 4', provider: 'Google', providerSlug: 'google',
+    status: 'available', releasedAt: '2026-12-15', pricing: '$0.10 per request including each edit', unit: 'request',
+    pricingUnit: 'per_request', billingUnit: 'per_request', pricePerUnit: 0.10, currency: 'USD', priceStatus: 'priced',
+    capabilities: [], bestFor: 'Generate stereo songs and edit individual stems.', modelCategory: 'music', access: ['api'],
+    inputModalities: ['text','audio'], outputModalities: ['audio'],
+    pricingConfidence: 'verified', lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Paid tier only. Each generation and each edit is billed separately. Blocked requests incur no charge.',
+    descriptionZh: '生成立体声歌曲，也可单独编辑音轨。仅付费层可用，每次生成和每轮编辑各收取 0.10 美元，被拦截的请求不计费。',
+    url: 'https://aistudio.google.com/docs/models/lyria-4',
+    sourceUrls: [{ label: 'Lyria 4 pricing', url: 'https://aistudio.google.com/docs/pricing#lyria-4', publisher: 'Google' },
+      { label: 'Release notes', url: 'https://aistudio.google.com/docs/changelog#12-15-2026', publisher: 'Google' }],
+  },
+  {
+    kind: 'decision-model', slug: 'gemini-decision-2', name: 'Gemini Decision 2', provider: 'Google', providerSlug: 'google',
+    modelCategory: 'decision', status: 'available', releasedAt: '2026-12-15',
+    pricing: '$0.10/M input tokens. No output tokens.', unit: '$/1M input tokens', pricingUnit: 'per_1m_tokens',
+    billingUnit: 'per_token', inputPricePer1M: 0.10, outputPricePer1M: 0, pricePerUnit: null, pricePer1MTasks: null,
+    currency: 'USD', priceStatus: 'priced', access: ['api'], inputModalities: ['text','image','video','audio'],
+    outputModalities: ['text'], capabilities: [], bestFor: 'Evaluate yes/no questions over shared multimodal inputs.',
+    pricingProviderSlug: 'google', pricingChannel: 'Official', pricingConfidence: 'verified',
+    lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Decisions API returns probabilities without generating text. Shared input is billed once. PDF input is supported.',
+    descriptionZh: '通过 Decisions API 对文本、图片、视频、音频和 PDF 进行是非判断，返回概率。每百万输入 token 收费 0.10 美元，共享输入只计费一次，无输出 token。',
+    url: 'https://aistudio.google.com/docs/models/gemini-decision-2',
+    sourceUrls: [{ label: 'Gemini Decision 2 pricing', url: 'https://aistudio.google.com/docs/pricing#gemini-decision-2', publisher: 'Google' },
+      { label: 'Release notes', url: 'https://aistudio.google.com/docs/changelog#12-15-2026', publisher: 'Google' }],
   },
   {
     kind: 'music-model', slug: 'lyria-3-5', name: 'Lyria 3.5', provider: 'Google', providerSlug: 'google',
