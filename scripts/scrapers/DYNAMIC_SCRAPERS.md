@@ -525,3 +525,23 @@ tsx scripts/index-dynamic.ts
 - Pricing data should be updated periodically from official provider websites
 - Scrapers return `isRealTime`, `confidence`, and `lastVerified` metadata for data traceability
 - **March 2026 Updates**: Major new model releases from OpenAI (GPT-5), Anthropic (Claude 4.6), Google (Gemini 2.0/2.5/3.x), xAI (Grok 4), Zhipu (GLM-5), and others
+
+#### Poixe AI, I Code Easy, Modelflare and TokenDesk
+
+Use `npx tsx scripts/scrapers/gateways/index.ts` for a read-only feed check.
+The dynamic runner registers each provider independently. These are partial
+text catalogs for existing model slugs only. Missing entries do not retire
+other prices. Check stale entries separately when upstream lists change.
+
+- Poixe AI intersects the public model IDs with default routes in the pricing
+  page feed. Apply the platform multiplier once. Separate long input and omit
+  free quotas, time-of-day, Fast, Flex and Ultrafast pricing.
+- I Code Easy publishes CNY rates. Check each amount against the matching
+  text card. Exclude GPT-6.1 Sol until the second rate is identified, plus
+  peak-hour, media, and ambiguous duplicate rows. Do not multiply by rate.
+- Modelflare uses public stable groups. Use the named stable route for the
+  headline and preserve premium/enterprise and long-context bands separately.
+  Promotional groups, request rules and non-token units are excluded.
+- TokenDesk uses prepaid contact-sales channels. Use Azure relay, Bedrock A
+  and Google Cloud relay as headlines. Keep other published routes separate.
+  The USD short-context prices exclude the additional 6% invoice tax.
