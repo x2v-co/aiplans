@@ -53,7 +53,7 @@
   },
   "copilotPlan": {
     "notes": "Copilot 额度、数据政策和预览说明（来源原文）",
-    "deprecations": "即将下线的模型",
+    "deprecations": "模型下线列表",
     "deprecationItem": "{model}：{date} 下线，建议改用 {replacement}。",
     "annualIndividualKeeps": "年付个人订阅用户保留。",
     "deprecationSource": "GitHub 更新日志"
