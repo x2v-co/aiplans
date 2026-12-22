@@ -10,6 +10,7 @@ import { FUGU_MAX_V2 } from './fugu-max-v2-2026-12-15';
  */
 export function localizedModelDescription(slug: string, dbDescription: string | null | undefined, locale: string, displayedPriceNotes: readonly string[] = []): string {
   if (locale === 'zh' && slug === "inclusionai-ling-3-2-air") return "Ling 3.2 Air，百炼华北2（北京）官方模型码 antdigital/ling-3.2-air，输入 2 元、输出 6 元/百万 Token，无免费额度。上下文窗口上限为 1M（1,000,000 Token）。来源：https://help.aliyun.com/zh/model-studio/model-pricing | https://help.aliyun.com/zh/model-studio/newly-released-models";
+  if (locale === 'zh' && slug === "minimax-minimax-m4-highspeed") return "MiniMax-M4-Highspeed 仅对按量付费开放。国内 CNY/百万 tokens：输入 ¥10.00、输出 ¥40.00、缓存读取 ¥0.60。国际 USD/百万 tokens：输入 $1.60、输出 $6.20、缓存读取 $0.10。来源：https://platform.minimax.cn/docs/guides/pricing.md | https://platform.minimax.io/docs/pricing/overview.md | https://platform.minimax.cn/docs/guides/models-intro.md";
   if (locale === 'zh') {
     if (slug === DOUBAO_SEED_2_2_TURBO.slug) return DOUBAO_SEED_2_2_TURBO.descriptionZh;
     if (slug === FUGU_MAX_V2.slug) return FUGU_MAX_V2.descriptionZh;

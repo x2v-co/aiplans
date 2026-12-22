@@ -222,7 +222,8 @@
     "seed:supported-regions-2026-11-05": "tsx scripts/seed-supported-regions-2026-11-05.ts",
     "seed:supported-regions-2026-11-05:apply": "tsx scripts/seed-supported-regions-2026-11-05.ts --apply",
     "seed:catalog-2026-12-14-evening-google": "tsx scripts/seed-catalog-2026-12-14-evening-google.ts",
-    "seed:catalog-2026-12-14-evening-bailian": "tsx scripts/seed-catalog-2026-12-14-evening-bailian.ts"
+    "seed:catalog-2026-12-14-evening-bailian": "tsx scripts/seed-catalog-2026-12-14-evening-bailian.ts",
+    "seed:catalog-2026-12-14-evening-minimax": "tsx scripts/seed-catalog-2026-12-14-evening-minimax.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
