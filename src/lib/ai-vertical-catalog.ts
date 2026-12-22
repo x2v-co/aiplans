@@ -1161,9 +1161,11 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { label: 'Suno pricing', url: 'https://suno.com/pricing', publisher: 'Suno' },
       { label: 'Suno', url: 'https://suno.com/', publisher: 'Suno' },
       { label: 'Suno pricing', url: 'https://suno.com/pricing', publisher: 'Suno' },
+      { label: 'Suno Spin help', url: 'https://help.suno.com/en/articles/15345601', publisher: 'Suno' },
     ],
     lastVerified: '2026-10-15', verifiedAt: '2026-10-15',
-    notes: 'Official plan prices (annual billing) checked 2026-10-15; no public per-song API price.',
+    descriptionZh: '官方套餐价（年付）于 2026-10-15 核验；暂无公开的按首 API 价格。\nSuno Spin 每月时长额度（仅限 Suno 移动端 App，iOS/Android 1.101 及以上版本），与歌曲积分分开计算，2026-12-21 核验：\n• Free：约 30 分钟（每月初重置）\n• Pro：2–4 小时（每个按月计费周期初重置）\n• Premier：5–9 小时（每个按月计费周期初重置）\n• 更换 Spin 的元素（ingredients）或跳到下一首会消耗该额度；官方说明未来版本可能调整。',
+    notes: 'Official plan prices (annual billing) checked 2026-10-15; no public per-song API price.\nSuno Spin monthly allowance (mobile app only, iOS/Android v1.101+), separate from song credits, checked 2026-12-21:\n• Free: about 30 minutes (resets at the beginning of each month)\n• Pro: 2–4 hours (resets at the start of each monthly billing cycle)\n• Premier: 5–9 hours (resets at the start of each monthly billing cycle)\n• Changing Spin ingredients or skipping to the next song uses the allowance; Suno notes this may change in future versions.',
   },
   {
     kind: 'music-model',
