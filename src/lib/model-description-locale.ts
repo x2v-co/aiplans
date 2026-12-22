@@ -9,6 +9,7 @@ import { FUGU_MAX_V2 } from './fugu-max-v2-2026-12-15';
  * the source links are kept, with a localized label.
  */
 export function localizedModelDescription(slug: string, dbDescription: string | null | undefined, locale: string, displayedPriceNotes: readonly string[] = []): string {
+  if (locale === 'zh' && slug === "inclusionai-ling-3-2-air") return "Ling 3.2 Air，百炼华北2（北京）官方模型码 antdigital/ling-3.2-air，输入 2 元、输出 6 元/百万 Token，无免费额度。上下文窗口上限为 1M（1,000,000 Token）。来源：https://help.aliyun.com/zh/model-studio/model-pricing | https://help.aliyun.com/zh/model-studio/newly-released-models";
   if (locale === 'zh') {
     if (slug === DOUBAO_SEED_2_2_TURBO.slug) return DOUBAO_SEED_2_2_TURBO.descriptionZh;
     if (slug === FUGU_MAX_V2.slug) return FUGU_MAX_V2.descriptionZh;

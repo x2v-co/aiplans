@@ -1,4 +1,5 @@
 import { EVENING_CATALOG } from './evening-google-2026-12-14';
+import { EVENING_CATALOG } from './evening-bailian-2026-12-14';
 import { CATALOG_1104, MUREKA_1104 } from './catalog-2026-11-04';
 import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
