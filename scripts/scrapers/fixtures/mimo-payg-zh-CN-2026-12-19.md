@@ -1,6 +1,6 @@
 # API 定价
 
-**Xiaomi MiMo API 的按量计费使用开放平台普通 API Key，并按实际 Token 用量消耗账户余额，与 Token Plan 套餐额度不互通。** 
+**Xiaomi MiMo API 的按量计费使用开放平台普通 API Key，并按实际 Token 用量消耗账户余额，与 Token Plan 套餐额度不互通。**
 
 <div className='mdx-highlight mdx-highlight-info' data-highlight-icon='info'>
 
@@ -77,7 +77,7 @@
 
 > 不支持批量推理：`mimo-v2.6-pro-ultraspeed`
 
-**ASR 系列** 
+**ASR 系列**
 
 <table>
 <colgroup>
@@ -100,7 +100,7 @@
 
 **TTS 系列**
 
-限时免费：`mimo-v2.5-tts`、`mimo-v2.5-tts-voiceclone`、`mimo-v2.5-tts-voicedesign` 
+限时免费：`mimo-v2.5-tts`、`mimo-v2.5-tts-voiceclone`、`mimo-v2.5-tts-voicedesign`
 
 <br></br>
 
@@ -163,7 +163,7 @@
 
 > 不支持批量推理：`mimo-v2.6-pro-ultraspeed`
 
-**ASR 系列** 
+**ASR 系列**
 
 <table>
 <colgroup>

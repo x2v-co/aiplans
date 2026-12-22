@@ -1,7 +1,7 @@
-import { EVENING_CATALOG } from './evening-google-2026-12-14';
-import { EVENING_CATALOG } from './evening-bailian-2026-12-14';
-import { EVENING_CATALOG } from './evening-cloudflare-2026-12-14';
-import { EVENING_CATALOG } from './evening-agnes-2026-12-14';
+import { EVENING_CATALOG as GOOGLE_EVENING_CATALOG } from './evening-google-2026-12-14';
+import { EVENING_CATALOG as BAILIAN_EVENING_CATALOG } from './evening-bailian-2026-12-14';
+import { EVENING_CATALOG as CLOUDFLARE_EVENING_CATALOG } from './evening-cloudflare-2026-12-14';
+import { EVENING_CATALOG as AGNES_EVENING_CATALOG } from './evening-agnes-2026-12-14';
 import { CATALOG_1104, MUREKA_1104 } from './catalog-2026-11-04';
 import { CATALOG_1105 } from './catalog-2026-11-05';
 import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
@@ -137,7 +137,10 @@ const VERIFIED_AT = '2026-09-15';
  * logos and benchmark summaries for these static entries.
  */
 export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
-  ...EVENING_CATALOG,
+  ...GOOGLE_EVENING_CATALOG,
+  ...BAILIAN_EVENING_CATALOG,
+  ...CLOUDFLARE_EVENING_CATALOG,
+  ...AGNES_EVENING_CATALOG,
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
   FISH_AUDIO_REALTIME1_MINI,

@@ -82,6 +82,7 @@ import {
 import type { ScraperResult } from './utils/validator';
 import type { PlanScraperResult } from './utils/plan-validator';
 import { canonicalizeModelSlug, normalizeModelName, normalizeSlug } from './utils/model-normalizer';
+import { existingChannel, type ChannelRow } from './utils/existing-channel';
 import { checkModelIdentity } from './utils/model-identity-guard';
 import { closeBrowser } from './scrapers/base-fetcher';
 import { runWithTransientDegrade, type ScraperRunResult } from './utils/scraper-degrade';
@@ -97,6 +98,7 @@ interface ScraperConfig {
   fullCatalog?: boolean;
   /** Resellers/aggregators must not create canonical model rows from channel data. */
   createProducts?: boolean;
+  refreshProviderSlug?: string;
   /** Write usage_prices (per image / per second) instead of token channel rows. */
   usage?: boolean;
 }
@@ -156,18 +158,18 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Giky', fn: scrapeGikyDynamic, priority: 2, createProducts: false, usage: true },
   { name: 'DMXAPI', fn: scrapeDMXAPIDynamic, priority: 2, createProducts: false },
   // Class-A official/gateway providers (refresh-only: never create models or retire unseen rows)
-  { name: 'Vercel AI Gateway', fn: () => scrapeVercelAiGatewayDynamic(), priority: 2, createProducts: false },
-  { name: 'Xiaomi MiMo China', fn: () => scrapeXiaomiMiMoChinaDynamic(), priority: 2, createProducts: false },
-  { name: 'Xiaomi MiMo Global', fn: () => scrapeXiaomiMiMoGlobalDynamic(), priority: 2, createProducts: false },
-  { name: 'OpenCode Go', fn: () => scrapeOpenCodeGoDynamic(), priority: 2, createProducts: false },
-  { name: 'OpenCode Zen', fn: () => scrapeOpenCodeZenDynamic(), priority: 2, createProducts: false },
-  { name: 'Minimax Global', fn: () => scrapeMinimaxGlobalDynamic(), priority: 2, createProducts: false },
-  { name: 'Zhipu Global', fn: () => scrapeZhipuGlobalDynamic(), priority: 2, createProducts: false },
-  { name: 'Baidu Global', fn: () => scrapeBaiduGlobalDynamic(), priority: 2, createProducts: false },
-  { name: 'Meituan LongCat', fn: () => scrapeMeituanLongCatDynamic(), priority: 2, createProducts: false },
-  { name: 'Liquid', fn: () => scrapeLiquidDynamic(), priority: 2, createProducts: false },
-  { name: 'Perplexity', fn: () => scrapePerplexityDynamic(), priority: 2, createProducts: false },
-  { name: 'Cloudflare Workers AI', fn: () => scrapeCloudflareWorkersAiDynamic(), priority: 2, createProducts: false },
+  { name: 'Vercel AI Gateway', fn: () => scrapeVercelAiGatewayDynamic(), priority: 2, refreshProviderSlug: 'vercel-ai-gateway', createProducts: false },
+  { name: 'Xiaomi MiMo China', fn: () => scrapeXiaomiMiMoChinaDynamic(), priority: 2, refreshProviderSlug: 'xiaomi-mimo-china', createProducts: false },
+  { name: 'Xiaomi MiMo Global', fn: () => scrapeXiaomiMiMoGlobalDynamic(), priority: 2, refreshProviderSlug: 'xiaomi-mimo-global', createProducts: false },
+  { name: 'OpenCode Go', fn: () => scrapeOpenCodeGoDynamic(), priority: 2, refreshProviderSlug: 'opencode-go', createProducts: false },
+  { name: 'OpenCode Zen', fn: () => scrapeOpenCodeZenDynamic(), priority: 2, refreshProviderSlug: 'opencode-zen', createProducts: false },
+  { name: 'Minimax Global', fn: () => scrapeMinimaxGlobalDynamic(), priority: 2, refreshProviderSlug: 'minimax-global', createProducts: false },
+  { name: 'Zhipu Global', fn: () => scrapeZhipuGlobalDynamic(), priority: 2, refreshProviderSlug: 'zhipu-global', createProducts: false },
+  { name: 'Baidu Global', fn: () => scrapeBaiduGlobalDynamic(), priority: 2, refreshProviderSlug: 'baidu-global', createProducts: false },
+  { name: 'Meituan LongCat', fn: () => scrapeMeituanLongCatDynamic(), priority: 2, refreshProviderSlug: 'meituan', createProducts: false },
+  { name: 'Liquid', fn: () => scrapeLiquidDynamic(), priority: 2, refreshProviderSlug: 'liquid', createProducts: false },
+  { name: 'Perplexity', fn: () => scrapePerplexityDynamic(), priority: 2, refreshProviderSlug: 'perplexity', createProducts: false },
+  { name: 'Cloudflare Workers AI', fn: () => scrapeCloudflareWorkersAiDynamic(), priority: 2, refreshProviderSlug: 'cloudflare', createProducts: false },
 ];
 
 function printHelp(): void {
@@ -312,7 +314,8 @@ async function processAPIScraper(
   result: ScraperResult,
   channelName: string,
   fullCatalog = false,
-  createProducts = true
+  createProducts = true,
+  refreshProviderSlug?: string,
 ) {
   console.log(`\n🔄 Processing ${result.source} API results...`);
 
@@ -331,8 +334,27 @@ async function processAPIScraper(
     console.warn(`⚠️ ${result.source}: ${warningCount} item(s) skipped:\n   ${result.warnings!.join('\n   ')}`);
   }
 
-  // Get or create the channel's provider row.
-  const channelProviderId = await getChannelProviderId(result.source);
+  let existing: ReturnType<typeof existingChannel> | undefined;
+  if (refreshProviderSlug) {
+    const { databaseSql } = await import('./db/postgres-admin');
+    const rows = await databaseSql<ChannelRow[]>`
+      SELECT cp.provider_id, cp.model_id, m.slug, cp.currency, v.variant_key
+      FROM providers p JOIN api_channel_prices cp ON cp.provider_id = p.id
+      JOIN models m ON m.id = cp.model_id
+      LEFT JOIN api_channel_price_variants v ON v.provider_id = p.id AND v.model_id = m.id
+        AND v.is_available AND v.price_unit = cp.price_unit AND v.currency = cp.currency
+      WHERE p.slug = ${refreshProviderSlug} AND cp.is_available AND cp.price_unit = 'per_1m_tokens'
+        AND (m.shutdown_date IS NULL OR m.shutdown_date > (now() AT TIME ZONE 'UTC')::date)`;
+    existing = existingChannel(result, rows);
+    if (!existing.prices.length) {
+      console.warn('No matching active prices for ' + refreshProviderSlug + ', skipping refresh');
+      return { updated: 0, errors: 0, warnings: warningCount + 1 };
+    }
+    result = { source: result.source, success: true, prices: existing.prices, variants: existing.variants };
+  }
+  const channelProviderId = existing
+    ? existing.products.values().next().value?.provider_id
+    : await getChannelProviderId(result.source);
 
   if (!channelProviderId) {
     console.error(`❌ No provider ID found for channel: ${result.source}`);
@@ -352,6 +374,10 @@ async function processAPIScraper(
     const providerId = inferProviderId(price.modelName, channelName);
     const normalizedName = normalizeModelName(price.modelName);
     const normalizedSlug = canonicalizeModelSlug(price.modelSlug || normalizeSlug(price.modelName));
+    if (existing) {
+      const row = existing.products.get(normalizedSlug);
+      return row ? { id: row.model_id, slug: row.slug } : null;
+    }
     const OFFICIAL_PROVIDER_IDS = [33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50];
 
     // OpenRouter namespaces identify producers even when our hardcoded producer
@@ -764,7 +790,7 @@ function getChannelProviderKey(source: string): string {
 interface DynamicProviderMetadata {
   name: string;
   slug: string;
-  website_url?: string;
+  website_url: string;
   region: 'china' | 'global';
   type: 'official' | 'producer' | 'cloud' | 'aggregator' | 'reseller';
   access_from_china: boolean | null;
@@ -872,115 +898,6 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     pricing_url: 'https://gikyapi.com/api/catalog',
     api_docs_url: 'https://gikyapi.com/docs/',
     notes: 'Image and video API aggregator. Native USD per-image and per-second rates come from the public catalog. They are not stored as token prices. access_from_china and payment methods are unknown.',
-  },
-  'Vercel AI Gateway': {
-    name: 'Vercel AI Gateway',
-    slug: 'vercel-ai-gateway',
-    website_url: 'https://vercel.com',
-    region: 'global',
-    type: 'aggregator',
-    access_from_china: null,
-    pricing_url: 'https://ai-gateway.vercel.sh/v1/models',
-  },
-  'Xiaomi MiMo China': {
-    name: '小米 MiMo 开放平台',
-    slug: 'xiaomi-mimo-china',
-    website_url: 'https://platform.xiaomimimo.com',
-    region: 'china',
-    type: 'official',
-    access_from_china: true,
-    pricing_url: 'https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go.md',
-  },
-  'Xiaomi MiMo Global': {
-    name: 'Xiaomi MiMo (Global)',
-    slug: 'xiaomi-mimo-global',
-    website_url: 'https://platform.xiaomimimo.com',
-    region: 'global',
-    type: 'official',
-    access_from_china: false,
-    pricing_url: 'https://mimo.mi.com/docs/zh-CN/price/pay-as-you-go.md',
-  },
-  'OpenCode Go': {
-    name: 'OpenCode Go',
-    slug: 'opencode-go',
-    website_url: 'https://opencode.ai',
-    region: 'global',
-    type: 'aggregator',
-    access_from_china: null,
-    pricing_url: 'https://opencode.ai/docs/go/',
-  },
-  'OpenCode Zen': {
-    name: 'OpenCode Zen',
-    slug: 'opencode-zen',
-    website_url: 'https://opencode.ai',
-    region: 'global',
-    type: 'aggregator',
-    access_from_china: null,
-    pricing_url: 'https://opencode.ai/docs/zen/',
-  },
-  'Minimax Global': {
-    name: 'Minimax Global',
-    slug: 'minimax-global',
-    website_url: 'https://platform.minimax.io',
-    region: 'global',
-    type: 'producer',
-    access_from_china: false,
-    pricing_url: 'https://platform.minimax.io/docs/guides/pricing-paygo',
-    api_docs_url: 'https://platform.minimax.io/docs',
-  },
-  'Zhipu Global': {
-    name: '智谱 AI Global / Z.AI (ChatGLM)',
-    slug: 'zhipu-global',
-    website_url: 'https://z.ai',
-    region: 'global',
-    type: 'producer',
-    access_from_china: false,
-    pricing_url: 'https://docs.z.ai/guides/overview/pricing',
-    api_docs_url: 'https://docs.z.ai/',
-  },
-  'Baidu Global': {
-    name: 'Baidu Qianfan International',
-    slug: 'baidu-global',
-    website_url: 'https://intl.cloud.baidu.com',
-    region: 'global',
-    type: 'official',
-    access_from_china: null,
-    pricing_url: 'https://intl.cloud.baidu.com/en/doc/qianfan/s/Jm8r1826a-intl-en',
-  },
-  'Meituan LongCat': {
-    name: 'meituan',
-    slug: 'meituan',
-    website_url: 'https://longcat.chat/platform',
-    region: 'china',
-    type: 'producer',
-    access_from_china: true,
-    pricing_url: 'https://longcat.chat/platform/docs/zh/pricing/longcat-2.5',
-    api_docs_url: 'https://longcat.chat/platform/docs/zh/api-docs',
-  },
-  Liquid: {
-    name: 'liquid',
-    slug: 'liquid',
-    region: 'global',
-    type: 'producer',
-    access_from_china: null,
-    pricing_url: 'https://www.liquid.ai/pricing',
-  },
-  Perplexity: {
-    name: 'perplexity',
-    slug: 'perplexity',
-    region: 'global',
-    type: 'producer',
-    access_from_china: null,
-    pricing_url: 'https://docs.perplexity.ai/docs/getting-started/pricing',
-  },
-  'Cloudflare Workers AI': {
-    name: 'Cloudflare',
-    slug: 'cloudflare',
-    website_url: 'https://developers.cloudflare.com/workers-ai/',
-    region: 'global',
-    type: 'producer',
-    access_from_china: null,
-    pricing_url: 'https://developers.cloudflare.com/workers-ai/platform/pricing/',
   },
 };
 
@@ -1136,7 +1053,7 @@ async function runScraperQueue(
           value: await runWithTransientDegrade(scraper.name, scraper.fn,
             result => scraper.usage
               ? processUsageScraper(result)
-              : processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts)),
+              : processAPIScraper(result, scraper.name, scraper.fullCatalog, scraper.createProducts, scraper.refreshProviderSlug)),
         };
       } catch (reason) {
         results[index] = { status: 'rejected', reason };

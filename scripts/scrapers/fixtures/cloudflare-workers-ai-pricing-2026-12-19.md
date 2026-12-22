@@ -11,8 +11,8 @@ image: https://developers.cloudflare.com/workers-ai/platform/pricing/og.png?v=c0
 
 [Skip to content](#main-content)
 
-> Documentation Index  
-> Fetch the complete documentation index at: https://developers.cloudflare.com/workers-ai/llms.txt  
+> Documentation Index
+> Fetch the complete documentation index at: https://developers.cloudflare.com/workers-ai/llms.txt
 > Use this file to discover all available pages before exploring further.
 
 # Pricing
