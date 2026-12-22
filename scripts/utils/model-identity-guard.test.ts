@@ -1,3 +1,4 @@
+import { siliconFlowPath } from '../scrapers/siliconflow-dynamic';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { checkModelIdentity, isCachedPriceSane } from './model-identity-guard';
@@ -76,4 +77,14 @@ test('cached input may not exceed input', () => {
   assert.equal(isCachedPriceSane(0.03, 0.03), true);
   assert.equal(isCachedPriceSane(0.02, 0.009), true);
   assert.equal(isCachedPriceSane(0.02, null), true);
+});
+
+test('SiliconFlow never treats a tier and vendor as a model path', () => {
+  for (const path of ['deepseek-ai/DeepSeek-V3', 'moonshotai/Kimi-K2']) {
+    assert.equal(siliconFlowPath('Pro/' + path), undefined);
+    assert.equal(siliconFlowPath(path + ' 2.00'), path);
+    const vendor = path.split('/')[0];
+    assert.equal(checkModelIdentity(vendor, vendor).ok, false);
+    assert.equal(checkModelIdentity(path.split('/')[1], path.split('/')[1].toLowerCase()).ok, true);
+  }
 });

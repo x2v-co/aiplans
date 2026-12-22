@@ -1,19 +1,18 @@
 import Link from 'next/link';
-import { ModelLifecycleBadge } from '@/components/model-lifecycle-badge';
 import type { Metadata } from 'next';
-import { ArrowRight, GitCompareArrows, ReceiptText } from 'lucide-react';
+import { GitCompareArrows, ReceiptText } from 'lucide-react';
 import SiteHeader from '@/components/SiteHeader';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { getGroupedProducts, type GroupedProduct } from '@/lib/grouped-products';
-import { getCheapestChannel, getCheapestOfficialChannel, usd } from '@/lib/channel-price-utils';
-import { formatPrice, type CurrencyCode } from '@/lib/currency';
-import { getProviderLogoSrc } from '@/lib/provider-branding';
+import { getGroupedProducts } from '@/lib/grouped-products';
 import { formatModelName } from '@/lib/model-names';
-import { LimitedTimeOfferFlag, LimitedTimeOfferToggle } from '@/components/limited-time-offer';
-import { applyPromoFilter, filteredListMetadata, isPromoFilter, modelHasLimitedTimeOffer } from '@/lib/limited-time-offer';
+import { LimitedTimeOfferToggle } from '@/components/limited-time-offer';
+import { applyPromoFilter, filteredListMetadata, isPromoFilter } from '@/lib/limited-time-offer';
+import { buildModelsCatalogPayload } from '@/lib/models-catalog-payload';
 import { buildMetadata, breadcrumbList, jsonLd, SITE_URL, type Locale } from '@/lib/seo';
+import { isCatalogDirectoryModelSlug } from '@/lib/seo-index-policy';
+import { ModelsCatalogGrid } from './models-catalog-grid';
 
 export async function generateMetadata({
   params,
@@ -43,35 +42,6 @@ export async function generateMetadata({
   return { ...metadata, robots: filteredListMetadata(locale, '/models', true).robots };
 }
 
-function formatContext(ctx: number | null | undefined, locale: string): string {
-  if (!ctx || ctx <= 0) return '—';
-  if (ctx >= 1_000_000) {
-    return `${(ctx / 1_000_000).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', { maximumFractionDigits: 1 })}M`;
-  }
-  return `${Math.round(ctx / 1000).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US')}K`;
-}
-
-function lowestPriceLabel(model: GroupedProduct, locale: string): string {
-  const cheapest = getCheapestChannel(model);
-  if (!cheapest) return locale === 'zh' ? '暂无 API 价格' : 'No API price yet';
-  return `${formatPrice(cheapest.input_price_per_1m, cheapest.currency || 'USD', locale)}/1M input`;
-}
-
-function savingsLabel(model: GroupedProduct, locale: string): string | null {
-  const cheapest = getCheapestChannel(model);
-  const official = getCheapestOfficialChannel(model);
-  if (!cheapest || !official) return null;
-  const cheapestUsd = usd(cheapest.input_price_per_1m, (cheapest.currency || 'USD') as CurrencyCode);
-  const officialUsd = usd(official.input_price_per_1m, (official.currency || 'USD') as CurrencyCode);
-  if (!cheapestUsd || !officialUsd || officialUsd <= cheapestUsd) return null;
-  const pct = Math.round(((officialUsd - cheapestUsd) / officialUsd) * 100);
-  return locale === 'zh' ? `较官方低 ${pct}%` : `${pct}% below official`;
-}
-
-function providerLogo(model: GroupedProduct): string | null {
-  return getProviderLogoSrc(model.providers);
-}
-
 export default async function ModelsCatalogPage({
   params,
   searchParams,
@@ -83,8 +53,18 @@ export default async function ModelsCatalogPage({
   const isZh = locale === 'zh';
   const now = new Date();
   const promoParam = (await searchParams)?.promo;
-  const loaded = (await getGroupedProducts('llm', undefined, now))
-    .filter((model) => model.versions.length > 0 || model.benchmark_arena_elo != null)
+  const rawProducts = await getGroupedProducts('llm', undefined, now);
+  const presentSlugs = new Set(
+    rawProducts
+      .filter((model) => model.versions.length > 0 || model.benchmark_arena_elo != null)
+      .flatMap((model) => [model.slug, ...(model.memberSlugs ?? [])]),
+  );
+  const loaded = rawProducts
+    .filter(
+      (model) =>
+        isCatalogDirectoryModelSlug(model.slug, presentSlugs) &&
+        (model.versions.length > 0 || model.benchmark_arena_elo != null),
+    )
     .sort((a, b) => {
       const aScore = a.benchmark_arena_elo ?? -1;
       const bScore = b.benchmark_arena_elo ?? -1;
@@ -93,6 +73,7 @@ export default async function ModelsCatalogPage({
     });
   const { models, filtered: promoFiltered } = applyPromoFilter(loaded, promoParam, now);
   const featured = models.slice(0, 12);
+  const payload = buildModelsCatalogPayload(models, locale, now);
 
   const crumbs = breadcrumbList([
     { name: isZh ? '首页' : 'Home', url: `${SITE_URL}/${locale}` },
@@ -162,68 +143,9 @@ export default async function ModelsCatalogPage({
             </div>
           </div>
 
-          {models.length === 0 && (
-            <p className="text-sm text-zinc-500">{isZh ? '当前没有未过期的限时优惠。' : 'No limited-time offers are active.'}</p>
-          )}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {models.map((model) => {
-              const logo = providerLogo(model);
-              const savings = savingsLabel(model, locale);
-              return (
-                <Link key={model.slug} href={`/${locale}/models/${model.slug}`} className="group block h-full">
-                  <Card className="h-full transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-800 dark:hover:bg-blue-950/20">
-                    <CardContent className="flex h-full flex-col p-5">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex min-w-0 items-center gap-3">
-                          {/* Provider logos are user/content data and may be local ICOs or remote
-                              vendor assets. Use a plain img here to avoid Next image optimizer
-                              400s on production for otherwise-valid logo URLs. */}
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          {logo && <img src={logo} alt="" width={36} height={36} className="h-9 w-9 shrink-0 rounded-lg object-contain" />}
-                          <div className="min-w-0">
-                            <h3 className="truncate text-lg font-semibold group-hover:text-blue-600">{formatModelName(model.name)}</h3>
-                            <ModelLifecycleBadge shutdownDate={model.shutdown_date} replacement={model.replacement_model} />
-                            <p className="truncate text-sm text-zinc-500">{model.providers?.name ?? (isZh ? '未知供应商' : 'Unknown provider')}</p>
-                          </div>
-                        </div>
-                        <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-1 group-hover:text-blue-600" />
-                      </div>
-
-                      <div className="mt-5 grid grid-cols-2 gap-3 text-sm">
-                        <div>
-                          <div className="text-xs uppercase tracking-wide text-zinc-500">{isZh ? '上下文' : 'Context'}</div>
-                          <div className="mt-1 font-medium">{formatContext(model.context_window, locale)}</div>
-                        </div>
-                        <div>
-                          <div className="text-xs uppercase tracking-wide text-zinc-500">{isZh ? '渠道' : 'Channels'}</div>
-                          <div className="mt-1 font-medium">{model.versionCounts}</div>
-                        </div>
-                        <div>
-                          <div className="text-xs uppercase tracking-wide text-zinc-500">Benchmark</div>
-                          <div className="mt-1 font-medium">{model.benchmark_arena_elo == null ? '—' : Math.round(model.benchmark_arena_elo).toLocaleString()}</div>
-                        </div>
-                        <div>
-                          <div className="text-xs uppercase tracking-wide text-zinc-500">{isZh ? '最低价' : 'Lowest price'}</div>
-                          <div className="mt-1 font-medium">{lowestPriceLabel(model, locale)}</div>
-                        </div>
-                      </div>
-
-                      <div className="mt-5 flex flex-wrap gap-2">
-                        {model.hasGlobalVersion && <Badge variant="secondary">Global</Badge>}
-                        {model.hasChinaVersion && <Badge variant="secondary">China</Badge>}
-                        {modelHasLimitedTimeOffer(model, now) && <LimitedTimeOfferFlag locale={locale} />}
-                        {savings && <Badge variant="outline">{savings}</Badge>}
-                        {model.variantTags?.slice(0, 2).map((tag) => <Badge key={tag} variant="outline">{tag}</Badge>)}
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              );
-            })}
-          </div>
+          <ModelsCatalogGrid payload={payload} locale={locale} />
         </section>
       </main>
     </div>
   );
 }
-

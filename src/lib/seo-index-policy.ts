@@ -14,6 +14,8 @@ export interface SeoIndexFacts extends PlanComparisonCandidate {
   priced_subscription_count: number;
   priced_subscription_provider_count: number;
   available_api_count: number;
+  /** True when the only available priced API channel is OpenRouter (aggregator-only). */
+  openrouter_only_api?: boolean;
   active: boolean;
   is_llm: boolean;
 }
@@ -39,6 +41,41 @@ export function isBatchVariantSlug(slug: string): boolean {
   return /(?:[-:]batch|-\(batch\))$/i.test(slug);
 }
 
+/** AI Studio anchor text (`link`) glued to known Gemini model suffixes.
+ * These stored rows duplicate real models. Keep their pages reachable, but
+ * exclude them from the model sitemap and mark them noindex, follow.
+ */
+export function isGeminiAnchorSlug(slug: string): boolean {
+  return /^gemini-.+-(?:lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/i.test(slug);
+}
+
+/** Malformed scraper artifacts (glued names, Gemini `*link` anchor suffixes,
+ * and manually blocklisted junk slugs) that should not surface in directory or
+ * provider model listings.
+ */
+export function isMalformedOrJunkModelSlug(slug: string | null | undefined): boolean {
+  if (!slug) return true;
+  return isGluedModelSlug(slug) || isGeminiAnchorSlug(slug) || JUNK_MODEL_SLUGS.has(slug);
+}
+
+/** True when a model slug belongs in the general `/models` browse directory:
+ * excludes malformed/junk slugs, OpenRouter `~` aliases, `-batch` variants, and
+ * non-canonical duplicate rows (provided the canonical target is present in the
+ * directory, when `presentSlugs` is supplied) so internal links target canonical,
+ * indexable model pages without hiding unmerged standalone models.
+ */
+export function isCatalogDirectoryModelSlug(
+  slug: string | null | undefined,
+  presentSlugs?: ReadonlySet<string>,
+): boolean {
+  if (!slug || isMalformedOrJunkModelSlug(slug)) return false;
+  if (isRouterAliasSlug(slug) || isBatchVariantSlug(slug)) return false;
+  if (isDuplicateModelSlug(slug)) {
+    return presentSlugs ? !presentSlugs.has(canonicalModelSlug(slug)) : false;
+  }
+  return true;
+}
+
 /** Canonical path segment for a model page. Batch variants are noindex and
  * keep a self canonical: noindex plus a canonical pointing at another
  * (also noindex) batch row would send Google mixed signals.
@@ -54,6 +91,17 @@ export function hasModelPriceData(facts: SeoIndexFacts): boolean {
 /** Generated names, specifications and FAQ templates are not independent prose. */
 export function isLowValueModel(facts: SeoIndexFacts): boolean {
   return !hasModelPriceData(facts) && !publicModelDescription(facts.description);
+}
+
+/** Aggregator-only (single OpenRouter channel, no plans, no usage prices, no authored description)
+ * pages stay reachable and indexable, but are omitted from the sitemap so crawl budget
+ * concentrates on multi-channel comparisons, official prices, plans, and original benchmarks.
+ */
+export function isSitemapLowValueAggregatorModel(facts: SeoIndexFacts): boolean {
+  return Boolean(facts.openrouter_only_api)
+    && facts.priced_plan_count === 0
+    && facts.usage_price_count === 0
+    && !publicModelDescription(facts.description);
 }
 
 /** /compare/plans/[model] compares subscriptions for ONE model, not a model pair.
@@ -78,8 +126,9 @@ export function selectSeoModels<T extends SeoIndexFacts>(rows: T[], applyPolicy 
   return rows.filter(row => row.active && row.is_llm && row.available_api_count > 0)
     .slice(0, 2000)
     .filter(row => !isGluedModelSlug(row.slug) && (!applyPolicy
-      || (!isRouterAliasSlug(row.slug) && !isBatchVariantSlug(row.slug) && !isDuplicateModelSlug(row.slug)
-        && !JUNK_MODEL_SLUGS.has(row.slug) && !isLowValueModel(row))));
+      || (isCatalogDirectoryModelSlug(row.slug)
+        && !isLowValueModel(row)
+        && !isSitemapLowValueAggregatorModel(row))));
 }
 
 /**
@@ -113,10 +162,10 @@ export function selectSeoComparisons<T extends SeoIndexFacts>(rows: T[], applyPo
 
 export function modelShouldIndex(row: SeoIndexFacts): boolean {
   // Duplicate rows keep their robots tag (they declare rel=canonical instead;
-  // noindex + a cross-page canonical sends mixed signals). Junk rows and batch
-  // variants are noindex.
+  // noindex + a cross-page canonical sends mixed signals). Junk rows, batch
+  // variants and Gemini anchor artifacts are noindex.
   return row.active && !isGluedModelSlug(row.slug) && !isRouterAliasSlug(row.slug)
-    && !isBatchVariantSlug(row.slug)
+    && !isBatchVariantSlug(row.slug) && !isGeminiAnchorSlug(row.slug)
     && !JUNK_MODEL_SLUGS.has(row.slug) && !isLowValueModel(row);
 }
 

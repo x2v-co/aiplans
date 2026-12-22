@@ -4,6 +4,7 @@ import { CATALOG_1113, CATALOG_1113_SLUGS } from './catalog-2026-11-13';
 import { EMBEDDING_MODELS_1106 } from './catalog-2026-11-06-embeddings';
 import { QWEN_AUDIO_CATALOG } from './qwen-audio-2026-12-14';
 import { FISH_AUDIO_REALTIME1_MINI } from './fish-audio-realtime1-mini';
+import { SONIOX_OMNIO } from './soniox-omnio';
 import { NON_LLM_CATALOG } from './non-llm-catalog';
 import { IMAGE_MODEL_CATALOG } from './image-model-catalog';
 import { PERPLEXITY_DECIDER_CATALOG } from './perplexity-decider-catalog';
@@ -82,6 +83,8 @@ export interface AiCatalogItem {
   billingUnit?: 'per_second' | 'per_minute' | 'per_world' | 'per_token' | 'per_1m_tokens' | 'subscription_included' | 'contract' | 'open_source_self_host' | 'per_song' | 'per_request';
   pricePerUnit?: number | null;
   pricePerUnitHigh?: number;
+  /** Active video output ranges by currency when a single price cannot represent the model. */
+  videoOutputPrices?: { currency: string; low: number; high?: number }[];
   approximatePrice?: boolean;
   /** Source-backed output token rate; applies only at the stated video resolution. */
   videoTokensPerSecond?: number;
@@ -127,6 +130,7 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   ...NON_LLM_CATALOG,
   QWEN_AUDIO_CATALOG,
   FISH_AUDIO_REALTIME1_MINI,
+  SONIOX_OMNIO,
   ...CATALOG_1104.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
   ...EMBEDDING_MODELS_1106,
   ...CATALOG_1105.filter(item => !CATALOG_1113_SLUGS.has(item.slug!)),
@@ -508,9 +512,9 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     billingUnit: 'per_song', pricePerUnit: 0.08, currency: 'USD', priceStatus: 'priced',
     capabilities: [], bestFor: 'Lyria 3.5 API pricing.', modelCategory: 'music', access: ['api'],
     inputModalities: ['text'], outputModalities: ['audio'],
-    pricingConfidence: 'verified', lastVerified: '2026-12-14', verifiedAt: '2026-12-14',
-    notes: 'Lyria 3.5 remains available for non-real-time music generation. Only Lyria RealTime (lyria-realtime-exp) shuts down on 2026-12-15; no real-time replacement or automatic rerouting. For non-real-time generation use lyria-3.5 or lyria-3-clip-preview. Checked 2026-12-14.',
-    descriptionZh: 'Lyria 3.5 继续提供非实时音乐生成，官方刊例 $0.08/首。Lyria RealTime（lyria-realtime-exp）于 2026-12-15 下线，无实时替代，也不会自动路由；非实时可用 lyria-3.5 或 lyria-3-clip-preview。核对日期 2026-12-14。',
+    pricingConfidence: 'verified', lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Lyria 3.5 remains available for non-real-time music generation. Only Lyria RealTime (lyria-realtime-exp) was shut down on 2026-12-15; no real-time replacement or automatic rerouting. For non-real-time generation use lyria-3.5 or lyria-3-clip-preview. Checked 2026-12-16.',
+    descriptionZh: 'Lyria 3.5 继续提供非实时音乐生成，官方刊例 $0.08/首。Lyria RealTime（lyria-realtime-exp）已于 2026-12-15 下线，无实时替代，也不会自动路由；非实时可用 lyria-3.5 或 lyria-3-clip-preview。核对日期 2026-12-16。',
     sourceUrls: [{ label: 'Gemini API pricing', url: 'https://ai.google.dev/gemini-api/docs/pricing', publisher: 'Google' }, { label: 'Lyria RealTime shutdown notice', url: 'https://ai.google.dev/gemini-api/docs/models/lyria-realtime-exp', publisher: 'Google' }], url: 'https://ai.google.dev/gemini-api/docs/pricing',
   },
   {
@@ -636,8 +640,20 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
   },
   {
     kind: 'video-model',
-    priceStatus: 'priced', billingUnit: 'per_second', pricePerUnit: 0.084, pricePerUnitHigh: 0.42, currency: 'USD',
+    priceStatus: 'priced', billingUnit: 'per_second', pricePerUnit: 0.049, pricePerUnitHigh: 0.549, currency: 'USD',
     usageRates: [
+      { priceKind: 'kling-4.5-preview 480p (limited-time offer)', unit: 'second', price: 0.049 },
+      { priceKind: 'kling-4.5-preview 480p (list)', unit: 'second', price: 0.066 },
+      { priceKind: 'kling-4.5-preview 1080p (limited-time offer)', unit: 'second', price: 0.197 },
+      { priceKind: 'kling-4.5-preview 1080p (list)', unit: 'second', price: 0.246 },
+      { priceKind: 'kling-4.0 720p (no input video)', unit: 'second', price: 0.157 },
+      { priceKind: 'kling-4.0 1080p (no input video)', unit: 'second', price: 0.235 },
+      { priceKind: 'kling-4.0 4K (no input video)', unit: 'second', price: 0.549 },
+      { priceKind: 'kling-4.0 720p (with input video)', unit: 'second', price: 0.094 },
+      { priceKind: 'kling-4.0 1080p (with input video)', unit: 'second', price: 0.141 },
+      { priceKind: 'kling-4.0 4K (with input video)', unit: 'second', price: 0.329 },
+      { priceKind: 'kling-4.0-flash 720p (no input video)', unit: 'second', price: 0.094 },
+      { priceKind: 'kling-4.0-flash 720p (with input video)', unit: 'second', price: 0.063 },
       { priceKind: 'kling-3.0 720p (no audio)', unit: 'second', price: 0.084 },
       { priceKind: 'kling-3.0 1080p (no audio)', unit: 'second', price: 0.112 },
       { priceKind: 'kling-3.0 4K (no audio)', unit: 'second', price: 0.42 },
@@ -650,23 +666,24 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     name: 'Kling',
     provider: 'Kuaishou',
     status: 'available',
-    pricing: 'API from $0.084/s (Kling 3.0 720p, no audio); 1080p $0.112/s; 4K $0.42/s; native audio $0.126–0.168/s; 3.0 Turbo with audio $0.112–0.14/s',
+    pricing: 'Kling 4.5 Preview $0.049–$0.197/s promo (list $0.066–$0.246/s); Kling 4.0 $0.157–$0.549/s no input (HDR +$0.047–$0.078/s); Kling 4.0 Flash $0.094/s; Kling 3.0 $0.084–$0.42/s',
     unit: 'seconds',
     capabilities: ['text-to-video', 'image-to-video', 'motion control'],
     bestFor: 'High-quality clips with strong motion and character control.',
     modelCategory: 'video',
-    inputModalities: ['text', 'image'],
+    inputModalities: ['text', 'image', 'video'],
     outputModalities: ['video'],
     access: ['consumer-app', 'api'],
     pricingUnit: 'USD / second',
     pricingConfidence: 'verified',
     sourceUrls: [
+      { label: 'Kling Global API video pricing docs', url: 'https://kling.ai/document-api/pricing/base/video', publisher: 'Kuaishou' },
+      { label: 'Kling China API video pricing docs', url: 'https://klingai.com/document-api/pricing/base/video', publisher: 'Kuaishou' },
       { label: 'Kling API pricing', url: 'https://kling.ai/dev/pricing', publisher: 'Kuaishou' },
-      { label: 'Kling AI', url: 'https://klingai.com/', publisher: 'Kuaishou' },
-      { label: 'Kling API', url: 'https://app.klingai.com/global/dev/document-api', publisher: 'Kuaishou' },
     ],
-    lastVerified: '2026-10-15', verifiedAt: '2026-10-15',
-    notes: 'Official API pricing checked 2026-10-15: 1 Unit = $0.14, billed per second. Kling 3.0 without native audio 720p $0.084/s, 1080p $0.112/s, 4K $0.42/s; with native audio 720p $0.126/s, 1080p $0.168/s; 3.0 Turbo with audio 720p $0.112/s, 1080p $0.14/s. Omni is tiered per the pricing page; without video input and without audio it matches Kling 3.0. Summary price $0.084/s.',
+    lastVerified: '2026-12-19', verifiedAt: '2026-12-19',
+    descriptionZh: '快手可灵（Kling）官方 API 按秒计费（2026-12-19 核对国际站与国内站官方文档）：\n• Kling 4.5 Preview（总计费时长 = 输出时长；Draft Mode 草稿模式分两步计费：第一步 480p 草稿，第二步 1080p 草稿转成片按相同 1080p 单价计费）：480p（无输入视频）国际站限时特惠 0.31 Units（$0.049/秒）、原价 0.42 Units（$0.066/秒），国内站限时特惠 0.3 积分（¥0.3/秒）、原价 0.4 积分（¥0.4/秒）；1080p（无输入视频 / Draft to Video）国际站限时特惠 1.25 Units（$0.197/秒）、原价 1.57 Units（$0.246/秒），国内站限时特惠 1.2 积分（¥1.2/秒）、原价 1.5 积分（¥1.5/秒）。\n• Kling 4.0（无输入视频按 单价 × 输出时长 计费；含输入视频时，当输入时长 ≤ 输出时长按 单价 × 输出时长 × 2 计费，当输入时长 > 输出时长按 单价 × (输入时长 + 输出时长) 计费）：无输入视频 720p 1.0 Unit（$0.157/秒；国内 ¥1.0/秒）、1080p 1.5 Units（$0.235/秒；国内 ¥1.5/秒）、4K 3.5 Units（$0.549/秒；国内 ¥3.5/秒）；含输入视频 720p 0.6 Units（$0.094/秒；国内 ¥0.6/秒）、1080p 0.9 Units（$0.141/秒；国内 ¥0.9/秒）、4K 2.1 Units（$0.329/秒；国内 ¥2.1/秒）。HDR 输出附加费在基础费用之上按输出秒数叠加：1080p +0.3 Units（+$0.047/秒；国内 +¥0.3/秒）、4K +0.5 Units（+$0.078/秒；国内 +¥0.5/秒）。\n• Kling 4.0 Flash（总时长计费规则同 Kling 4.0）：无输入视频 720p 0.6 Units（$0.094/秒；国内 ¥0.6/秒）；含输入视频 720p 0.4 Units（$0.063/秒；国内 ¥0.4/秒）。\n• Kling 3.0 / 3.0 Turbo / 3.0 Omni：Kling 3.0 无原生音频 720p $0.084/秒（国内 ¥0.6/秒）、1080p $0.112/秒（国内 ¥0.8/秒）、4K $0.42/秒（国内 ¥3.0/秒）；含原生音频 720p $0.126/秒（国内 ¥0.9/秒）、1080p $0.168/秒（国内 ¥1.2/秒）、4K $0.42/秒（国内 ¥3.0/秒）；Kling 3.0 Turbo 含原生音频 720p $0.112/秒（国内 ¥0.8/秒）、1080p $0.14/秒（国内 ¥1.0/秒）。Kling 3.0 Omni 按定价页分档计费，无视频输入且无音频时与 Kling 3.0 一致。',
+    notes: 'Official Kuaishou Kling API pricing verified 2026-12-19 across Global (USD) and China (CNY) docs. Kling 4.5 Preview (billed per second, Total duration = Output duration; Draft Mode bills Step 1 480p draft + Step 2 1080p draft-to-video at the same 1080p rate): 480p (No Input Video) Limited-Time Offer 0.31 Units ($0.049/s), list 0.42 Units ($0.066/s) — China promo 0.3 credits (¥0.3/s), list 0.4 credits (¥0.4/s); 1080p (No Input Video / Draft to Video) Limited-Time Offer 1.25 Units ($0.197/s), list 1.57 Units ($0.246/s) — China promo 1.2 credits (¥1.2/s), list 1.5 credits (¥1.5/s). Kling 4.0 (No Input Video: price × output duration; With Input Video: price × output × 2 when input <= output, or price × (input + output) when input > output): No Input Video 720p 1.0 Unit ($0.157/s; CN ¥1.0/s), 1080p 1.5 Units ($0.235/s; CN ¥1.5/s), 4K 3.5 Units ($0.549/s; CN ¥3.5/s); With Input Video 720p 0.6 Units ($0.094/s; CN ¥0.6/s), 1080p 0.9 Units ($0.141/s; CN ¥0.9/s), 4K 2.1 Units ($0.329/s; CN ¥2.1/s). HDR Output add-on (per output second, on top of base cost): 1080p +0.3 Units (+$0.047/s; CN +¥0.3/s), 4K +0.5 Units (+$0.078/s; CN +¥0.5/s). Kling 4.0 Flash (same total-duration billing rule as Kling 4.0): No Input Video 720p 0.6 Units ($0.094/s; CN ¥0.6/s); With Input Video 720p 0.4 Units ($0.063/s; CN ¥0.4/s). Kling 3.0 / 3.0 Turbo / 3.0 Omni: Kling 3.0 without native audio 720p $0.084/s (CN ¥0.6/s), 1080p $0.112/s (CN ¥0.8/s), 4K $0.42/s (CN ¥3.0/s); with native audio 720p $0.126/s (CN ¥0.9/s), 1080p $0.168/s (CN ¥1.2/s), 4K $0.42/s (CN ¥3.0/s); Kling 3.0 Turbo with native audio 720p $0.112/s (CN ¥0.8/s), 1080p $0.14/s (CN ¥1.0/s). Kling 3.0 Omni is tiered per the pricing page; without video input and without audio it matches Kling 3.0.',
   },
   {
     kind: 'video-model',
@@ -945,10 +962,13 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
     modelCategory: 'video', inputModalities: ['text', 'image', 'video', 'audio'], outputModalities: ['video', 'audio'], access: ['api'],
     resolutionTier: '480p / 720p / 1080p / 2K',
     url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md',
-    sourceUrls: [{ label: 'PixVerse API pricing', url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md', publisher: 'PixVerse' }],
-    lastVerified: '2026-12-15', verifiedAt: '2026-12-15',
-    notes: '225 Credits = USD 1. USD rates are rounded references; calculate total Credits before converting and rounding USD. Text-to-video, image-to-video and reference-to-video without video input: output seconds × Credits per second. With reference video input: (billable input video seconds + output seconds) × Credits per second. Sum all reference video durations, then round up once to a whole second. Output audio on/off costs the same; reference images and audio add no charge. Source: https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md. Verified 2026-12-15.',
-    descriptionZh: 'PixVerse V7 官方 API：480p / 720p / 1080p / 2K 每秒分别为 8 / 16 / 32 / 60 Credits，约 US$0.036 / 0.071 / 0.142 / 0.267。有声无声同价，参考图和音频不加价。225 Credits = USD 1；美元为保留三位小数的参考价，应先计算总 Credits，再换算美元并保留三位小数。文生视频、图生视频及不含视频输入的参考生视频：输出秒数 × 每秒 Credits。含视频输入的参考生视频：（计费输入视频秒数 + 输出秒数）× 每秒 Credits；所有参考视频时长先相加，再统一向上取整到整秒，不逐条取整。来源：https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md。核验日期 2026-12-15。',
+    sourceUrls: [
+      { label: 'PixVerse API pricing', url: 'https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md', publisher: 'PixVerse' },
+      { label: 'Alibaba Model Studio (Bailian) CNY pricing', url: 'https://help.aliyun.com/zh/model-studio/model-pricing', publisher: 'Alibaba Cloud' },
+    ],
+    lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: '225 Credits = USD 1. USD rates are rounded references; calculate total Credits before converting and rounding USD. Text-to-video, image-to-video and reference-to-video without video input: output seconds × Credits per second. With reference video input: (billable input video seconds + output seconds) × Credits per second. Sum all reference video durations, then round up once to a whole second. Output audio on/off costs the same; reference images and audio add no charge. Source: https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md. Verified 2026-12-15. Alibaba Model Studio (Bailian) channel list prices (CNY yuan/second): 480P 0.235 / 720P 0.469 / 1080P 0.939 / 2K 1.76. Same rate with or without output audio. Source: https://help.aliyun.com/zh/model-studio/model-pricing. Verified 2026-12-16.',
+    descriptionZh: 'PixVerse V7 官方 API：480p / 720p / 1080p / 2K 每秒分别为 8 / 16 / 32 / 60 Credits，约 US$0.036 / 0.071 / 0.142 / 0.267。有声无声同价，参考图和音频不加价。225 Credits = USD 1；美元为保留三位小数的参考价，应先计算总 Credits，再换算美元并保留三位小数。文生视频、图生视频及不含视频输入的参考生视频：输出秒数 × 每秒 Credits。含视频输入的参考生视频：（计费输入视频秒数 + 输出秒数）× 每秒 Credits；所有参考视频时长先相加，再统一向上取整到整秒，不逐条取整。来源：https://docs.platform.pixverse.ai/pixverse-api-pricing-2394995m0.md。核验日期 2026-12-15。百炼渠道人民币刊例（CNY 元/秒）：480P 0.235 / 720P 0.469 / 1080P 0.939 / 2K 1.76；有声无声同价。来源：https://help.aliyun.com/zh/model-studio/model-pricing。核对日期：2026-12-16。',
   },
   {
     kind: 'video-model', slug: 'bach-1-0-pro', name: 'BACH 1.0 Pro',
@@ -1250,9 +1270,9 @@ export const AI_VERTICAL_CATALOG: AiCatalogItem[] = [
       { label: 'Google DeepMind Lyria', url: 'https://deepmind.google/technologies/lyria/', publisher: 'Google DeepMind' },
       { label: 'MusicFX', url: 'https://aitestkitchen.withgoogle.com/tools/music-fx', publisher: 'Google' },
     ],
-    lastVerified: '2026-12-14', verifiedAt: '2026-12-14',
-    notes: 'Family row. Lyria RealTime (lyria-realtime-exp) is deprecated and shuts down on 2026-12-15. There is no real-time replacement or automatic rerouting; Live Music API and live.music.connect end on the same date. For non-real-time generation use lyria-3.5 or lyria-3-clip-preview. Lyria 3.5 remains available and is listed separately (lyria-3-5). Checked 2026-12-14.',
-    descriptionZh: 'Google Lyria 音乐生成系列。仅实时模型 Lyria RealTime（lyria-realtime-exp）已弃用并将于 2026-12-15 下线，Live Music API 与 live.music.connect 同日停止，无实时替代或自动路由。非实时可用 lyria-3.5 或 lyria-3-clip-preview；Lyria 3.5 继续可用。核对日期 2026-12-14。',
+    lastVerified: '2026-12-16', verifiedAt: '2026-12-16',
+    notes: 'Family row. Lyria RealTime (lyria-realtime-exp) is deprecated and was shut down on 2026-12-15. There is no real-time replacement or automatic rerouting; Live Music API and live.music.connect ended on the same date. For non-real-time generation use lyria-3.5 or lyria-3-clip-preview. Lyria 3.5 remains available and is listed separately (lyria-3-5). Checked 2026-12-16.',
+    descriptionZh: 'Google Lyria 音乐生成系列。仅实时模型 Lyria RealTime（lyria-realtime-exp）已弃用并已于 2026-12-15 下线，Live Music API 与 live.music.connect 同日已停止，无实时替代或自动路由。非实时可用 lyria-3.5 或 lyria-3-clip-preview；Lyria 3.5 继续可用。核对日期 2026-12-16。',
   },
   MUREKA_1104,
   {

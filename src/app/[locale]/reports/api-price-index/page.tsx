@@ -14,7 +14,11 @@ import {
 } from '@/lib/price-index-share';
 import { buildMetadata, jsonLd, SITE_NAME, SITE_URL, type Locale } from '@/lib/seo';
 
-export const revalidate = 21600;
+export const revalidate = 300;
+
+export function generateStaticParams() {
+  return [];
+}
 
 const title = {
   en: 'AI API Price Index: Models, Channels and Price Changes | aiplans.dev',
@@ -250,6 +254,3 @@ export default async function ApiPriceIndexPage({
     </div>
   );
 }
-
-// Scheduled API prices are resolved on each request.
-export const dynamic = 'force-dynamic';

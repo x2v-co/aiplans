@@ -1,5 +1,6 @@
 import { AI_VERTICAL_CATALOG } from './ai-vertical-catalog';
 import { publicModelDescription } from './public-catalog-copy';
+import { DOUBAO_SEED_2_2_TURBO } from './doubao-seed-2.2-turbo-2026-12-16';
 import { FUGU_MAX_V2 } from './fugu-max-v2-2026-12-15';
 
 /**
@@ -9,6 +10,7 @@ import { FUGU_MAX_V2 } from './fugu-max-v2-2026-12-15';
  */
 export function localizedModelDescription(slug: string, dbDescription: string | null | undefined, locale: string, displayedPriceNotes: readonly string[] = []): string {
   if (locale === 'zh') {
+    if (slug === DOUBAO_SEED_2_2_TURBO.slug) return DOUBAO_SEED_2_2_TURBO.descriptionZh;
     if (slug === FUGU_MAX_V2.slug) return FUGU_MAX_V2.descriptionZh;
     const item = AI_VERTICAL_CATALOG.find(entry => entry.slug === slug && entry.descriptionZh);
     if (item?.descriptionZh) {

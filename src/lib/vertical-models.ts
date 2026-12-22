@@ -1,3 +1,6 @@
+import { currentPlanCondition } from '@/lib/plan-lifecycle-query';
+import { shutdownDay, shutdownReached } from '@/lib/model-shutdown';
+import { rateIsCurrent } from '@/lib/video-output-sort';
 import { sql, INT4_ARRAY, TEXT_ARRAY } from '@/lib/db';
 import { catalogForKind, type AiBenchmarkSummary, type AiCatalogItem, type AiCatalogKind, type AiCatalogModality, type AiCatalogStatus, type AiModelCategory } from '@/lib/ai-vertical-catalog';
 import { getVerticalProviderLogo } from '@/lib/vertical-provider-logos';
@@ -31,6 +34,7 @@ interface DbVerticalModelRow {
   capabilities: string[] | null;
   pricing_unit: string | null;
   open_source: boolean | null;
+  shutdown_date?: string | Date | null;
 }
 
 function confidenceFromDescription(description: string | null): AiCatalogItem['pricingConfidence'] {
@@ -84,7 +88,10 @@ async function getBenchmarkSummaries(modelIds: number[]): Promise<Map<number, Ai
   return byModel;
 }
 
-interface DbUsagePriceRow { model_id: number; price: number; currency: string | null; unit: string; price_kind: string }
+interface DbUsagePriceRow {
+  model_id: number; price: number; currency: string | null; unit: string; price_kind: string;
+  validFrom: string | null; validThrough: string | null;
+}
 
 function dbBillingUnit(row: DbUsagePriceRow): AiCatalogItem['billingUnit'] | undefined {
   if (row.price_kind === 'video_second' || /second/i.test(row.unit)) return 'per_second';
@@ -92,35 +99,64 @@ function dbBillingUnit(row: DbUsagePriceRow): AiCatalogItem['billingUnit'] | und
   return undefined;
 }
 
-/** Lowest/highest DB usage price per model, only for units the UI can render. */
-async function getDbPrices(modelIds: number[]): Promise<Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>> {
-  const out = new Map<number, { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> }>();
+type DbPrice = { low: number; high: number; currency: string; billingUnit: NonNullable<AiCatalogItem['billingUnit']> };
+
+/** Keep one video token range per currency for each model. */
+async function getDbPrices(modelIds: number[], kind: AiCatalogKind) {
+  const out = new Map<number, Map<string, DbPrice>>();
   if (modelIds.length === 0) return out;
   const rows = await sql<DbUsagePriceRow[]>`
-    SELECT model_id, price, currency, unit, price_kind FROM usage_prices
-    WHERE model_id = ANY(${sql.array(modelIds, INT4_ARRAY)}) AND price IS NOT NULL AND price > 0 AND COALESCE(is_available, true)
+    SELECT up.model_id, up.price, up.currency, up.unit, up.price_kind,
+      up.constraints_json->>'valid_from' AS "validFrom", up.constraints_json->>'valid_through' AS "validThrough"
+    FROM usage_prices up
+    JOIN models m ON m.id = up.model_id
+    LEFT JOIN plans pl ON pl.id = up.plan_id
+    WHERE up.model_id = ANY(${sql.array(modelIds, INT4_ARRAY)})
+      AND up.price > 0 AND COALESCE(up.is_available, true)
+      AND ${currentPlanCondition('pl')}
+      AND (m.shutdown_date IS NULL OR m.shutdown_date > (now() AT TIME ZONE 'UTC')::date)
   `;
+  const today = new Date().toISOString().slice(0, 10);
   for (const row of rows) {
-    const billingUnit = dbBillingUnit(row);
+    if (!rateIsCurrent(row, today) || !Number.isFinite(row.price)) continue;
+    const token = kind === 'video-model' && row.price_kind === 'video_output_tokens' && row.unit === 'per_1m_tokens';
+    const billingUnit = token ? 'per_1m_tokens' : dbBillingUnit(row);
     if (!billingUnit) continue;
-    const currency = row.currency ?? 'USD';
-    const prev = out.get(row.model_id);
-    if (prev && (prev.billingUnit !== billingUnit || prev.currency !== currency)) continue;
-    out.set(row.model_id, prev
+    if (token && !row.currency?.trim()) continue;
+    const currency = row.currency?.trim().toUpperCase() || 'USD';
+    let prices = out.get(row.model_id);
+    if (!prices) {
+      prices = new Map<string, DbPrice>();
+      out.set(row.model_id, prices);
+    }
+    const first = prices.values().next().value;
+    // Token rates take precedence over per-second prices in either query order.
+    if (first && token && first.billingUnit !== billingUnit) prices.clear();
+    if (first && !token && (first.billingUnit !== billingUnit || first.currency !== currency)) continue;
+    const prev = prices.get(currency);
+    prices.set(currency, prev
       ? { ...prev, low: Math.min(prev.low, row.price), high: Math.max(prev.high, row.price) }
       : { low: row.price, high: row.price, currency, billingUnit });
   }
   return out;
 }
 
-type DbPrice = Awaited<ReturnType<typeof getDbPrices>> extends Map<number, infer V> ? V : never;
-
-function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchmarkSummaries: AiBenchmarkSummary[] = [], dbPrice?: DbPrice): AiCatalogItem {
+function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchmarkSummaries: AiBenchmarkSummary[] = [], prices?: Map<string, DbPrice>): AiCatalogItem {
+  const ranges = Array.from(prices?.values() ?? []).sort((a, b) => a.currency.localeCompare(b.currency, 'en'));
+  const shutdownDate = kind === 'video-model' ? shutdownDay(row.shutdown_date) : null;
+  const status = shutdownReached(shutdownDate) ? 'discontinued' : statusFromDescription(row.description, row.open_source);
+  const dbPrice = kind === 'video-model' && status === 'discontinued' ? undefined : ranges[0];
   const sourceUrls = sourcesFromDescription(row.description);
   const pricingConfidence = confidenceFromDescription(row.description);
   const priceFields: Partial<AiCatalogItem> = dbPrice
     ? { priceStatus: 'priced', billingUnit: dbPrice.billingUnit, pricePerUnit: dbPrice.low, currency: dbPrice.currency, ...(dbPrice.high > dbPrice.low ? { pricePerUnitHigh: dbPrice.high } : {}) }
     : { priceStatus: 'not-public', pricePerUnit: null };
+  if (dbPrice?.billingUnit === 'per_1m_tokens') {
+    priceFields.pricingUnit = dbPrice.billingUnit;
+    priceFields.videoOutputPrices = ranges.map(({ currency, low, high }) => ({
+      currency, low, high: high > low ? high : undefined,
+    }));
+  }
   return {
     kind,
     slug: row.slug,
@@ -128,7 +164,8 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
     provider: row.provider_name ?? row.provider_slug ?? 'Unknown',
     providerSlug: row.provider_slug ?? undefined,
     providerLogoUrl: row.provider_logo_url ?? row.provider_logo ?? getVerticalProviderLogo(row.provider_slug),
-    status: statusFromDescription(row.description, row.open_source),
+    status,
+    ...(shutdownDate ? { shutdownDate } : {}),
     pricing: pricingConfidence === 'not-commercial' ? 'Research / self-hosted compute' : dbPrice ? 'Usage price from provider price table' : 'Price not publicly disclosed',
     unit: row.pricing_unit ?? 'unknown',
     pricingUnit: row.pricing_unit ?? 'unknown',
@@ -147,7 +184,7 @@ function dbRowToCatalogItem(kind: AiCatalogKind, row: DbVerticalModelRow, benchm
   };
 }
 
-/** Audited rows own identity/pricing; DB-only video/music rows remain unpriced. */
+/** Audited rows own identity/pricing; DB-only video/music rows use available usage prices. */
 async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem[]> {
   const items = catalogForKind(kind);
   try {
@@ -182,17 +219,19 @@ async function getStaticModelCatalog(kind: AiCatalogKind): Promise<AiCatalogItem
       const row = bySlug.get(item.slug!);
       const children = childRows.get(item.slug!) ?? [];
       if (!row && children.length === 0) return item;
+      const shutdownDate = kind === 'video-model' ? shutdownDay(row?.shutdown_date) : null;
       const own = row ? benchmarkSummaries.get(row.id) ?? [] : [];
       const merged = [...(own.length ? own : item.benchmarkSummaries ?? []), ...children.flatMap((child) => benchmarkSummaries.get(child.id) ?? [])];
       return {
         ...item,
+        ...(shutdownDate && shutdownReached(shutdownDate) ? { status: 'discontinued' as const, shutdownDate } : {}),
         providerLogoUrl: row?.provider_logo_url ?? row?.provider_logo ?? item.providerLogoUrl,
         benchmarkSummaries: merged.length ? merged : item.benchmarkSummaries,
       };
     });
-    const dbPrices = await getDbPrices(extraRows.map((row) => row.id)).catch((error) => {
+    const dbPrices = await getDbPrices(extraRows.map((row) => row.id), kind).catch((error) => {
       console.warn(`getDbPrices(${kind}) failed`, error);
-      return new Map<number, DbPrice>();
+      return new Map<number, Map<string, DbPrice>>();
     });
     const extras = extraRows.map((row) => dbRowToCatalogItem(kind, row, benchmarkSummaries.get(row.id) ?? [], dbPrices.get(row.id)));
     return [...auditedItems, ...extras];

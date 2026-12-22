@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { buildMetadata } from './seo';
 import {
   isLowValueModel, isLowValuePlanComparison, modelShouldIndex, compareSeoFallback,
-  selectSeoModels, selectSeoComparisons, SEO_COMPARISON_ALLOWLIST, isRouterAliasSlug, isBatchVariantSlug, modelCanonicalSlug, type SeoIndexFacts,
+  selectSeoModels, selectSeoComparisons, SEO_COMPARISON_ALLOWLIST, isRouterAliasSlug, isBatchVariantSlug,
+  isGeminiAnchorSlug, modelCanonicalSlug, type SeoIndexFacts,
 } from './seo-index-policy';
 
 export const facts = (overrides: Partial<SeoIndexFacts> = {}): SeoIndexFacts => ({
@@ -155,6 +156,50 @@ test('OpenRouter ~alias routing pages are noindex and out of the sitemap', () =>
   assert.equal(selectSeoModels([alias], false).length, 1);
 });
 
+test('Gemini anchor detection is limited to observed AI Studio suffixes', () => {
+  for (const slug of [
+    'gemini-4-carbonlink', 'gemini-2.5-flash-litelink', 'gemini-3.5-transcribelink',
+    'gemini-3-pro-previewlink', 'gemini-2.5-flashlink', 'gemini-advanced-argonlink',
+    'gemini-4-hydrogenlink', 'gemini-4-neonlink',
+  ]) {
+    assert.equal(isGeminiAnchorSlug(slug), true, slug);
+  }
+  for (const slug of [
+    'gemini-4-carbon', 'gemini-4-neon', 'gemini-2.5-flash-lite', 'gemini-3.5-transcribe',
+    'gemini-4-uplink', 'gemini-4-prolink', 'gemini-4-carbon-link',
+    'gemini-4-carbonlink-preview', 'other-4-carbonlink',
+  ]) {
+    assert.equal(isGeminiAnchorSlug(slug), false, slug);
+  }
+});
+
+test('Gemini anchor duplicates are excluded from the model sitemap and robots in both locales', () => {
+  const anchors = ['gemini-4-carbonlink', 'gemini-2.5-flash-litelink', 'gemini-3.5-transcribelink']
+    .map(slug => facts({ slug, api_price_count: 1 }));
+  const models = ['gemini-4-carbon', 'gemini-4-neon', 'gemini-2.5-flash-lite', 'gemini-3.5-transcribe']
+    .map(slug => facts({ slug, api_price_count: 1 }));
+  assert.deepEqual(selectSeoModels([...anchors, ...models]), models);
+  // A stored anchor is excluded even without its base model in the candidate set.
+  for (const row of anchors) assert.deepEqual(selectSeoModels([row]), []);
+  // Keep the read-only report's policy-off baseline, as for batch/router variants.
+  assert.deepEqual(selectSeoModels(anchors, false), anchors);
+  for (const row of [...anchors, ...models]) {
+    const indexable = models.includes(row);
+    assert.equal(modelShouldIndex(row), indexable, row.slug);
+    for (const locale of ['en', 'zh'] as const) {
+      const metadata = buildMetadata({ locale, path: `/models/${row.slug}`,
+        title: { en: row.slug, zh: row.slug }, description: { en: '', zh: '' },
+        noindex: !modelShouldIndex(row) });
+      assert.equal(typeof metadata.robots === 'object' && metadata.robots?.index, indexable, row.slug);
+      assert.equal(typeof metadata.robots === 'object' && metadata.robots?.follow, true, row.slug);
+      assert.equal(typeof metadata.robots === 'object' && metadata.robots != null && typeof metadata.robots.googleBot === 'object'
+        && metadata.robots.googleBot.index, indexable, row.slug);
+      assert.equal(metadata.alternates?.canonical, `https://aiplans.dev/${locale}/models/${row.slug}`);
+      assert.equal(modelCanonicalSlug(row.slug), row.slug);
+    }
+  }
+});
+
 test('batch-API variants are noindex, out of the sitemap and self-canonical', () => {
   for (const slug of ['openai-gpt-5-2-batch', 'claude-opus-5:batch', 'gpt-5.2-(batch)', 'gemma-4-31b-batch']) {
     assert.equal(isBatchVariantSlug(slug), true, slug);
@@ -171,4 +216,23 @@ test('batch-API variants are noindex, out of the sitemap and self-canonical', ()
   // A batch duplicate does not point its canonical at another noindex batch row.
   assert.equal(modelCanonicalSlug('gpt-5.2-(batch)'), 'gpt-5.2-(batch)');
   assert.equal(modelCanonicalSlug('openai-gpt-5-4'), 'gpt-5.4');
+});
+
+test('OpenRouter-only models without plans or authored descriptions are omitted from the sitemap but stay indexable', () => {
+  const orOnly = facts({ slug: 'aion-labs-aion-2-0', api_price_count: 1, openrouter_only_api: true });
+  const orWithPlan = facts({ slug: 'or-with-plan', api_price_count: 1, openrouter_only_api: true, priced_plan_count: 1 });
+  const orWithCopy = facts({
+    slug: 'or-with-copy',
+    api_price_count: 1,
+    openrouter_only_api: true,
+    description: 'Independent editorial benchmark summary written by aiplans analysts.',
+  });
+  const multiChannel = facts({ slug: 'kimi-k3', api_price_count: 2, openrouter_only_api: false });
+
+  assert.equal(modelShouldIndex(orOnly), true);
+  assert.deepEqual(
+    selectSeoModels([orOnly, orWithPlan, orWithCopy, multiChannel]).map(row => row.slug),
+    ['or-with-plan', 'or-with-copy', 'kimi-k3'],
+  );
+  assert.equal(selectSeoModels([orOnly], false).length, 1);
 });

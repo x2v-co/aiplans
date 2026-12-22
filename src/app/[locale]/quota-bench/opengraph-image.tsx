@@ -38,8 +38,8 @@ export default async function Image({
       kicker: isZh ? 'Quota-Bench 实测榜' : 'Quota-Bench Leaderboard',
       title: isZh ? '订阅额度排行：月费倍数实测' : 'Subscription Quota Leaderboard',
       subtitle: isZh
-        ? 'Claude Pro、X Ultra、Codex Pro 200 与火山方舟 Pro 实测 API 折合价值对比'
-        : 'Measured API value per dollar across Claude Pro, X Ultra, Codex Pro 200 & Volcengine Pro',
+        ? 'Claude Pro、X Ultra、Codex Pro 200、Google AI Ultra 5x 与火山方舟 Pro 实测 API 折合价值对比'
+        : 'Measured API value per dollar across Claude Pro, X Ultra, Codex Pro 200, Google AI Ultra 5x & Volcengine Pro',
       stats: isZh
         ? [
             { label: 'Claude Pro ($20)', value: claudeMultiple },

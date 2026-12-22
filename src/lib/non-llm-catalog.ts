@@ -56,11 +56,12 @@ function transcription(version: '1.0' | '2.0'): AiCatalogItem {
   };
 }
 
-function jev(version: '1.14.0' | '1.13.0'): AiCatalogItem {
-  return {
-    ...verified, kind: 'decision-model', slug: `jev-${version}`, name: `TypeSafe Jev ${version}`, provider: 'TypeSafe', providerSlug: 'typesafe',
-    modelCategory: 'decision', status: 'available', pricing: '$0.042/1M input tokens ($42/1B); output free; long context same rate',
-    unit: 'per_1m_tokens', pricingUnit: 'per_1m_tokens', priceStatus: 'priced', pricingConfidence: 'verified',
+function jev(version: '1.16.0' | '1.14.0' | '1.13.0'): AiCatalogItem {
+  const source = 'https://docs.typesafe.ai/models';
+  const base = {
+    kind: 'decision-model' as const, slug: `jev-${version}`, name: `TypeSafe Jev ${version}`, provider: 'TypeSafe', providerSlug: 'typesafe',
+    modelCategory: 'decision' as const, status: 'available' as const,
+    unit: 'per_1m_tokens', pricingUnit: 'per_1m_tokens', priceStatus: 'priced' as const, pricingConfidence: 'verified' as const,
     inputPricePer1M: 0.042, outputPricePer1M: 0, pricePer1MTasks: null, contextWindow: 64000,
     // Itemized: TypeSafe bills input tokens only; output is free; no per-task fee.
     usageRates: [
@@ -68,10 +69,24 @@ function jev(version: '1.14.0' | '1.13.0'): AiCatalogItem {
       { priceKind: 'output_tokens', unit: 'per_1m_tokens', price: 0 },
     ],
     contextWindowLabel: '64k/request; 32k/question; 262k with long-context header',
-    inputModalities: ['text'], outputModalities: ['text'], access: ['api'], capabilities: ['decision'], bestFor: 'Decision API.',
+    inputModalities: ['text' as const], outputModalities: ['text' as const], access: ['api' as const], capabilities: ['decision'], bestFor: 'Decision API.',
+    url: source, sourceUrls: [{ label: 'TypeSafe models', url: source, publisher: 'TypeSafe' }],
+  };
+  if (version === '1.16.0') {
+    return {
+      ...base,
+      lastVerified: '2026-12-17', verifiedAt: '2026-12-17', currency: 'USD', releasedAt: '2026-12-16',
+      pricing: '$0.042/1M input tokens ($42/1B) standard; $0.021/1M input tokens introductory through 2026-12-31 (UTC), then standard $0.042 from 2027-01-01 00:00 UTC; output free; long context same rate',
+      notes: 'docs.typesafe.ai/models (checked 2026-12-17): introductory rate $0.021/1M input tokens through 2026-12-31 (UTC); standard $0.042/1M input tokens resumes 2027-01-01 00:00 UTC; output free. First LTSafe model (launched 2026-12-16): 24-month support guaranteed through at least 2028-12-16, with at least 12 months notice before retirement.',
+      descriptionZh: 'TypeSafe Jev 1.16.0 是首个 LTSafe 长期支持版（2026-12-16 起保证 24 个月，至少支持到 2028-12-16，退役前至少提前 12 个月通知）。标准价 $0.042/百万输入 tokens（$42/10 亿），输出免费；首发价 $0.021/百万输入 tokens，有效期至 2026-12-31（UTC），2027-01-01 00:00 UTC 起自动恢复标准价 $0.042。上下文 64k/请求、32k/问题（使用长上下文请求头可提升至 262k）。来源为官方 Models 页面，核对日期 2026-12-17。',
+    };
+  }
+  return {
+    ...verified,
+    ...base,
+    pricing: '$0.042/1M input tokens ($42/1B); output free; long context same rate',
     notes: 'docs.typesafe.ai/models (checked 2026-10-15): jev-latest → jev-1.13.0; jev-preview → jev-1.14.0; no jev-latest switch date is published.',
     ...(version === '1.14.0' ? { releasedAt: '2026-10-14' } : {}),
-    url: 'https://docs.typesafe.ai/models', sourceUrls: [{ label: 'TypeSafe models', url: 'https://docs.typesafe.ai/models', publisher: 'TypeSafe' }],
   };
 }
 
@@ -125,7 +140,7 @@ function gptLive(quip: boolean): AiCatalogItem {
 }
 
 export const NON_LLM_CATALOG: AiCatalogItem[] = [
-  gptLive(false), gptLive(true), voice('3.0'), voice('2.0'), transcription('2.0'), transcription('1.0'), jev('1.14.0'), jev('1.13.0'), image(false), image(true),
+  gptLive(false), gptLive(true), voice('3.0'), voice('2.0'), transcription('2.0'), transcription('1.0'), jev('1.16.0'), jev('1.14.0'), jev('1.13.0'), image(false), image(true),
   {
     ...verified, ...MOONDREAM_SHUTDOWN, kind: 'image-model', slug: 'moondream-cloud', name: 'Moondream Cloud (vision lifecycle note)',
     provider: 'Moondream', providerSlug: 'moondream', modelCategory: 'image', status: 'deprecated',

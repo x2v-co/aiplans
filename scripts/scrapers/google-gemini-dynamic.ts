@@ -11,7 +11,10 @@ const GOOGLE_PRICING_URL = 'https://ai.google.dev/gemini-api/docs/pricing';
 
 /** AI Studio headings end with the anchor icon's ligature text ("Gemini 4 Argon link"). */
 export function cleanGoogleHeading(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().replace(/(?:\s*\b(?:link|content_copy|anchor)\b)+$/i, '').trim();
+  // Some h2 elements concatenate the icon with the final word (Flash-Litelink).
+  return text.replace(/\s+/g, ' ').trim()
+    .replace(/(?<=lite|preview|transcribe|flash|argon|carbon|hydrogen|neon)link$/i, '')
+    .replace(/(?:\s*\b(?:link|content_copy|anchor)\b)+$/i, '').trim();
 }
 
 export function canonicalModel(rawHeading: string): string | null {
@@ -104,8 +107,10 @@ class GeminiScraper extends PlaywrightScraper {
         }
         // ai.google.dev (until 2026-11-01): <h3>Standard</h3><table>.
         const tier = (label ?? table.previousElementSibling)?.textContent ?? '';
+        const title = model?.cloneNode(true) as Element | undefined;
+        title?.querySelectorAll('mat-icon, .material-icons, .material-symbols-outlined').forEach(icon => icon.remove());
         return {
-          model: (model?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          model: (title?.textContent ?? '').replace(/\s+/g, ' ').trim(),
           tier: tier.replace(/\s+/g, ' ').trim(),
           rows: Array.from(table.querySelectorAll('tr')).map(row =>
             Array.from(row.querySelectorAll('th,td')).map(cell =>

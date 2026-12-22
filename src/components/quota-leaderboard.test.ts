@@ -51,8 +51,17 @@ test('default board is one ranked list with visible ranks and no same-order cue'
     assert.ok(html.includes('https://cursor.com/pricing'));
     assert.ok(html.includes('$400'));
     assert.ok(html.includes('https://cursor.com/docs/account/pricing/legacy-cursor-plans'));
-    assert.match(cursorRow, /data-rank="6"/);
+    assert.match(cursorRow, /data-rank="7"/);
     assert.ok(!cursorRow.includes('data-unranked'));
+    const ultraNeonRow = html.match(/<tr[^>]*data-row="google-ai-ultra-5x-month-neon"[\s\S]*?<\/tr>/)![0];
+    assert.ok(ultraNeonRow.includes('Google AI Ultra (5x)'));
+    assert.ok(ultraNeonRow.includes('gemini-4-neon'));
+    assert.ok(ultraNeonRow.includes('26×'));
+    assert.match(ultraNeonRow, /data-rank="5"/);
+    const ultraCarbonRow = html.match(/<tr[^>]*data-row="google-ai-ultra-5x-month-carbon"[\s\S]*?<\/tr>/)![0];
+    assert.ok(ultraCarbonRow.includes('gemini-4-carbon'));
+    assert.ok(ultraCarbonRow.includes('8.7×'));
+    assert.match(ultraCarbonRow, /data-rank="8"/);
     assert.ok(html.includes('6.90'));
     assert.ok(html.includes(locale === 'zh' ? '有条件实测 · 非官方额度' : 'Conditional measurement · not an official allowance'));
     assert.ok(html.includes(locale === 'zh' ? '同一窗口按所选指标排成一张名次表' : 'Each window is one list ranked by the selected metric'));

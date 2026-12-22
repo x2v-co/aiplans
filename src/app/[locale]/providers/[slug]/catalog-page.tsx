@@ -1,4 +1,5 @@
 import { PlanLimitedTimeOfferMark } from '@/components/plan-limited-time-offer';
+import { isMalformedOrJunkModelSlug } from '@/lib/seo-index-policy';
 import { derivePlanRegions, chinaAccessMark, formatAvailableIn } from '@/lib/supported-regions';
 import { getPlansByProvider } from '@/lib/provider-plans-query';
 import { publicModelName } from '@/lib/public-catalog-copy';
@@ -51,6 +52,7 @@ import { QoderMiniMaxM4FreeNote } from '@/components/qoder-minimax-m4-free-note'
 import { QwenTokenPlanNote } from '@/components/qwen-token-plan-note';
 import { VolcengineAgentPlanNote } from '@/components/volcengine-agent-plan-note';
 import { BailianDeepSeekFlashNote } from '@/components/bailian-deepseek-flash-note';
+import { TogetherDeepSeekFlash1214Note } from '@/components/together-deepseek-flash-1214-note';
 import { guideForProviderSlug, PRICING_GUIDES } from '@/lib/pricing-guides';
 import {
   featureLooksEstimated,
@@ -116,15 +118,20 @@ export default async function ProviderPage({
     notFound();
   }
 
-  const { provider, models, plans, comparisons } = data;
+  const { provider, models: rawModels, plans, comparisons } = data;
+  // Filter scraper artifacts (Gemini *link, glued slugs, junk rows), but keep
+  // unmerged duplicate rows so provider-specific channel prices remain visible
+  // until DB rows are merged (see duplicate-model-slugs.ts).
+  const models = rawModels.filter((model) => !isMalformedOrJunkModelSlug(model.slug));
   const searchProfile = providerSearchProfile(providerSlug, provider.name, locale === 'zh' ? 'zh' : 'en');
   const now = new Date();
-  const [apiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
+  const [rawApiModels, t, quotaEstimates, providerComparePairs] = await Promise.all([
     getGroupedProducts(null, provider.id, now),
     getTranslations({ locale, namespace: 'providerPage' }),
     getVerifiedQuotaEstimates(plans.map(plan => plan.slug)),
     getCachedWhitelistProviderPairsForProvider(providerSlug, 6),
   ]);
+  const apiModels = rawApiModels.filter((model) => !isMalformedOrJunkModelSlug(model.slug));
   const providerCoupons = couponByProvider[providerSlug] ?? [];
   const guideSlug = guideForProviderSlug(providerSlug);
   const claimIssueUrl = `https://github.com/x2v-co/aiplans/issues/new?template=provider-listing.yml&title=${encodeURIComponent(`Provider listing: ${provider.name}`)}&provider_name=${encodeURIComponent(provider.name)}&website_url=${encodeURIComponent(provider.website || provider.pricing_url || '')}`;
@@ -308,6 +315,7 @@ export default async function ProviderPage({
             <ProviderOutboundLink url={provider.console_url} providerSlug={providerSlug} locale={locale} label={t('console')} channelType={provider.type} />
           </div>
           {providerSlug === 'openai' && <OpenAIPrivateInferenceNote locale={locale} />}
+          {providerSlug === 'together-ai' && <TogetherDeepSeekFlash1214Note locale={locale} />}
           {providerSlug === 'qwen' && <BailianDeepSeekFlashNote locale={locale} />}
           <ProviderApiModels products={apiModels} locale={locale} now={now} />
         </section>

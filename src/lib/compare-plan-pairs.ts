@@ -298,6 +298,14 @@ export function matchQuotaBenchForPlan(plan: ListedPlan): QuotaBenchMatch | null
     });
   }
 
+  if (slug === 'google-ai-ultra-5x') {
+    const rows = QUOTA_LEADER_ROWS.filter((r) => r.id.startsWith('google-ai-ultra-5x-'));
+    return summarizeLeaderRows(rows, {
+      en: 'x2v measured Google AI Ultra (5x) ($99.99/mo) Antigravity Gemini shared pool across 5h and weekly windows: gemini-4-neon ≈ $600/wk ($150/5h, 26×) vs gemini-4-carbon ≈ $200/wk ($50/5h, 8.7×); shared pool, non-additive, excludes separate Claude/GPT pool.',
+      zh: 'x2v 实测 Google AI Ultra (5x)（$99.99/月）Antigravity Gemini 共享池 5 小时与周额度：gemini-4-neon 约 $600/周（$150/5h，26×）、gemini-4-carbon 约 $200/周（$50/5h，8.7×）；同池不可相加，不含独立 Claude/GPT 池。',
+    });
+  }
+
   if (slug === 'x-subscription-ultra') {
     const rows = QUOTA_LEADER_ROWS.filter((r) => r.id.startsWith('x-ultra-'));
     return summarizeLeaderRows(rows, {

@@ -490,9 +490,9 @@ export default async function CompareSubscriptionPairPage({
                     <TableCell>{sideB.planKindLabel}</TableCell>
                   </TableRow>
                   <TableRow>
-                    <TableCell className="font-medium">{isZh ? '厂商公开限额 / 单价' : 'Vendor published quota'}</TableCell>
-                    <TableCell className="text-sm">{renderEconomicsText(sideA)}</TableCell>
-                    <TableCell className="text-sm">{renderEconomicsText(sideB)}</TableCell>
+                    <TableCell className="whitespace-normal font-medium">{isZh ? '厂商公开限额 / 单价' : 'Vendor published quota'}</TableCell>
+                    <TableCell className="whitespace-normal break-words text-sm">{renderEconomicsText(sideA)}</TableCell>
+                    <TableCell className="whitespace-normal break-words text-sm">{renderEconomicsText(sideB)}</TableCell>
                   </TableRow>
                   <TableRow>
                     <TableCell className="font-medium">
@@ -552,14 +552,14 @@ export default async function CompareSubscriptionPairPage({
                     </TableRow>
                   )}
                   <TableRow>
-                    <TableCell className="font-medium">{isZh ? '中国大陆访问与支付' : 'China access & billing'}</TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="whitespace-normal font-medium">{isZh ? '中国大陆访问与支付' : 'China access & billing'}</TableCell>
+                    <TableCell className="whitespace-normal break-words text-sm">
                       <div className="font-medium">{sideA.chinaAccess.label}</div>
-                      <p className="mt-0.5 text-xs text-zinc-500">{sideA.chinaAccess.detail}</p>
+                      <p className="mt-0.5 text-xs leading-5 text-zinc-500">{sideA.chinaAccess.detail}</p>
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="whitespace-normal break-words text-sm">
                       <div className="font-medium">{sideB.chinaAccess.label}</div>
-                      <p className="mt-0.5 text-xs text-zinc-500">{sideB.chinaAccess.detail}</p>
+                      <p className="mt-0.5 text-xs leading-5 text-zinc-500">{sideB.chinaAccess.detail}</p>
                     </TableCell>
                   </TableRow>
                 </TableBody>
