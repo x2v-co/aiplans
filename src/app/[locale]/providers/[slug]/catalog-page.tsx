@@ -2,7 +2,7 @@ import { PlanLimitedTimeOfferMark } from '@/components/plan-limited-time-offer';
 import { isMalformedOrJunkModelSlug } from '@/lib/seo-index-policy';
 import { derivePlanRegions, chinaAccessMark, formatAvailableIn } from '@/lib/supported-regions';
 import { getPlansByProvider } from '@/lib/provider-plans-query';
-import { publicModelName } from '@/lib/public-catalog-copy';
+import { publicModelName, publicProviderDescription } from '@/lib/public-catalog-copy';
 import { providerSearchProfile } from '@/lib/provider-search';
 import { subscriptionSearchCopy } from '@/lib/subscription-search';
 import { formatModelName } from '@/lib/model-names';
@@ -199,7 +199,7 @@ export default async function ProviderPage({
       regions_source_url: provider.regions_source_url,
       regions_verified_at: provider.regions_verified_at,
       notes: provider.notes,
-      description: provider.description,
+      description: publicProviderDescription(provider.description) || null,
       modelCount: models.length,
       // `plans` is the untyped SQL result; annotate the return shape only.
       plans: plans.map((p): ProviderCopyPlan => ({
@@ -250,7 +250,11 @@ export default async function ProviderPage({
               <ProviderLogo provider={provider} size={64} />
               <div>
                 <h1 className="text-3xl font-bold">{searchProfile.name} {isZh ? '价格与套餐' : 'Pricing & Plans'}</h1>
-                {provider.description && <p className="mt-2 max-w-3xl text-zinc-600 dark:text-zinc-400">{provider.description}</p>}
+                {publicProviderDescription(provider.description) && (
+                  <p className="mt-2 max-w-3xl break-words text-zinc-600 dark:text-zinc-400">
+                    {publicProviderDescription(provider.description)}
+                  </p>
+                )}
                 <div className="mt-3">
                   <ProviderOutboundLink url={provider.website} providerSlug={providerSlug} locale={locale} label={t('website')} channelType={provider.type} />
                 </div>

@@ -21,3 +21,23 @@ export function publicModelDescription(value?: string | null, displayedPriceNote
     !/legacy[ -](?:catalog[ -])?slug|deprecated[ -]slug|\bTODO\b|\bFIXME\b|\binternal\s+(?:note|review|only)\b|占位|内部备注|\[needs-verification\]|^Status:/i.test(line),
   ).join('\n').trim();
 }
+
+/** Provider descriptions occasionally contain raw serialized JSON metadata
+ * (e.g. `{"region":"both","pricingUrl":"..."}`). Hide those internal blobs at
+ * presentation time so they never leak into cards, headings, or JSON-LD.
+ */
+export function publicProviderDescription(value?: string | null): string {
+  const trimmed = (value ?? '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return '';
+      }
+    } catch {
+      // Fall through to prose sanitization when braces are plain text.
+    }
+  }
+  return publicModelDescription(trimmed);
+}

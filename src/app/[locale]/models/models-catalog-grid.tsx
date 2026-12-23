@@ -10,8 +10,8 @@ import {
 } from '@/lib/models-catalog-payload';
 
 const GRID_CLASS = [
-  'grid gap-4 md:grid-cols-2 xl:grid-cols-3',
-  '[&>a]:flex [&>a]:h-full [&>a]:flex-col [&>a]:rounded-xl [&>a]:border [&>a]:bg-card [&>a]:p-5 [&>a]:text-card-foreground [&>a]:shadow-sm [&>a]:transition-colors',
+  'grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3',
+  '[&>a]:flex [&>a]:h-full [&>a]:min-w-0 [&>a]:flex-col [&>a]:rounded-xl [&>a]:border [&>a]:bg-card [&>a]:p-5 [&>a]:text-card-foreground [&>a]:shadow-sm [&>a]:transition-colors',
   '[&>a:hover]:border-blue-300 [&>a:hover]:bg-blue-50/40 dark:[&>a:hover]:border-blue-800 dark:[&>a:hover]:bg-blue-950/20',
   '[&_img]:h-9 [&_img]:w-9 [&_img]:shrink-0 [&_img]:rounded-lg [&_img]:object-contain',
   '[&_h3]:truncate [&_h3]:text-lg [&_h3]:font-semibold [&>a:hover_h3]:text-blue-600',

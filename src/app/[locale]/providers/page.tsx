@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import SiteHeader from '@/components/SiteHeader';
 import { buildProvidersIndexCopy, getProvidersForIndex } from '@/lib/providers-index';
+import { publicProviderDescription } from '@/lib/public-catalog-copy';
 import { buildMetadata, breadcrumbList, jsonLd, SITE_URL, type Locale } from '@/lib/seo';
 
 // Catalog pages are ISR (aiplans GSC 2026-11-04): rendered on first request,
@@ -89,14 +90,16 @@ export default async function ProvidersIndexPage({
           </div>
 
           {providers.length > 0 ? (
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {providers.map((provider) => (
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {providers.map((provider) => {
+                const providerDescription = publicProviderDescription(provider.description);
+                return (
                 <Link
                   key={provider.id}
                   href={`/${locale}/providers/${encodeURIComponent(provider.slug)}`}
-                  className="group block h-full"
+                  className="group block h-full min-w-0"
                 >
-                  <Card className="flex h-full flex-col transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-800 dark:hover:bg-blue-950/20">
+                  <Card className="flex h-full min-w-0 flex-col transition-colors hover:border-blue-300 hover:bg-blue-50/40 dark:hover:border-blue-800 dark:hover:bg-blue-950/20">
                     <CardContent className="flex flex-1 flex-col p-6">
                       <div className="mb-4 flex items-start gap-4">
                         <ProviderLogo provider={provider} size={56} className="rounded-lg" />
@@ -111,8 +114,8 @@ export default async function ProvidersIndexPage({
                         <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-zinc-400 transition-transform group-hover:translate-x-1 group-hover:text-blue-600" />
                       </div>
 
-                      {provider.description && (
-                        <p className="mb-4 line-clamp-2 text-sm text-zinc-500">{provider.description}</p>
+                      {providerDescription && (
+                        <p className="mb-4 line-clamp-2 break-words text-sm text-zinc-500">{providerDescription}</p>
                       )}
 
                       <div className="mt-auto flex items-center justify-between gap-2">
@@ -124,7 +127,8 @@ export default async function ProvidersIndexPage({
                     </CardContent>
                   </Card>
                 </Link>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <Card>

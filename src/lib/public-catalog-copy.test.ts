@@ -3,7 +3,7 @@ import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
-import { publicModelDescription, publicModelName } from './public-catalog-copy';
+import { publicModelDescription, publicModelName, publicProviderDescription } from './public-catalog-copy';
 import { formatModelName } from './model-names';
 import { buildMetadata, jsonLd } from './seo';
 
@@ -24,6 +24,18 @@ test('description instructions are removed as whole lines; useful product prose 
   assert.equal(publicModelDescription('TODO: write this\nUseful retrieval model.\nFIXME: source missing\n占位内容'), 'Useful retrieval model.');
   assert.equal(publicModelDescription('Legacy catalog slug deepseek-v4-flash. Prefer another row.'), '');
   assert.equal(publicModelDescription('Automation for internal workflows.'), 'Automation for internal workflows.');
+});
+
+test('provider description hides serialized JSON metadata blobs while keeping human prose', () => {
+  assert.equal(
+    publicProviderDescription('{"region":"both","pricingUrl":"https://www.volcengine.com/docs/82379/1925114","type":"official"}'),
+    '',
+  );
+  assert.equal(
+    publicProviderDescription('SpaceXSI (formerly xAI / SpaceXAI), the SpaceX AI unit behind Grok'),
+    'SpaceXSI (formerly xAI / SpaceXAI), the SpaceX AI unit behind Grok',
+  );
+  assert.equal(publicProviderDescription(null), '');
 });
 
 test('all translation VALUES and public source string literals are free of editorial task markers', () => {

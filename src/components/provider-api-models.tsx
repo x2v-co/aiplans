@@ -33,7 +33,7 @@ export async function ProviderApiModels({ products, locale, now }: { products: G
         <tbody>
           {visibleRows.map(({ product, row }) => (
             <tr key={row.id} className="border-b last:border-0">
-              <th scope="row" className="p-3 text-left font-medium">
+              <th scope="row" className="min-w-0 p-3 text-left font-medium whitespace-normal break-words">
                 <Link href={`/${locale}${providerModelPath(row.model_slug || product.slug, product.modelCategory)}`} className="text-blue-600 hover:underline">
                   {formatModelName(product.name)}{row.variant?.length ? ` (${row.variant.join(', ')})` : ''}
                 </Link>
@@ -48,7 +48,7 @@ export async function ProviderApiModels({ products, locale, now }: { products: G
                 {!!row.price_variants?.length && (
                   <details className="mt-2 font-normal">
                     <summary className="cursor-pointer text-xs text-zinc-500">{t('priceVariants')}</summary>
-                    <ul className="mt-2 space-y-1 text-xs">
+                    <ul className="mt-2 space-y-1 text-xs whitespace-normal break-words">
                       {row.price_variants.map(variant => <li key={variant.id}>{variant.variant_name}: {t('inputPrice')} {price(variant.input_price_per_1m, variant)} · {t('outputPrice')} {price(variant.output_price_per_1m, variant)}</li>)}
                     </ul>
                   </details>
