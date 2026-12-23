@@ -15,8 +15,8 @@ const protectedHashes: Record<string, string> = {
   "src/app/[locale]/api-pricing/page.tsx": "88d2cfca93ed10324fabe673b82469c126ee61d69297599d64b829e3865e0f8c",
   "src/app/[locale]/filtered/plans/page.tsx": "bf631dddbdbf8bac2f8c2b99dccc27545abe0068b897e62c7b2a16913b1a4507",
   "src/app/[locale]/models/page.tsx": "67cd522f2778a8e290525045bdc393288933174297391f2b4214bc36734a810c",
-  // Rebound after mobile grid-cols-1/min-w-0 overflow fix and hiding raw JSON provider descriptions (cache/promo logic unchanged).
-  "src/app/[locale]/plans/catalog-page.tsx": "e736013d593d563448827fb290ceba08c31f39fbb17ee3efe0c1572fb07c3aed",
+  // Rebound after adding the static Doubao Work notice (cache/promo logic unchanged).
+  "src/app/[locale]/plans/catalog-page.tsx": "e85e24eaa491eef63bc95555a691e23366dafb77d6f0949c8d73a188dd989ddc",
   "src/app/[locale]/plans/page.tsx": "3e62f64a436d9c0f771b151b4dcf494b84de30494349b6f3058793f6a1a1f479",
   "src/components/limited-time-offer.tsx": "1d5f3d68dfc9b16b43b8e8dd3906bea4b99a414b2dd005e55c4d1a9779537ea4",
   "src/components/model-plan-card.test.ts": "a2e4da1a16da2e02d5b0b95eb5fa73b0410c75c0df3b645d5a8259e48c42ad86",
