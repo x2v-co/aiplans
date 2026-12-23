@@ -34,7 +34,7 @@ export function NonLlmFacts({ item, locale }: { item: AiCatalogItem; locale: str
           </h2>
           {!item.usageRates?.length && (
             <p className="mt-2 text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-              {priced ? item.pricing : t.needsVerification}
+              {priced ? item.pricing : item.priceStatus === 'undisclosed' ? t.undisclosed : t.needsVerification}
             </p>
           )}
         </div>
@@ -121,7 +121,7 @@ export function NonLlmCatalog({ items, locale }: { items: AiCatalogItem[]; local
           {priced && rates.length ? rates.map(rate => <div key={`${rate.priceKind}/${rate.unit}`} className="min-w-0">
             <dt className="truncate text-xs text-zinc-500">{label(rate.priceKind)}</dt>
             <dd className="truncate font-medium">{rate.approximate ? '≈' : ''}{formatCurrencyAmount(rate.price, item.currency)} <span className="font-normal text-zinc-500">/ {label(rate.unit)}</span></dd>
-          </div>) : <div className="col-span-2"><dt className="text-xs text-zinc-500">{t.pricing}</dt><dd className="line-clamp-2">{priced ? item.pricing : t.needsVerification}</dd></div>}
+          </div>) : <div className="col-span-2"><dt className="text-xs text-zinc-500">{t.pricing}</dt><dd className="line-clamp-2">{priced ? item.pricing : item.priceStatus === 'undisclosed' ? t.undisclosed : t.needsVerification}</dd></div>}
         </dl>
         <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-4 text-xs text-zinc-500">
           {item.pricingChannel && <span>{t.channel}: {item.pricingChannel}</span>}
