@@ -18,6 +18,7 @@ import { getCachedWhitelistPlanPairs } from '@/lib/compare-plan-pairs-cache';
 import { buildPlansIndexPricingCopy } from '@/lib/pricing-seo';
 import { getPlansSeoProviders } from '@/lib/pricing-seo-data';
 import { buildGatewaySectionRows, gatewaySectionCopy, GATEWAY_SECTION_ID, type GatewaySectionSource } from '@/lib/gateway-subscription-section';
+import { publicProviderDescription } from '@/lib/public-catalog-copy';
 
 
 export async function generateMetadata({
@@ -149,9 +150,9 @@ export default async function PlansIndexPage({
               <Badge variant="outline">{gatewayRows.length}</Badge>
             </div>
             <p className="text-sm text-zinc-500 mb-6">{gatewayCopy.description}</p>
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {gatewayRows.map((row) => (
-                <Card key={row.id} className="hover:shadow-lg transition-shadow h-full flex flex-col">
+                <Card key={row.id} className="min-w-0 hover:shadow-lg transition-shadow h-full flex flex-col">
                   <CardContent className="p-6 flex flex-1 flex-col">
                     <h3 className="font-bold text-xl">{row.name}</h3>
                     <p className="text-sm text-zinc-500 mb-4">{row.providerName}</p>
@@ -182,13 +183,15 @@ export default async function PlansIndexPage({
           </div>
 
           {providers.length > 0 ? (
-            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {providers.map((provider) => (
-                <Card key={provider.id} className="hover:shadow-lg transition-shadow h-full flex flex-col">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {providers.map((provider) => {
+                const providerDescription = publicProviderDescription(provider.description);
+                return (
+                <Card key={provider.id} className="min-w-0 hover:shadow-lg transition-shadow h-full flex flex-col">
                   <CardContent className="p-6 flex flex-1 flex-col">
                       <div className="flex items-center gap-4 mb-4">
                         <ProviderLogo provider={provider} size={56} />
-                        <div className="flex-1">
+                        <div className="min-w-0 flex-1">
                           <h3 className="font-bold text-xl">{provider.name}</h3>
                           {provider.region === 'china' && (
                             <Badge variant="secondary" className="text-xs mt-1">
@@ -198,9 +201,9 @@ export default async function PlansIndexPage({
                         </div>
                       </div>
 
-                      {provider.description && (
-                        <p className="text-sm text-zinc-500 mb-4 line-clamp-2">
-                          {provider.description}
+                      {providerDescription && (
+                        <p className="text-sm text-zinc-500 mb-4 line-clamp-2 break-words">
+                          {providerDescription}
                         </p>
                       )}
 
@@ -226,7 +229,8 @@ export default async function PlansIndexPage({
                       </div>
                     </CardContent>
                   </Card>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <Card>
