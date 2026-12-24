@@ -34,7 +34,8 @@ export type EvalSampleRecord = {
   verdict: CombinedIdentityVerdict | null;
   failureKind: 'none' | 'network_error' | 'invalid_reply' | 'model_abstention';
   tokensUsed: { input: number; output: number };
-  estimatedCostUsd: number;
+  /** Null when token prices were not configured (never fabricated as $0). */
+  estimatedCostUsd: number | null;
 };
 
 export type WilsonInterval = {
@@ -81,9 +82,10 @@ export type StratumEvaluationSummary = {
   };
   costSummary: {
     sampleCount: number;
+    costKnownSampleCount: number;
     meanInputTokens: number;
     meanOutputTokens: number;
-    meanCostUsd: number;
+    meanCostUsd: number | null;
   };
   gateMode: 'pilot' | 'production_release';
   releaseApproved: boolean;
@@ -168,8 +170,8 @@ export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSa
     || typeof raw.tokensUsed.output !== 'number' || !Number.isFinite(raw.tokensUsed.output) || raw.tokensUsed.output < 0) {
     throw new RangeError(`${label}.tokensUsed must have finite nonnegative input and output`);
   }
-  if (typeof raw.estimatedCostUsd !== 'number' || !Number.isFinite(raw.estimatedCostUsd) || raw.estimatedCostUsd < 0) {
-    throw new RangeError(`${label}.estimatedCostUsd must be finite nonnegative`);
+  if (raw.estimatedCostUsd !== null && (typeof raw.estimatedCostUsd !== 'number' || !Number.isFinite(raw.estimatedCostUsd) || raw.estimatedCostUsd < 0)) {
+    throw new RangeError(`${label}.estimatedCostUsd must be null or finite nonnegative`);
   }
 
   return {
@@ -237,11 +239,13 @@ export function evaluateStratumGate(
   };
 
   const n = validated.length;
+  const knownCosts = validated.filter((r): r is EvalSampleRecord & { estimatedCostUsd: number } => r.estimatedCostUsd !== null);
   const costSummary = {
     sampleCount: n,
+    costKnownSampleCount: knownCosts.length,
     meanInputTokens: n > 0 ? validated.reduce((a, r) => a + r.tokensUsed.input, 0) / n : 0,
     meanOutputTokens: n > 0 ? validated.reduce((a, r) => a + r.tokensUsed.output, 0) / n : 0,
-    meanCostUsd: n > 0 ? validated.reduce((a, r) => a + r.estimatedCostUsd, 0) / n : 0,
+    meanCostUsd: knownCosts.length > 0 ? knownCosts.reduce((a, r) => a + r.estimatedCostUsd, 0) / knownCosts.length : null,
   };
 
   const blockingReasons: string[] = [];
