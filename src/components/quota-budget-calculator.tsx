@@ -121,6 +121,8 @@ export function QuotaBudgetCalculator({
       monthlyFeeUsd: selectedPlan.monthlyFeeUsd,
       allowOverageApi: selectedPlan.allowOverageApi,
       sharedPoolId: selectedPlan.sharedPoolId,
+      evidenceQuality: selectedPlan.evidenceQuality,
+      hasRoughWindow: selectedPlan.hasRoughWindow,
       effectiveCap,
     };
 
@@ -308,9 +310,26 @@ export function QuotaBudgetCalculator({
               {selectedPlan.servedModel} · {zh ? `场景: ${selectedPlan.scenarioId}` : `scenario: ${selectedPlan.scenarioId}`} · {fmtUsd(selectedPlan.monthlyFeeUsd)}/mo
             </span>
           </div>
-          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-            {zh ? `窗口覆盖度：${planInput.effectiveCap.coverage}` : `Window coverage: ${planInput.effectiveCap.coverage}`}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedPlan.sharedPoolId && (
+              <span
+                className="rounded-full border border-purple-300 bg-purple-50 px-2.5 py-0.5 text-[11px] font-medium text-purple-900 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-200"
+                data-testid="shared-pool-badge"
+              >
+                {zh
+                  ? `同池共享不可叠加：${selectedPlan.sharedPoolId}`
+                  : `Shared pool (non-additive): ${selectedPlan.sharedPoolId}`}
+              </span>
+            )}
+            <span className="rounded-full border border-zinc-300 bg-zinc-50 px-2.5 py-0.5 text-[11px] font-medium text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300">
+              {selectedPlan.evidenceQuality === 'v2_multi_batch_verified'
+                ? (zh ? '证据：v2 多批次实测' : 'Evidence: v2 multi-batch')
+                : (zh ? '证据：历史单账户有条件实测（非保证）' : 'Evidence: legacy single-account conditional')}
+            </span>
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              {zh ? `窗口覆盖度：${planInput.effectiveCap.coverage}` : `Window coverage: ${planInput.effectiveCap.coverage}`}
+            </span>
+          </div>
         </div>
 
         {officialQ === null && paygP === null ? (
@@ -397,7 +416,11 @@ export function QuotaBudgetCalculator({
                         ? `订阅容量 ${fmtTokensM(planLow, zh)}–${fmtTokensM(planHigh, zh)} + API 补量 ${fmtTokensM(apiExtraTokens, zh)} = 合计 ${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`
                         : `Plan ${fmtTokensM(planLow, zh)}–${fmtTokensM(planHigh, zh)} + API ${fmtTokensM(apiExtraTokens, zh)} = Total ${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`)
                       : `${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`}
-                    {item.beatsPaygGuaranteed ? (zh ? '（保证优于纯 API）' : ' (guaranteed > PAYG)') : ''}
+                    {item.beatsPaygGuaranteed
+                      ? (zh ? '（保证优于纯 API）' : ' (guaranteed > PAYG)')
+                      : (budgetReport.paygTokens !== null && item.usableTokens.low !== null && item.usableTokens.low > budgetReport.paygTokens
+                        ? (zh ? '（有条件实测估算优于纯 API，非保证）' : ' (conditional estimate > PAYG; not guaranteed)')
+                        : '')}
                   </div>
                 </div>
               );

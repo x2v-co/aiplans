@@ -18,6 +18,8 @@ export type PaygChannelInput = {
   sourceUrl: string;
 };
 
+export type EvidenceQuality = 'v2_multi_batch_verified' | 'legacy_single_account_conditional';
+
 export type PlanCapacityInput = {
   planSlug: string;
   planName: string;
@@ -27,6 +29,9 @@ export type PlanCapacityInput = {
   monthlyFeeUsd: number;
   allowOverageApi: boolean;
   sharedPoolId?: string;
+  /** Defaults to v2_multi_batch_verified when omitted in pure unit tests; legacy reports MUST set legacy_single_account_conditional. */
+  evidenceQuality?: EvidenceQuality;
+  hasRoughWindow?: boolean;
   effectiveCap: EffectiveMonthlyCapResult;
 };
 
@@ -199,6 +204,7 @@ export function evaluateByTargetUsage(params: {
     const F = plan.monthlyFeeUsd;
     const cap = plan.effectiveCap;
     const breakeven = computeBreakeven(F, cap, P);
+    const evidenceStrong = (plan.evidenceQuality ?? 'v2_multi_batch_verified') === 'v2_multi_batch_verified' && !plan.hasRoughWindow;
 
     const fullUtilizationUnitPricePerMTok = {
       low: cap.effectiveTokens.high !== null && cap.effectiveTokens.high > 0 ? realUnitPrice(F, cap.effectiveTokens.high) : null,
@@ -297,7 +303,7 @@ export function evaluateByTargetUsage(params: {
       return {
         plan,
         status: coveredGuaranteed ? 'covered' : 'uncertain_coverage',
-        eligibleForDeterministicRecommendation: coveredGuaranteed,
+        eligibleForDeterministicRecommendation: coveredGuaranteed && evidenceStrong,
         totalCostUsd: { low: F, high: F },
         worstCaseCostUsd: F,
         actualUnitPricePerMTok: { low: unitActual, high: unitActual },
@@ -315,7 +321,7 @@ export function evaluateByTargetUsage(params: {
       return {
         plan,
         status: coveredGuaranteed ? 'covered' : (targetMonthlyTokens <= cHigh ? 'uncertain_coverage' : 'insufficient_capacity'),
-        eligibleForDeterministicRecommendation: coveredGuaranteed,
+        eligibleForDeterministicRecommendation: coveredGuaranteed && evidenceStrong,
         totalCostUsd: coveredGuaranteed ? { low: F, high: F } : { low: targetMonthlyTokens <= cHigh ? F : null, high: null },
         worstCaseCostUsd: coveredGuaranteed ? F : null,
         actualUnitPricePerMTok: coveredGuaranteed ? { low: realUnitPrice(F, targetMonthlyTokens), high: realUnitPrice(F, targetMonthlyTokens) } : { low: null, high: null },
@@ -350,7 +356,7 @@ export function evaluateByTargetUsage(params: {
     return {
       plan,
       status: targetMonthlyTokens <= cLow ? 'covered' : 'covered_with_overage',
-      eligibleForDeterministicRecommendation: true,
+      eligibleForDeterministicRecommendation: evidenceStrong,
       totalCostUsd: { low: totalLow, high: totalHigh },
       worstCaseCostUsd: totalHigh,
       actualUnitPricePerMTok: {
@@ -460,12 +466,14 @@ export function evaluateByBudget(params: {
 
     const low = cap.effectiveTokens.low + extraTokens;
     const high = cap.effectiveTokens.high + extraTokens;
+    const evidenceStrong = (plan.evidenceQuality ?? 'v2_multi_batch_verified') === 'v2_multi_batch_verified' && !plan.hasRoughWindow;
     withinBudgetCompletePlans.push({
       plan,
       withinBudget: true,
       remainderUsd,
       usableTokens: { low, high },
-      beatsPaygGuaranteed: paygTokens !== null && low > paygTokens,
+      // Never claim "guaranteed > PAYG" on legacy single-account / rough conditional measurements.
+      beatsPaygGuaranteed: evidenceStrong && paygTokens !== null && low > paygTokens,
     });
   }
 

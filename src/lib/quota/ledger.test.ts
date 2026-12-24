@@ -48,12 +48,15 @@ const validBatch = {
   evidenceUrls: ['https://example.com/evidence/1'],
 };
 
-test('loads empty repository data/quota bundle cleanly', () => {
+test('loads repository data/quota bundle with verified plan-windows and shared-pools', () => {
   const bundle = loadQuotaLedgerBundle();
   assert.deepEqual(bundle.batches, []);
-  assert.deepEqual(bundle.sharedPools, []);
   assert.deepEqual(bundle.priceOverrides, []);
-  assert.deepEqual(bundle.planWindows, {});
+  assert.deepEqual(bundle.planWindows['claude-pro']?.activeWindows, ['5h', 'weekly']);
+  assert.deepEqual(bundle.planWindows['volcengine-pro']?.activeWindows, ['5h', 'weekly', 'monthly']);
+  assert.deepEqual(bundle.planWindows['google-ai-ultra-5x']?.activeWindows, ['5h', 'weekly']);
+  assert.equal(bundle.sharedPools.length, 1);
+  assert.equal(bundle.sharedPools[0].poolId, 'google-ai-ultra-5x-gemini-pool');
 });
 
 test('validates well-formed v2 batch and rejects malformed records', () => {
