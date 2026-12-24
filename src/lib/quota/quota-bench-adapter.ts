@@ -2,11 +2,22 @@ import type { LeaderRow } from '../quota-leaderboard';
 import type { EvidenceQuality } from './calculator';
 import {
   aggregateBatchesV2,
+  isExactSameMix,
   measuredBatchV2,
+  observedMixFromTokens,
   type BatchEvaluationV2,
+  type UsageMixV2,
   type WindowKind,
 } from './engine';
 import type { LedgerBatchRecord, PlanWindowsEntry, SharedPoolEntry } from './ledger';
+
+export type VerifiedV2Condition = {
+  contextTier: string;
+  peakStatus: 'peak' | 'off_peak' | 'unknown';
+  observedMix: UsageMixV2;
+  /** Human-readable condition label shown in selector when explicit conditions apply. */
+  label: string;
+};
 
 export type CalculatorSeedPlan = {
   planSlug: string;
@@ -22,6 +33,8 @@ export type CalculatorSeedPlan = {
   hasRoughWindow: boolean;
   /** Number of qualified v2 independent batches backing this plan when upgraded. */
   v2VerifiedBatchCount?: number;
+  /** Explicit measurement condition & exact observed token mix when backed by v2 verification. */
+  verifiedCondition?: VerifiedV2Condition;
   /**
    * Authoritative list of known active reset windows from data/quota/plan-windows.json.
    * Empty array when not independently disclosed/verified -> forces partial coverage.
@@ -98,31 +111,47 @@ type VerifiedV2WindowSummary = {
 
 type VerifiedV2ConditionGroup = {
   conditionKey: string;
+  condition: VerifiedV2Condition;
   windows: Partial<Record<WindowKind, VerifiedV2WindowSummary>>;
 };
 
-function batchConditionKey(batch: LedgerBatchRecord): string {
-  const ctx = (batch.conditions.contextTier ?? 'default').trim().toLowerCase() || 'default';
-  const peak = batch.conditions.peakStatus ?? 'unknown';
-  return `${ctx}::${peak}`;
+function formatConditionLabel(contextTier: string, peakStatus: 'peak' | 'off_peak' | 'unknown'): string {
+  const parts: string[] = [];
+  if (contextTier !== 'default') parts.push(contextTier);
+  if (peakStatus !== 'unknown') parts.push(peakStatus);
+  return parts.length > 0 ? parts.join(' / ') : 'default';
+}
+
+function canonicalMixKey(mix: UsageMixV2): string {
+  return `${mix.inputPct.toFixed(6)}_${mix.cacheReadPct.toFixed(6)}_${mix.cacheWritePct.toFixed(6)}_${mix.outputPct.toFixed(6)}`;
 }
 
 /**
- * Evaluates v2 ledger batches per (registryPlanSlug, normalizedServedModel, scenarioId, conditionKey, windowKind).
+ * Evaluates v2 ledger batches per (registryPlanSlug, normalizedServedModel, scenarioId, contextTier, peakStatus, exactMix, windowKind).
  * Pre-filters strictly before grouping:
  * - Rejects batches with `conditions.isolatedFromPool !== true` (shared-pool contamination).
  * - Rejects batches whose plan is missing from `planWindowsRegistry` or whose `measuredAt`
  *   precedes `planWindowsRegistry[planSlug].effectiveFrom`.
- * - Separates incompatible conditions (`contextTier`, `peakStatus`) so cross-tier batches never
- *   masquerade as repeated measurements and cross-window upgrades enforce consistent conditions.
+ * - Separates incompatible conditions (`contextTier`, `peakStatus`) AND distinct four-category
+ *   token mixes (via `isExactSameMix`, 1e-9 L1 tolerance) so cross-mix windows (e.g. 5h pure input
+ *   vs weekly pure output) can NEVER be combined into a single native-exact-mix claim.
  */
 function buildVerifiedV2Index(
   batches: readonly LedgerBatchRecord[],
   planWindowsRegistry: Readonly<Record<string, PlanWindowsEntry>>,
 ): Map<string, VerifiedV2ConditionGroup[]> {
-  const grouped = new Map<string, Map<string, Map<WindowKind, LedgerBatchRecord[]>>>();
+  type Bucket = {
+    contextTier: string;
+    peakStatus: 'peak' | 'off_peak' | 'unknown';
+    observedMix: UsageMixV2;
+    byWin: Map<WindowKind, LedgerBatchRecord[]>;
+  };
 
-  for (const batch of batches) {
+  // Sort deterministically by batchId before bucketing so bucket representatives are permutation-invariant.
+  const sortedBatches = [...batches].sort((a, b) => a.batchId.localeCompare(b.batchId));
+  const grouped = new Map<string, Bucket[]>();
+
+  for (const batch of sortedBatches) {
     // 1. Must be isolated from shared pools to attribute capacity to a single model.
     if (batch.conditions.isolatedFromPool !== true) continue;
 
@@ -139,31 +168,36 @@ function buildVerifiedV2Index(
     }
 
     const baseKey = `${planKey}::${slugify(batch.servedModel)}::${slugify(batch.conditions.scenarioId)}`;
-    const condKey = batchConditionKey(batch);
+    const contextTier = (batch.conditions.contextTier ?? 'default').trim().toLowerCase() || 'default';
+    const peakStatus = batch.conditions.peakStatus ?? 'unknown';
+    const observedMix = observedMixFromTokens(batch.tokensConsumed);
 
-    let byCond = grouped.get(baseKey);
-    if (!byCond) {
-      byCond = new Map<string, Map<WindowKind, LedgerBatchRecord[]>>();
-      grouped.set(baseKey, byCond);
+    let buckets = grouped.get(baseKey);
+    if (!buckets) {
+      buckets = [];
+      grouped.set(baseKey, buckets);
     }
-    let byWin = byCond.get(condKey);
-    if (!byWin) {
-      byWin = new Map<WindowKind, LedgerBatchRecord[]>();
-      byCond.set(condKey, byWin);
+
+    let bucket = buckets.find(
+      (b) => b.contextTier === contextTier
+        && b.peakStatus === peakStatus
+        && isExactSameMix(b.observedMix, observedMix),
+    );
+    if (!bucket) {
+      bucket = { contextTier, peakStatus, observedMix, byWin: new Map() };
+      buckets.push(bucket);
     }
-    const list = byWin.get(batch.windowKind) ?? [];
+    const list = bucket.byWin.get(batch.windowKind) ?? [];
     list.push(batch);
-    byWin.set(batch.windowKind, list);
+    bucket.byWin.set(batch.windowKind, list);
   }
 
   const verified = new Map<string, VerifiedV2ConditionGroup[]>();
-  for (const [baseKey, byCond] of grouped.entries()) {
+  for (const [baseKey, buckets] of grouped.entries()) {
     const condGroups: VerifiedV2ConditionGroup[] = [];
-    const sortedCondKeys = Array.from(byCond.keys()).sort();
-    for (const conditionKey of sortedCondKeys) {
-      const byWin = byCond.get(conditionKey)!;
+    for (const bucket of buckets) {
       const winMap: Partial<Record<WindowKind, VerifiedV2WindowSummary>> = {};
-      for (const [windowKind, records] of byWin.entries()) {
+      for (const [windowKind, records] of bucket.byWin.entries()) {
         const evals: Array<{ record: LedgerBatchRecord; evaluation: BatchEvaluationV2 }> = records.map((record) => ({
           record,
           evaluation: measuredBatchV2(record),
@@ -192,10 +226,21 @@ function buildVerifiedV2Index(
         };
       }
       if (Object.keys(winMap).length > 0) {
-        condGroups.push({ conditionKey, windows: winMap });
+        const conditionKey = `${bucket.contextTier}::${bucket.peakStatus}::${canonicalMixKey(bucket.observedMix)}`;
+        condGroups.push({
+          conditionKey,
+          condition: {
+            contextTier: bucket.contextTier,
+            peakStatus: bucket.peakStatus,
+            observedMix: bucket.observedMix,
+            label: formatConditionLabel(bucket.contextTier, bucket.peakStatus),
+          },
+          windows: winMap,
+        });
       }
     }
     if (condGroups.length > 0) {
+      condGroups.sort((a, b) => a.conditionKey.localeCompare(b.conditionKey));
       verified.set(baseKey, condGroups);
     }
   }
@@ -263,51 +308,66 @@ export function buildCalculatorSeedPlans(
     }
   }
 
-  // Upgrade matching plans ONLY when a single consistent condition group covers EVERY known active window.
-  if (v2Batches.length > 0) {
-    const v2Index = buildVerifiedV2Index(v2Batches, planWindowsRegistry);
-    for (const { seed, registryKey } of byKey.values()) {
-      if (!registryKey || seed.knownActiveWindows.length === 0) continue;
-      const v2Key = `${slugify(registryKey)}::${slugify(seed.servedModel)}::${slugify(seed.scenarioId)}`;
-      const conditionGroups = v2Index.get(v2Key);
-      if (!conditionGroups) continue;
+  // Emit upgraded plans per qualifying (condition + exact mix) group.
+  // Never silently pick one condition (e.g. off_peak) over another (e.g. peak) by sort order:
+  // when multiple condition groups qualify, emit each explicitly labeled group so the user
+  // sees and selects the exact condition.
+  const v2Index = v2Batches.length > 0 ? buildVerifiedV2Index(v2Batches, planWindowsRegistry) : null;
+  const outputPlans: CalculatorSeedPlan[] = [];
 
-      // Require one consistent condition group (same contextTier + peakStatus) across all known windows.
-      const qualifyingGroups = conditionGroups.filter((group) =>
-        seed.knownActiveWindows.every((w) => group.windows[w] !== undefined),
-      );
-      if (qualifyingGroups.length === 0) continue;
+  for (const { seed, registryKey } of byKey.values()) {
+    if (Object.keys(seed.measuredWindowUsd).length === 0) continue;
 
-      // Deterministically pick the qualifying group with the most qualified batches (tie-break by conditionKey).
-      qualifyingGroups.sort((a, b) => {
-        const countA = seed.knownActiveWindows.reduce((acc, w) => acc + a.windows[w]!.qualifiedBatchCount, 0);
-        const countB = seed.knownActiveWindows.reduce((acc, w) => acc + b.windows[w]!.qualifiedBatchCount, 0);
-        return (countB - countA) || a.conditionKey.localeCompare(b.conditionKey);
-      });
-      const chosen = qualifyingGroups[0];
+    if (!v2Index || !registryKey || seed.knownActiveWindows.length === 0) {
+      outputPlans.push(seed);
+      continue;
+    }
 
+    const v2Key = `${slugify(registryKey)}::${slugify(seed.servedModel)}::${slugify(seed.scenarioId)}`;
+    const conditionGroups = v2Index.get(v2Key);
+    const qualifyingGroups = conditionGroups
+      ? conditionGroups.filter((group) => seed.knownActiveWindows.every((w) => group.windows[w] !== undefined))
+      : [];
+
+    if (qualifyingGroups.length === 0) {
+      outputPlans.push(seed);
+      continue;
+    }
+
+    const multipleGroups = qualifyingGroups.length > 1;
+    for (const group of qualifyingGroups) {
       const upgradedUsd: Partial<Record<WindowKind, { low: number; high: number }>> = {};
       const upgradedNativeTokens: Partial<Record<WindowKind, { low: number; high: number }>> = {};
       let totalBatches = 0;
       for (const w of seed.knownActiveWindows) {
-        const summary = chosen.windows[w]!;
+        const summary = group.windows[w]!;
         upgradedUsd[w] = summary.usdRange;
         upgradedNativeTokens[w] = summary.nativeTokensRange;
         totalBatches += summary.qualifiedBatchCount;
       }
-      seed.measuredWindowUsd = upgradedUsd;
-      seed.measuredWindowNativeTokens = upgradedNativeTokens;
-      seed.evidenceQuality = 'v2_multi_batch_verified';
-      seed.hasRoughWindow = false;
-      seed.v2VerifiedBatchCount = totalBatches;
+      const needsExplicitSlugSuffix =
+        multipleGroups
+        || group.condition.contextTier !== 'default'
+        || group.condition.peakStatus !== 'unknown';
+
+      outputPlans.push({
+        ...seed,
+        planSlug: needsExplicitSlugSuffix
+          ? `${seed.planSlug}::${slugify(group.condition.contextTier)}::${slugify(group.condition.peakStatus)}${multipleGroups ? `::${slugify(canonicalMixKey(group.condition.observedMix))}` : ''}`
+          : seed.planSlug,
+        measuredWindowUsd: upgradedUsd,
+        measuredWindowNativeTokens: upgradedNativeTokens,
+        evidenceQuality: 'v2_multi_batch_verified',
+        hasRoughWindow: false,
+        v2VerifiedBatchCount: totalBatches,
+        verifiedCondition: group.condition,
+      });
     }
   }
 
-  return Array.from(byKey.values())
-    .map((h) => h.seed)
-    .filter((p) => Object.keys(p.measuredWindowUsd).length > 0)
-    .sort((a, b) =>
-      a.planName.localeCompare(b.planName)
-      || a.servedModel.localeCompare(b.servedModel)
-      || a.scenarioId.localeCompare(b.scenarioId));
+  return outputPlans.sort((a, b) =>
+    a.planName.localeCompare(b.planName)
+    || a.servedModel.localeCompare(b.servedModel)
+    || a.scenarioId.localeCompare(b.scenarioId)
+    || a.planSlug.localeCompare(b.planSlug));
 }

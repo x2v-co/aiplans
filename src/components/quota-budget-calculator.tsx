@@ -235,7 +235,9 @@ export function QuotaBudgetCalculator({
           >
             {seedPlans.map((p) => (
               <option key={p.planSlug} value={p.planSlug}>
-                {`${p.planName} · ${p.servedModel} (${p.scenarioId})`}
+                {p.verifiedCondition && p.verifiedCondition.label !== 'default'
+                  ? `${p.planName} · ${p.servedModel} (${p.scenarioId} · ${p.verifiedCondition.label})`
+                  : `${p.planName} · ${p.servedModel} (${p.scenarioId})`}
               </option>
             ))}
           </select>

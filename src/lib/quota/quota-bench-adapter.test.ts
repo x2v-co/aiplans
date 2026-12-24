@@ -360,3 +360,104 @@ test('Codex PR #534 P1-2: rejects unisolated shared-pool batches, pre-effectiveF
   const resCrossWin = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, crossWinMismatch);
   assert.equal(resCrossWin.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
 });
+
+test('Codex PR #534 R2 P1-1: cross-mix windows (5h pure input vs weekly pure output) MUST NOT upgrade to native_exact_mix', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const claudeModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  const crossMixBatches: LedgerBatchRecord[] = [
+    makeV2Batch({
+      batchId: 'cm-5h-1', windowKind: '5h', independentRunId: 'cm-1', servedModel: claudeModel,
+      tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 },
+    }),
+    makeV2Batch({
+      batchId: 'cm-5h-2', windowKind: '5h', independentRunId: 'cm-2', servedModel: claudeModel,
+      tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 },
+    }),
+    makeV2Batch({
+      batchId: 'cm-wk-1', windowKind: 'weekly', independentRunId: 'cm-3', servedModel: claudeModel,
+      tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 40_000_000 },
+    }),
+    makeV2Batch({
+      batchId: 'cm-wk-2', windowKind: 'weekly', independentRunId: 'cm-4', servedModel: claudeModel,
+      tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 40_000_000 },
+    }),
+  ];
+
+  const built = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, crossMixBatches);
+  const claudeAgentic = built.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!;
+  assert.equal(claudeAgentic.evidenceQuality, 'legacy_single_account_conditional');
+  assert.equal(claudeAgentic.measuredWindowNativeTokens, undefined);
+
+  const planInput = buildPlanCapacityInputFromSeed(claudeAgentic, null, STANDARD_SCHEDULES.workday);
+  const budget = evaluateByBudget({
+    monthlyBudgetUsd: 100,
+    spendRemainderOnApi: true,
+    plans: [planInput],
+    channels: [{
+      providerSlug: 'api-10c',
+      providerName: 'API 10c',
+      modelSlug: claudeModel,
+      prices: { input: 0.1, cacheRead: 0.1, cacheWrite: 0.1, cacheWriteBasis: 'official_equals_input', output: 0.1 },
+      verifiedAt: '2026-12-24',
+      sourceUrl: 'https://example.com',
+    }],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+  });
+  assert.equal(budget.withinBudgetCompletePlans.length, 0);
+});
+
+test('Codex PR #534 R2 P1-2: simultaneous peak and off_peak qualifying groups emit BOTH explicitly labeled plans with distinct verdicts', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const claudeModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  // Peak group: 1M / 5h (50%), 4M / weekly (50%) -> monthly lower ~34.4M (cannot guarantee beating $0.10/M API)
+  // Off-peak group: 10M / 5h (50%), 40M / weekly (50%) -> monthly lower ~344.4M (beats $0.10/M API)
+  const dualPeakBatches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'pk-5h-1', windowKind: '5h', independentRunId: 'pk-1', servedModel: claudeModel, inputTokens: 1_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'pk-5h-2', windowKind: '5h', independentRunId: 'pk-2', servedModel: claudeModel, inputTokens: 1_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'pk-wk-1', windowKind: 'weekly', independentRunId: 'pk-3', servedModel: claudeModel, inputTokens: 4_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'pk-wk-2', windowKind: 'weekly', independentRunId: 'pk-4', servedModel: claudeModel, inputTokens: 4_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'op-5h-1', windowKind: '5h', independentRunId: 'op-1', servedModel: claudeModel, inputTokens: 10_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'off_peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'op-5h-2', windowKind: '5h', independentRunId: 'op-2', servedModel: claudeModel, inputTokens: 10_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'off_peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'op-wk-1', windowKind: 'weekly', independentRunId: 'op-3', servedModel: claudeModel, inputTokens: 40_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'off_peak', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'op-wk-2', windowKind: 'weekly', independentRunId: 'op-4', servedModel: claudeModel, inputTokens: 40_000_000, conditions: { scenarioId: 'agentic', peakStatus: 'off_peak', isolatedFromPool: true } }),
+  ];
+
+  const built = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, dualPeakBatches);
+  const agenticPlans = built.filter((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic');
+  assert.equal(agenticPlans.length, 2, 'must emit both peak and off_peak explicitly rather than hiding one');
+
+  const peakPlan = agenticPlans.find((p) => p.verifiedCondition?.peakStatus === 'peak')!;
+  const offPeakPlan = agenticPlans.find((p) => p.verifiedCondition?.peakStatus === 'off_peak')!;
+  assert.ok(peakPlan && offPeakPlan);
+  assert.equal(peakPlan.verifiedCondition?.label, 'peak');
+  assert.equal(offPeakPlan.verifiedCondition?.label, 'off_peak');
+
+  const api10c: PaygChannelInput = {
+    providerSlug: 'api-10c',
+    providerName: 'API 10c',
+    modelSlug: claudeModel,
+    prices: { input: 0.1, cacheRead: 0.1, cacheWrite: 0.1, cacheWriteBasis: 'official_equals_input', output: 0.1 },
+    verifiedAt: '2026-12-24',
+    sourceUrl: 'https://example.com',
+  };
+
+  const peakBudget = evaluateByBudget({
+    monthlyBudgetUsd: 100,
+    spendRemainderOnApi: true,
+    plans: [buildPlanCapacityInputFromSeed(peakPlan, null, STANDARD_SCHEDULES.workday)],
+    channels: [api10c],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+  });
+  const offPeakBudget = evaluateByBudget({
+    monthlyBudgetUsd: 100,
+    spendRemainderOnApi: true,
+    plans: [buildPlanCapacityInputFromSeed(offPeakPlan, null, STANDARD_SCHEDULES.workday)],
+    channels: [api10c],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+  });
+
+  assert.equal(peakBudget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, false);
+  assert.equal(offPeakBudget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, true);
+});
