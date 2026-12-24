@@ -115,16 +115,17 @@ type VerifiedV2ConditionGroup = {
   windows: Partial<Record<WindowKind, VerifiedV2WindowSummary>>;
 };
 
-function formatPctCompact(v: number): string {
-  return `${Number(v.toFixed(2))}%`;
+function formatPctPrecision(v: number, decimals: number): string {
+  const fixed = v.toFixed(decimals).replace(/\.?0+$/, '');
+  return `${fixed || '0'}%`;
 }
 
-function formatMixSummary(mix: UsageMixV2): string {
+function formatMixSummary(mix: UsageMixV2, decimals = 2): string {
   const parts: string[] = [];
-  if (mix.inputPct > 0) parts.push(`${formatPctCompact(mix.inputPct)} in`);
-  if (mix.cacheReadPct > 0) parts.push(`${formatPctCompact(mix.cacheReadPct)} cr`);
-  if (mix.cacheWritePct > 0) parts.push(`${formatPctCompact(mix.cacheWritePct)} cw`);
-  if (mix.outputPct > 0) parts.push(`${formatPctCompact(mix.outputPct)} out`);
+  if (mix.inputPct > 0) parts.push(`${formatPctPrecision(mix.inputPct, decimals)} in`);
+  if (mix.cacheReadPct > 0) parts.push(`${formatPctPrecision(mix.cacheReadPct, decimals)} cr`);
+  if (mix.cacheWritePct > 0) parts.push(`${formatPctPrecision(mix.cacheWritePct, decimals)} cw`);
+  if (mix.outputPct > 0) parts.push(`${formatPctPrecision(mix.outputPct, decimals)} out`);
   return parts.join(' / ');
 }
 
@@ -132,16 +133,18 @@ function formatConditionLabel(
   contextTierDisplay: string,
   peakStatus: 'peak' | 'off_peak' | 'unknown',
   observedMix: UsageMixV2,
+  mixDecimals = 2,
 ): string {
   const parts: string[] = [];
   if (contextTierDisplay !== 'default') parts.push(contextTierDisplay);
   if (peakStatus !== 'unknown') parts.push(peakStatus);
-  parts.push(formatMixSummary(observedMix));
+  parts.push(formatMixSummary(observedMix, mixDecimals));
   return parts.join(' · ');
 }
 
+/** Uses 12 decimal places (stricter than isExactSameMix 1e-9 L1 tolerance) so distinct mix buckets never collapse. */
 function canonicalMixKey(mix: UsageMixV2): string {
-  return `${mix.inputPct.toFixed(6)}_${mix.cacheReadPct.toFixed(6)}_${mix.cacheWritePct.toFixed(6)}_${mix.outputPct.toFixed(6)}`;
+  return `${mix.inputPct.toFixed(12)}_${mix.cacheReadPct.toFixed(12)}_${mix.cacheWritePct.toFixed(12)}_${mix.outputPct.toFixed(12)}`;
 }
 
 /** Deterministic 64-bit hex digest (two 32-bit FNV-1a lanes) so distinct strings like ">128k" and "≤128k" never collide. */
@@ -367,6 +370,21 @@ export function buildCalculatorSeedPlans(
     }
 
     const multipleGroups = qualifyingGroups.length > 1;
+    // Choose the smallest decimal precision (2, 4, 6, 9, 12) that makes every qualifying group's label strictly unique.
+    const precisionSteps = [2, 4, 6, 9, 12];
+    let chosenDecimals = 2;
+    if (multipleGroups) {
+      for (const dec of precisionSteps) {
+        const labels = new Set(
+          qualifyingGroups.map((g) => formatConditionLabel(g.condition.contextTier, g.condition.peakStatus, g.condition.observedMix, dec)),
+        );
+        chosenDecimals = dec;
+        if (labels.size === qualifyingGroups.length) break;
+      }
+    }
+
+    const usedLabels = new Set<string>();
+    const usedSlugs = new Set<string>();
     for (const group of qualifyingGroups) {
       const upgradedUsd: Partial<Record<WindowKind, { low: number; high: number }>> = {};
       const upgradedNativeTokens: Partial<Record<WindowKind, { low: number; high: number }>> = {};
@@ -382,17 +400,32 @@ export function buildCalculatorSeedPlans(
         || group.condition.contextTier !== 'default'
         || group.condition.peakStatus !== 'unknown';
 
+      const condHash = stableConditionHash(group.conditionKey);
+      let label = formatConditionLabel(group.condition.contextTier, group.condition.peakStatus, group.condition.observedMix, chosenDecimals);
+      if (usedLabels.has(label)) {
+        label = `${label} [#${condHash.slice(0, 6)}]`;
+      }
+      usedLabels.add(label);
+
+      let slug = needsExplicitSlugSuffix ? `${seed.planSlug}::cond-${condHash}` : seed.planSlug;
+      let disambig = 2;
+      while (usedSlugs.has(slug)) {
+        slug = `${seed.planSlug}::cond-${condHash}-${disambig++}`;
+      }
+      usedSlugs.add(slug);
+
       outputPlans.push({
         ...seed,
-        planSlug: needsExplicitSlugSuffix
-          ? `${seed.planSlug}::cond-${stableConditionHash(group.conditionKey)}`
-          : seed.planSlug,
+        planSlug: slug,
         measuredWindowUsd: upgradedUsd,
         measuredWindowNativeTokens: upgradedNativeTokens,
         evidenceQuality: 'v2_multi_batch_verified',
         hasRoughWindow: false,
         v2VerifiedBatchCount: totalBatches,
-        verifiedCondition: group.condition,
+        verifiedCondition: {
+          ...group.condition,
+          label,
+        },
       });
     }
   }

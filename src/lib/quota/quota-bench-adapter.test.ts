@@ -502,3 +502,28 @@ test('Codex PR #534 R3 P1: ">128k" vs "≤128k" context tiers produce distinct p
   assert.ok(labels.has('100% in'), 'pure-input plan must display 100% in');
   assert.ok(labels.has('100% out'), 'pure-output plan must display 100% out');
 });
+
+test('Codex PR #534 R4 P1 & P2: nearly identical mixes differing by 1e-7 produce distinct planSlugs AND distinct selector labels', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const claudeModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  // Group A: 100% input (0% output)
+  // Group B: 99.99999% input / 0.00001% output (differs by 2e-5 L1, > 1e-9, previously collided at .toFixed(6) & .toFixed(2))
+  // Even closer: 10_000_000_000 input + 10 output -> outputPct = 1e-7 (differs by 2e-7 L1, > 1e-9, collides at .toFixed(6)!)
+  const nearMixBatches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'nm-a-5h-1', windowKind: '5h', independentRunId: 'na1', servedModel: claudeModel, tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'nm-a-5h-2', windowKind: '5h', independentRunId: 'na2', servedModel: claudeModel, tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'nm-a-wk-1', windowKind: 'weekly', independentRunId: 'na3', servedModel: claudeModel, tokensConsumed: { input: 40_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'nm-a-wk-2', windowKind: 'weekly', independentRunId: 'na4', servedModel: claudeModel, tokensConsumed: { input: 40_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'nm-b-5h-1', windowKind: '5h', independentRunId: 'nb1', servedModel: claudeModel, tokensConsumed: { input: 999_999, cacheRead: 0, cacheWrite: 0, output: 0.001 } }),
+    makeV2Batch({ batchId: 'nm-b-5h-2', windowKind: '5h', independentRunId: 'nb2', servedModel: claudeModel, tokensConsumed: { input: 999_999, cacheRead: 0, cacheWrite: 0, output: 0.001 } }),
+    makeV2Batch({ batchId: 'nm-b-wk-1', windowKind: 'weekly', independentRunId: 'nb3', servedModel: claudeModel, tokensConsumed: { input: 3_999_996, cacheRead: 0, cacheWrite: 0, output: 0.004 } }),
+    makeV2Batch({ batchId: 'nm-b-wk-2', windowKind: 'weekly', independentRunId: 'nb4', servedModel: claudeModel, tokensConsumed: { input: 3_999_996, cacheRead: 0, cacheWrite: 0, output: 0.004 } }),
+  ];
+
+  const built = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, nearMixBatches);
+  const plans = built.filter((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic');
+  assert.equal(plans.length, 2);
+  assert.notEqual(plans[0].planSlug, plans[1].planSlug, 'near mixes differing by >1e-9 must never share planSlug');
+  assert.notEqual(plans[0].verifiedCondition?.label, plans[1].verifiedCondition?.label, 'near mixes must never share display label');
+});
