@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import { evaluateStratumGate, wilsonInterval, type EvalSampleRecord } from './eval-metrics';
 
@@ -101,4 +105,26 @@ test('Codex PR #528 P1-1 & P1-2: rejects duplicates, excludes network errors fro
   // P1-2b: contradictory unindexed_model on claimed_indexed_actual_ood MUST throw
   const contradictory = [mk('o-bad', 'claimed_indexed_actual_ood', 'unindexed_model', 'none')];
   assert.throws(() => evaluateStratumGate('s', contradictory, 'production_release'), /cannot have verdict "unindexed_model"/);
+
+  // Codex R2 P1: null verdict with failureKind="none" or "model_abstention" MUST be rejected in both function & CLI
+  const nullNone = [mk('g-null', 'in_library_genuine', null, 'none')];
+  assert.throws(() => evaluateStratumGate('s', nullNone, 'production_release'), /null verdict is invalid/);
+  const nullAbstain = [mk('g-null-abs', 'in_library_genuine', null, 'model_abstention')];
+  assert.throws(() => evaluateStratumGate('s', nullAbstain, 'production_release'), /null verdict is invalid/);
+
+  // CLI JSONL regression check for { verdict: null, failureKind: "none" }
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiplans-eval-cli-'));
+  try {
+    const jsonlPath = path.join(tmpDir, 'bad.jsonl');
+    fs.writeFileSync(jsonlPath, `${JSON.stringify(nullNone[0])}\n`);
+    assert.throws(
+      () => execFileSync('npx', ['tsx', 'scripts/model-detector-eval.ts', '--input', jsonlPath, '--mode', 'production_release'], {
+        cwd: process.cwd(),
+        stdio: 'pipe',
+      }),
+      /null verdict is invalid/,
+    );
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

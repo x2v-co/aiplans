@@ -143,6 +143,11 @@ export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSa
   if ((failureKind === 'network_error' || failureKind === 'invalid_reply') && (verdict === 'match' || verdict === 'mismatch')) {
     throw new RangeError(`${label}: failed transport/reply "${failureKind}" cannot produce "${verdict}"`);
   }
+  // verdict === null is ONLY legal when a transport/reply failure occurred;
+  // active model abstention must carry verdict === 'inconclusive', and null + none is rejected.
+  if (verdict === null && failureKind !== 'network_error' && failureKind !== 'invalid_reply') {
+    throw new RangeError(`${label}: null verdict is invalid with failureKind "${failureKind}" (active abstention must use verdict "inconclusive")`);
+  }
 
   if (!isRecord(raw.tokensUsed)
     || typeof raw.tokensUsed.input !== 'number' || !Number.isFinite(raw.tokensUsed.input) || raw.tokensUsed.input < 0
@@ -169,7 +174,7 @@ export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSa
 }
 
 function isCompletedStatisticalUnit(r: EvalSampleRecord): boolean {
-  return r.failureKind !== 'network_error' && r.failureKind !== 'invalid_reply';
+  return r.verdict !== null && r.failureKind !== 'network_error' && r.failureKind !== 'invalid_reply';
 }
 
 export function evaluateStratumGate(
