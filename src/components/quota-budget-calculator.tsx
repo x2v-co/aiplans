@@ -52,6 +52,58 @@ function parsePositiveRate(raw: string): number | null {
   return Number.isFinite(num) && num > 0 ? num : null;
 }
 
+/**
+ * Builds PlanCapacityInput from a seed plan and optional manual official list price Q.
+ * - Any manual user-supplied Q ALWAYS marks `projectionBasis: 'manual_q_conditional'` so
+ *   unverified cross-mix extrapolation can NEVER unlock deterministic / guaranteed claims.
+ * - When manual Q is omitted and v2 native observed-mix token ranges are present, uses
+ *   native token capacity directly (`projectionBasis: 'native_exact_mix'`).
+ */
+export function buildPlanCapacityInputFromSeed(
+  selectedPlan: CalculatorSeedPlan,
+  officialQ: number | null,
+  schedule: UsageSchedule,
+): PlanCapacityInput {
+  const useManualQ = officialQ !== null;
+  const measuredWindows = useManualQ
+    ? (Object.entries(selectedPlan.measuredWindowUsd) as [WindowKind, { low: number; high: number }][])
+      .map(([windowKind, usd]) => ({
+        windowKind,
+        tokensRange: {
+          low: (usd.low / officialQ) * 1e6,
+          high: (usd.high / officialQ) * 1e6,
+        },
+      }))
+    : selectedPlan.measuredWindowNativeTokens
+      ? (Object.entries(selectedPlan.measuredWindowNativeTokens) as [WindowKind, { low: number; high: number }][])
+        .map(([windowKind, tok]) => ({
+          windowKind,
+          tokensRange: { low: tok.low, high: tok.high },
+        }))
+      : [];
+
+  const effectiveCap = effectiveMonthlyCapV2({
+    measuredWindows,
+    knownActiveWindows: selectedPlan.knownActiveWindows,
+    schedule,
+  });
+
+  return {
+    planSlug: selectedPlan.planSlug,
+    planName: selectedPlan.planName,
+    providerName: selectedPlan.providerName,
+    servedModel: selectedPlan.servedModel,
+    scenarioId: selectedPlan.scenarioId,
+    monthlyFeeUsd: selectedPlan.monthlyFeeUsd,
+    allowOverageApi: selectedPlan.allowOverageApi,
+    sharedPoolId: selectedPlan.sharedPoolId,
+    evidenceQuality: selectedPlan.evidenceQuality,
+    projectionBasis: useManualQ ? 'manual_q_conditional' : 'native_exact_mix',
+    hasRoughWindow: selectedPlan.hasRoughWindow,
+    effectiveCap,
+  };
+}
+
 export function QuotaBudgetCalculator({
   locale,
   seedPlans,
@@ -94,37 +146,7 @@ export function QuotaBudgetCalculator({
   const computed = useMemo(() => {
     if (!selectedPlan) return null;
 
-    // Subscription token capacity C depends ONLY on officialQ (NEVER on purchase channel price paygP).
-    const measuredWindows = officialQ !== null
-      ? (Object.entries(selectedPlan.measuredWindowUsd) as [WindowKind, { low: number; high: number }][])
-        .map(([windowKind, usd]) => ({
-          windowKind,
-          tokensRange: {
-            low: (usd.low / officialQ) * 1e6,
-            high: (usd.high / officialQ) * 1e6,
-          },
-        }))
-      : [];
-
-    const effectiveCap = effectiveMonthlyCapV2({
-      measuredWindows,
-      knownActiveWindows: selectedPlan.knownActiveWindows,
-      schedule,
-    });
-
-    const planInput: PlanCapacityInput = {
-      planSlug: selectedPlan.planSlug,
-      planName: selectedPlan.planName,
-      providerName: selectedPlan.providerName,
-      servedModel: selectedPlan.servedModel,
-      scenarioId: selectedPlan.scenarioId,
-      monthlyFeeUsd: selectedPlan.monthlyFeeUsd,
-      allowOverageApi: selectedPlan.allowOverageApi,
-      sharedPoolId: selectedPlan.sharedPoolId,
-      evidenceQuality: selectedPlan.evidenceQuality,
-      hasRoughWindow: selectedPlan.hasRoughWindow,
-      effectiveCap,
-    };
+    const planInput = buildPlanCapacityInputFromSeed(selectedPlan, officialQ, schedule);
 
     // PAYG baseline & overage depend ONLY on paygP.
     const channels: PaygChannelInput[] = paygP !== null
@@ -213,7 +235,9 @@ export function QuotaBudgetCalculator({
           >
             {seedPlans.map((p) => (
               <option key={p.planSlug} value={p.planSlug}>
-                {`${p.planName} · ${p.servedModel} (${p.scenarioId})`}
+                {p.verifiedCondition
+                  ? `${p.planName} · ${p.servedModel} (${p.scenarioId} · ${p.verifiedCondition.label})`
+                  : `${p.planName} · ${p.servedModel} (${p.scenarioId})`}
               </option>
             ))}
           </select>

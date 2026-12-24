@@ -76,6 +76,7 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
     QUOTA_LEADER_ROWS,
     ledgerBundle.planWindows,
     ledgerBundle.sharedPools,
+    ledgerBundle.batches,
   );
 
   return (
