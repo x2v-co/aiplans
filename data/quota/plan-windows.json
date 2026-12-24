@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24",
+  "description": "Known active quota reset windows per plan slug. Used to distinguish complete vs partial coverage in effectiveMonthlyCapV2. Only plans with verified window disclosures are listed.",
+  "plans": {}
+}

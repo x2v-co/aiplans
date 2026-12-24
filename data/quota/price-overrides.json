@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24",
+  "description": "Verified official cacheWrite price overrides (with TTL and sourceUrl) for channels whose api_channel_prices rows do not yet carry cache_write.",
+  "overrides": []
+}
