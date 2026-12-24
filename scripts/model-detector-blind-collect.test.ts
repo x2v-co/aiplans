@@ -7,12 +7,19 @@ import test from 'node:test';
 import {
   collectAndScoreTargets,
   collectRawSequences,
+  scoreRawSequencesFileWithLocalManifest,
   validateBlindCollectConfig,
   type BlindCollectTarget,
   type DualEngineScorerFn,
 } from './model-detector-blind-collect';
 import { generateCsp7Probe, verifyCsp7Response } from '../src/lib/model-detector/csp-probe';
 import { evaluateStratumGate, type EvalSampleRecord } from '../src/lib/model-detector/eval-metrics';
+import { sha256Hex } from '../src/lib/model-detector/reference-loader';
+import {
+  encodeReferenceProfilesBin,
+  REFERENCE_VOCAB_SIZE,
+  type ReferenceModelProfile,
+} from '../src/lib/model-detector/reference-scorer';
 
 test('Codex PR #532 P2-1 & R2 P2: --dry-run rejects [{}] and trims targetId before deduplicating', () => {
   assert.throws(() => validateBlindCollectConfig([{}]), TypeError);
@@ -324,11 +331,15 @@ test('Codex PR #532 R3 P2 & scorer isolation: missing env key on later target fa
   }) as typeof fetch;
 
   let sawCohortKey = false;
+  let sawSampleIdKey = false;
+  let seenBlindToken = '';
   let seenValidLengths: number[] = [];
   let seenRoundFlags: boolean[] = [];
 
   const inspectingScorer: DualEngineScorerFn = (input) => {
     sawCohortKey = 'cohort' in (input as Record<string, unknown>);
+    sawSampleIdKey = 'sampleId' in (input as Record<string, unknown>);
+    seenBlindToken = input.blindSampleToken;
     seenValidLengths = input.validIntegerSequences.map((s) => s.length);
     seenRoundFlags = input.rounds.map((r) => r.valid);
     return {
@@ -360,7 +371,144 @@ test('Codex PR #532 R3 P2 & scorer isolation: missing env key on later target fa
   });
 
   assert.equal(sawCohortKey, false);
+  assert.equal(sawSampleIdKey, false);
+  assert.match(seenBlindToken, /^blind-\d{4}$/);
+  assert.equal(seenBlindToken.includes('t-1'), false);
   assert.deepEqual(seenValidLengths, [300, 300, 300]);
   assert.deepEqual(seenRoundFlags, [false, true, true, true]);
   assert.deepEqual(rawSequences[0].integerSequences.map((s) => s.length), [10, 300, 300, 300]);
+});
+
+test('Codex PR #532 R4 P2: NaN or non-integer validRoundCount from scorer is rejected as incomplete (never counted as OOD abstention)', async () => {
+  const seq300 = Array.from({ length: 300 }, (_, i) => (i % 355) + 1).join(', ');
+  const mockFetch = (async () => new Response(
+    JSON.stringify({ status: 'completed', output_text: seq300 }),
+    { status: 200, headers: { 'content-type': 'application/json' } },
+  )) as typeof fetch;
+
+  const targets = validateBlindCollectConfig([
+    {
+      targetId: 'ood-secret-group',
+      protocol: 'openai_responses',
+      endpoint: 'https://api.example.com/v1',
+      apiKeyEnv: 'TEST_KEY',
+      claimedModel: 'gpt-6.3-astra',
+      cohort: 'claimed_indexed_actual_ood',
+      stratumClient: 'direct',
+      roundsPerSample: 3,
+      samples: 1,
+    },
+  ]);
+
+  const nanRoundScorer: DualEngineScorerFn = ({ claimedModel }) => ({
+    indexedModels: new Set([claimedModel]),
+    dubias: {
+      engine: 'dubias',
+      status: 'abstained',
+      validRoundCount: Number.NaN,
+      topCandidates: [],
+      attributedModel: null,
+      reason: 'nan bug',
+    },
+    modeltrace: {
+      engine: 'modeltrace',
+      status: 'abstained',
+      validRoundCount: 3,
+      topCandidates: [],
+      attributedModel: null,
+      reason: 'abstained',
+    },
+  });
+
+  const { evalRecords } = await collectAndScoreTargets({
+    targets,
+    env: { TEST_KEY: 'sk-1' },
+    fetcher: mockFetch,
+    scorer: nanRoundScorer,
+  });
+  assert.equal(evalRecords[0].verdict, null);
+  assert.equal(evalRecords[0].failureKind, 'invalid_reply');
+});
+
+test('PR B3-a E2E: offline --score-raw loads SHA-256 verified .bin reference profiles and produces eval JSONL for model-detector-eval.ts', async () => {
+  const makeDist = (center: number) => {
+    const arr = new Float32Array(REFERENCE_VOCAB_SIZE);
+    let sum = 0;
+    for (let i = 0; i < REFERENCE_VOCAB_SIZE; i++) {
+      const d = Math.abs(i - center);
+      arr[i] = d <= 6 ? Math.exp(-(d * d) / 18) + 0.0002 : 0.0002;
+      sum += arr[i];
+    }
+    for (let i = 0; i < REFERENCE_VOCAB_SIZE; i++) arr[i] /= sum;
+    return arr;
+  };
+  const profiles: ReferenceModelProfile[] = [
+    { modelId: 'gpt-6.3-astra', distribution: makeDist(30) },
+    { modelId: 'claude-opus-5-5', distribution: makeDist(280) },
+  ];
+  const binBytes = encodeReferenceProfilesBin(profiles);
+  const hash = await sha256Hex(binBytes);
+
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aiplans-b3a-e2e-'));
+  try {
+    const binName = `ref.${hash.slice(0, 8)}.bin`;
+    fs.writeFileSync(path.join(tmp, binName), binBytes);
+    const manifestPath = path.join(tmp, 'manifest.json');
+    fs.writeFileSync(manifestPath, JSON.stringify({
+      schemaVersion: 1,
+      generatedAt: '2026-12-24T00:00:00Z',
+      pinnedUpstreamCommits: { dubias: '567fb2bf', modeltrace: '9dfc8ae9' },
+      indexedModels: ['gpt-6.3-astra', 'claude-opus-5-5'],
+      assets: [{ id: 'reference-profiles', path: `/model-detector/${binName}`, sha256: hash, bytes: binBytes.byteLength }],
+    }));
+
+    // Build synthetic replies peaked near index 30 (integers 25..37 -> genuine gpt-6.3-astra)
+    const peakedSeq = Array.from({ length: 300 }, (_, i) => 27 + (i % 9));
+    const rawPath = path.join(tmp, 'raw.jsonl');
+    fs.writeFileSync(rawPath, `${JSON.stringify({
+      sampleId: 'vendor-trial-1',
+      stratum: { model: 'gpt-6.3-astra', protocol: 'openai_responses', client: 'direct' },
+      cohort: 'in_library_genuine',
+      integerSequences: [peakedSeq, peakedSeq, peakedSeq],
+      roundValidity: [true, true, true],
+      validRounds: 3,
+      networkErrors: 0,
+      invalidReplies: 0,
+      tokensUsed: { input: 120, output: 900 },
+      estimatedCostUsd: null,
+      collectedAt: '2026-12-24T16:55:00Z',
+    })}\n`);
+
+    const scored = await scoreRawSequencesFileWithLocalManifest({
+      rawSequencesPath: rawPath,
+      manifestPath,
+      assetDir: tmp,
+      assetId: 'reference-profiles',
+    });
+    assert.equal(scored.length, 1);
+    assert.equal(scored[0].verdict, 'match');
+    assert.equal(scored[0].failureKind, 'none');
+
+    // Also exercise CLI --score-raw -> model-detector-eval.ts
+    const outPath = path.join(tmp, 'eval.jsonl');
+    execFileSync('npx', [
+      'tsx', 'scripts/model-detector-blind-collect.ts',
+      '--score-raw', rawPath,
+      '--manifest', manifestPath,
+      '--asset-dir', tmp,
+      '--out', outPath,
+    ], { cwd: process.cwd(), stdio: 'pipe' });
+
+    const evalOut = execFileSync('npx', [
+      'tsx', 'scripts/model-detector-eval.ts',
+      '--input', outPath,
+      '--mode', 'pilot',
+    ], { cwd: process.cwd(), encoding: 'utf8' });
+    const summary = JSON.parse(evalOut) as { strataCount: number; summaries: { genuineFpr: { successes: number; total: number } }[] };
+    assert.equal(summary.strataCount, 1);
+    assert.equal(summary.summaries[0].genuineFpr.successes, 0);
+    assert.equal(summary.summaries[0].genuineFpr.total, 1);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
