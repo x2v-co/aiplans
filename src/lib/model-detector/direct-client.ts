@@ -1,4 +1,8 @@
-export type DetectorProtocol = 'openai_chat' | 'anthropic_messages' | 'gemini_generate';
+export type DetectorProtocol =
+  | 'openai_chat'
+  | 'openai_responses'
+  | 'anthropic_messages'
+  | 'gemini_generate';
 
 export const DEFAULT_DETECTOR_MAX_TOKENS = 4096;
 
@@ -106,6 +110,24 @@ export function buildDirectRequestSpec(params: {
     };
   }
 
+  if (params.protocol === 'openai_responses') {
+    const url = base.endsWith('/responses') ? base : `${base}/responses`;
+    return {
+      url,
+      targetOrigin: parsed.origin,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${params.apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        max_output_tokens: maxTokens,
+        temperature: 0.7,
+        input: params.prompt,
+      }),
+    };
+  }
+
   // Default: openai_chat
   const url = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`;
   return {
@@ -165,6 +187,30 @@ export function extractTextFromProviderJson(protocol: DetectorProtocol, payload:
       .map((p) => p.text);
     const finishReason = typeof first.finishReason === 'string' ? first.finishReason.toLowerCase() : undefined;
     return { text: textParts.join('\n'), finishReason };
+  }
+
+  if (protocol === 'openai_responses') {
+    // OpenAI Responses API exposes top-level output_text or output[].content[].text
+    if (typeof obj.output_text === 'string') {
+      const incomplete = typeof obj.status === 'string' && obj.status === 'incomplete' ? 'max_tokens' : undefined;
+      return { text: obj.output_text, finishReason: incomplete };
+    }
+    const output = obj.output;
+    if (!Array.isArray(output)) return null;
+    const chunks: string[] = [];
+    for (const item of output) {
+      if (!item || typeof item !== 'object') continue;
+      const content = (item as Record<string, unknown>).content;
+      if (!Array.isArray(content)) continue;
+      for (const part of content) {
+        if (part && typeof part === 'object' && typeof (part as Record<string, unknown>).text === 'string') {
+          chunks.push((part as Record<string, unknown>).text as string);
+        }
+      }
+    }
+    if (chunks.length === 0) return null;
+    const incomplete = typeof obj.status === 'string' && obj.status === 'incomplete' ? 'max_tokens' : undefined;
+    return { text: chunks.join('\n'), finishReason: incomplete };
   }
 
   const choices = obj.choices;

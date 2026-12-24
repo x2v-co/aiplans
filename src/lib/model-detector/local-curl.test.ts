@@ -51,6 +51,23 @@ test('local curl command uses macOS-safe base64, no -L redirect, env var API key
   });
   assert.ok(ps.includes('-MaximumRedirection 0'));
   assert.ok(ps.includes('$env:API_KEY'));
+
+  // OpenAI Responses API protocol spec & unpacking
+  const respSpec = buildDirectRequestSpec({
+    protocol: 'openai_responses',
+    endpoint: 'https://api.openai.com/v1',
+    apiKey: 'sk-test',
+    model: 'gpt-6.3-astra',
+    prompt: 'hello',
+  });
+  assert.equal(respSpec.url, 'https://api.openai.com/v1/responses');
+  const respPayload = Buffer.from(JSON.stringify({
+    status: 'completed',
+    output_text: '["x","y"]',
+  })).toString('base64');
+  const unpackedResp = unpackLocalCurlOutput(`__B64__:${respPayload}\n__HTTP_STATUS__:200\n`, 'openai_responses');
+  assert.equal(unpackedResp.ok, true);
+  if (unpackedResp.ok) assert.equal(unpackedResp.text, '["x","y"]');
 });
 
 test('Codex PR #530 P1-1: generated POSIX command executes cleanly under BOTH zsh and bash without read-only status error', () => {

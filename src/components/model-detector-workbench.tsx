@@ -365,6 +365,7 @@ export function ModelDetectorWorkbench() {
                 className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
               >
                 <option value="openai_chat">OpenAI Chat Completions</option>
+                <option value="openai_responses">OpenAI Responses API</option>
                 <option value="anthropic_messages">Anthropic Messages</option>
                 <option value="gemini_generate">Gemini GenerateContent</option>
               </select>
