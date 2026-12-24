@@ -431,8 +431,8 @@ test('Codex PR #534 R2 P1-2: simultaneous peak and off_peak qualifying groups em
   const peakPlan = agenticPlans.find((p) => p.verifiedCondition?.peakStatus === 'peak')!;
   const offPeakPlan = agenticPlans.find((p) => p.verifiedCondition?.peakStatus === 'off_peak')!;
   assert.ok(peakPlan && offPeakPlan);
-  assert.equal(peakPlan.verifiedCondition?.label, 'peak');
-  assert.equal(offPeakPlan.verifiedCondition?.label, 'off_peak');
+  assert.equal(peakPlan.verifiedCondition?.label, 'peak · 100% in');
+  assert.equal(offPeakPlan.verifiedCondition?.label, 'off_peak · 100% in');
 
   const api10c: PaygChannelInput = {
     providerSlug: 'api-10c',
@@ -460,4 +460,45 @@ test('Codex PR #534 R2 P1-2: simultaneous peak and off_peak qualifying groups em
 
   assert.equal(peakBudget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, false);
   assert.equal(offPeakBudget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, true);
+});
+
+test('Codex PR #534 R3 P1: ">128k" vs "≤128k" context tiers produce distinct planSlugs; pure-input vs pure-output produce distinct labels', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const claudeModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  // Case 1: ">128k" vs "≤128k" (both would collapse to "128k" under lossy slugify)
+  const ctxBatches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'gt-5h-1', windowKind: '5h', independentRunId: 'g1', servedModel: claudeModel, inputTokens: 1_000_000, conditions: { scenarioId: 'agentic', contextTier: '>128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'gt-5h-2', windowKind: '5h', independentRunId: 'g2', servedModel: claudeModel, inputTokens: 1_000_000, conditions: { scenarioId: 'agentic', contextTier: '>128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'gt-wk-1', windowKind: 'weekly', independentRunId: 'g3', servedModel: claudeModel, inputTokens: 4_000_000, conditions: { scenarioId: 'agentic', contextTier: '>128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'gt-wk-2', windowKind: 'weekly', independentRunId: 'g4', servedModel: claudeModel, inputTokens: 4_000_000, conditions: { scenarioId: 'agentic', contextTier: '>128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'le-5h-1', windowKind: '5h', independentRunId: 'l1', servedModel: claudeModel, inputTokens: 10_000_000, conditions: { scenarioId: 'agentic', contextTier: '≤128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'le-5h-2', windowKind: '5h', independentRunId: 'l2', servedModel: claudeModel, inputTokens: 10_000_000, conditions: { scenarioId: 'agentic', contextTier: '≤128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'le-wk-1', windowKind: 'weekly', independentRunId: 'l3', servedModel: claudeModel, inputTokens: 40_000_000, conditions: { scenarioId: 'agentic', contextTier: '≤128k', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'le-wk-2', windowKind: 'weekly', independentRunId: 'l4', servedModel: claudeModel, inputTokens: 40_000_000, conditions: { scenarioId: 'agentic', contextTier: '≤128k', isolatedFromPool: true } }),
+  ];
+  const ctxBuilt = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, ctxBatches);
+  const ctxPlans = ctxBuilt.filter((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic');
+  assert.equal(ctxPlans.length, 2);
+  assert.notEqual(ctxPlans[0].planSlug, ctxPlans[1].planSlug, '">128k" and "≤128k" must have distinct planSlugs');
+  assert.notEqual(ctxPlans[0].verifiedCondition?.label, ctxPlans[1].verifiedCondition?.label);
+
+  // Case 2: Pure input vs pure output under identical default contextTier/peakStatus -> distinct planSlugs AND distinct labels
+  const mixBatches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'in-5h-1', windowKind: '5h', independentRunId: 'i1', servedModel: claudeModel, tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'in-5h-2', windowKind: '5h', independentRunId: 'i2', servedModel: claudeModel, tokensConsumed: { input: 10_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'in-wk-1', windowKind: 'weekly', independentRunId: 'i3', servedModel: claudeModel, tokensConsumed: { input: 40_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'in-wk-2', windowKind: 'weekly', independentRunId: 'i4', servedModel: claudeModel, tokensConsumed: { input: 40_000_000, cacheRead: 0, cacheWrite: 0, output: 0 } }),
+    makeV2Batch({ batchId: 'out-5h-1', windowKind: '5h', independentRunId: 'o1', servedModel: claudeModel, tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 1_000_000 } }),
+    makeV2Batch({ batchId: 'out-5h-2', windowKind: '5h', independentRunId: 'o2', servedModel: claudeModel, tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 1_000_000 } }),
+    makeV2Batch({ batchId: 'out-wk-1', windowKind: 'weekly', independentRunId: 'o3', servedModel: claudeModel, tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 4_000_000 } }),
+    makeV2Batch({ batchId: 'out-wk-2', windowKind: 'weekly', independentRunId: 'o4', servedModel: claudeModel, tokensConsumed: { input: 0, cacheRead: 0, cacheWrite: 0, output: 4_000_000 } }),
+  ];
+  const mixBuilt = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, mixBatches);
+  const mixPlans = mixBuilt.filter((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic');
+  assert.equal(mixPlans.length, 2);
+  assert.notEqual(mixPlans[0].planSlug, mixPlans[1].planSlug);
+  const labels = new Set(mixPlans.map((p) => p.verifiedCondition?.label));
+  assert.ok(labels.has('100% in'), 'pure-input plan must display 100% in');
+  assert.ok(labels.has('100% out'), 'pure-output plan must display 100% out');
 });

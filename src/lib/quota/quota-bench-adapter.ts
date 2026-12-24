@@ -115,15 +115,47 @@ type VerifiedV2ConditionGroup = {
   windows: Partial<Record<WindowKind, VerifiedV2WindowSummary>>;
 };
 
-function formatConditionLabel(contextTier: string, peakStatus: 'peak' | 'off_peak' | 'unknown'): string {
+function formatPctCompact(v: number): string {
+  return `${Number(v.toFixed(2))}%`;
+}
+
+function formatMixSummary(mix: UsageMixV2): string {
   const parts: string[] = [];
-  if (contextTier !== 'default') parts.push(contextTier);
+  if (mix.inputPct > 0) parts.push(`${formatPctCompact(mix.inputPct)} in`);
+  if (mix.cacheReadPct > 0) parts.push(`${formatPctCompact(mix.cacheReadPct)} cr`);
+  if (mix.cacheWritePct > 0) parts.push(`${formatPctCompact(mix.cacheWritePct)} cw`);
+  if (mix.outputPct > 0) parts.push(`${formatPctCompact(mix.outputPct)} out`);
+  return parts.join(' / ');
+}
+
+function formatConditionLabel(
+  contextTierDisplay: string,
+  peakStatus: 'peak' | 'off_peak' | 'unknown',
+  observedMix: UsageMixV2,
+): string {
+  const parts: string[] = [];
+  if (contextTierDisplay !== 'default') parts.push(contextTierDisplay);
   if (peakStatus !== 'unknown') parts.push(peakStatus);
-  return parts.length > 0 ? parts.join(' / ') : 'default';
+  parts.push(formatMixSummary(observedMix));
+  return parts.join(' · ');
 }
 
 function canonicalMixKey(mix: UsageMixV2): string {
   return `${mix.inputPct.toFixed(6)}_${mix.cacheReadPct.toFixed(6)}_${mix.cacheWritePct.toFixed(6)}_${mix.outputPct.toFixed(6)}`;
+}
+
+/** Deterministic 64-bit hex digest (two 32-bit FNV-1a lanes) so distinct strings like ">128k" and "≤128k" never collide. */
+function stableConditionHash(key: string): string {
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < key.length; i++) {
+    const c = key.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + i;
+    h2 = Math.imul(h2, 0x85ebca6b);
+  }
+  return `${(h1 >>> 0).toString(16).padStart(8, '0')}${(h2 >>> 0).toString(16).padStart(8, '0')}`;
 }
 
 /**
@@ -233,7 +265,7 @@ function buildVerifiedV2Index(
             contextTier: bucket.contextTier,
             peakStatus: bucket.peakStatus,
             observedMix: bucket.observedMix,
-            label: formatConditionLabel(bucket.contextTier, bucket.peakStatus),
+            label: formatConditionLabel(bucket.contextTier, bucket.peakStatus, bucket.observedMix),
           },
           windows: winMap,
         });
@@ -353,7 +385,7 @@ export function buildCalculatorSeedPlans(
       outputPlans.push({
         ...seed,
         planSlug: needsExplicitSlugSuffix
-          ? `${seed.planSlug}::${slugify(group.condition.contextTier)}::${slugify(group.condition.peakStatus)}${multipleGroups ? `::${slugify(canonicalMixKey(group.condition.observedMix))}` : ''}`
+          ? `${seed.planSlug}::cond-${stableConditionHash(group.conditionKey)}`
           : seed.planSlug,
         measuredWindowUsd: upgradedUsd,
         measuredWindowNativeTokens: upgradedNativeTokens,
