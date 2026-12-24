@@ -3,8 +3,10 @@
  * Local operator harness for blind evaluation data collection & scoring (PR B2-b).
  * - Shares strict runtime config validation between --dry-run and live runs.
  * - Reads API key ONLY from process.env[config.apiKeyEnv] (never written to output JSONL).
- * - Preserves parsed integer sequences (optional --raw-sequences-out) for offline re-scoring.
- * - Emits validated EvalSampleRecord JSONL directly consumable by `scripts/model-detector-eval.ts`.
+ * - Preserves parsed integer sequences for offline re-scoring.
+ * - NEVER fabricates default OOD abstention EvalSampleRecords without a real scorer:
+ *   CLI live mode collects raw sequences only (--raw-sequences-out); emitting EvalSampleRecord
+ *   requires calling `collectAndScoreTargets` with an explicit real DualEngineScorerFn.
  */
 import fs from 'node:fs';
 import {
@@ -45,6 +47,11 @@ export type RawSequenceRecord = {
   stratum: { model: string; protocol: string; client: string };
   cohort: EvalCohort;
   integerSequences: number[][];
+  validRounds: number;
+  networkErrors: number;
+  invalidReplies: number;
+  tokensUsed: { input: number; output: number };
+  estimatedCostUsd: number | null;
   collectedAt: string;
 };
 
@@ -87,13 +94,17 @@ export function validateBlindCollectConfig(raw: unknown): BlindCollectTarget[] {
   return raw.map((item, idx) => {
     const label = `config[${idx}]`;
     if (!isRecord(item)) throw new TypeError(`${label}: expected object`);
-    if (typeof item.targetId !== 'string' || !item.targetId.trim()) {
+    if (typeof item.targetId !== 'string') {
       throw new TypeError(`${label}.targetId must be a non-empty string`);
     }
-    if (seenTargets.has(item.targetId)) {
-      throw new RangeError(`${label}.targetId "${item.targetId}" is duplicated`);
+    const targetId = item.targetId.trim();
+    if (!targetId) {
+      throw new TypeError(`${label}.targetId must be a non-empty string`);
     }
-    seenTargets.add(item.targetId);
+    if (seenTargets.has(targetId)) {
+      throw new RangeError(`${label}.targetId "${targetId}" is duplicated`);
+    }
+    seenTargets.add(targetId);
 
     if (typeof item.protocol !== 'string' || !VALID_PROTOCOLS.has(item.protocol as DetectorProtocol)) {
       throw new RangeError(`${label}.protocol invalid`);
@@ -120,14 +131,21 @@ export function validateBlindCollectConfig(raw: unknown): BlindCollectTarget[] {
       throw new RangeError(`${label}.samples must be a positive integer`);
     }
 
-    const inputPricePerMTok = item.inputPricePerMTok === undefined ? 0 : Number(item.inputPricePerMTok);
-    const outputPricePerMTok = item.outputPricePerMTok === undefined ? 0 : Number(item.outputPricePerMTok);
-    if (!Number.isFinite(inputPricePerMTok) || inputPricePerMTok < 0 || !Number.isFinite(outputPricePerMTok) || outputPricePerMTok < 0) {
-      throw new RangeError(`${label}: token prices must be finite nonnegative numbers`);
+    let inputPricePerMTok: number | undefined;
+    let outputPricePerMTok: number | undefined;
+    if (item.inputPricePerMTok !== undefined) {
+      const n = Number(item.inputPricePerMTok);
+      if (!Number.isFinite(n) || n < 0) throw new RangeError(`${label}.inputPricePerMTok must be finite nonnegative`);
+      inputPricePerMTok = n;
+    }
+    if (item.outputPricePerMTok !== undefined) {
+      const n = Number(item.outputPricePerMTok);
+      if (!Number.isFinite(n) || n < 0) throw new RangeError(`${label}.outputPricePerMTok must be finite nonnegative`);
+      outputPricePerMTok = n;
     }
 
     return {
-      targetId: item.targetId.trim(),
+      targetId,
       protocol: item.protocol as DetectorProtocol,
       endpoint: item.endpoint.trim(),
       apiKeyEnv: item.apiKeyEnv,
@@ -136,40 +154,18 @@ export function validateBlindCollectConfig(raw: unknown): BlindCollectTarget[] {
       stratumClient: item.stratumClient.trim(),
       roundsPerSample: item.roundsPerSample,
       samples: item.samples,
-      inputPricePerMTok,
-      outputPricePerMTok,
+      ...(inputPricePerMTok !== undefined ? { inputPricePerMTok } : {}),
+      ...(outputPricePerMTok !== undefined ? { outputPricePerMTok } : {}),
     };
   });
 }
 
-/**
- * Default conservative fail-closed scorer when no external reference-bank scorer is injected:
- * - For claimed_unindexed: reports unindexed_model (intercept check).
- * - For all indexed cohorts: abstains ('inconclusive' + 'model_abstention'), never fabricating match/mismatch.
- */
-export const defaultConservativeScorer: DualEngineScorerFn = ({ target, validRounds }) => {
-  const indexedModels = target.cohort === 'claimed_unindexed' ? new Set<string>() : new Set<string>([target.claimedModel]);
-  const abstained = (engine: 'dubias' | 'modeltrace'): SingleEngineDecision => ({
-    engine,
-    status: validRounds < DUBIAS_PROTOCOL.requiredValidRounds ? 'insufficient_replies' : 'abstained',
-    validRoundCount: validRounds,
-    topCandidates: [],
-    attributedModel: null,
-    reason: 'no reference-bank scorer injected (fail-closed abstention)',
-  });
-  return { indexedModels, dubias: abstained('dubias'), modeltrace: abstained('modeltrace') };
-};
-
-export async function collectAndScoreTargets(params: {
+export async function collectRawSequences(params: {
   targets: readonly BlindCollectTarget[];
   env: Record<string, string | undefined>;
   fetcher?: typeof fetch;
-  scorer?: DualEngineScorerFn;
-}): Promise<{ evalRecords: EvalSampleRecord[]; rawSequences: RawSequenceRecord[] }> {
-  const scorer = params.scorer ?? defaultConservativeScorer;
-  const evalRecords: EvalSampleRecord[] = [];
+}): Promise<RawSequenceRecord[]> {
   const rawSequences: RawSequenceRecord[] = [];
-
   for (const target of params.targets) {
     const apiKey = params.env[target.apiKeyEnv];
     if (!apiKey) {
@@ -208,67 +204,103 @@ export async function collectAndScoreTargets(params: {
         else invalidReplies += 1;
       }
 
+      const hasPrices = target.inputPricePerMTok !== undefined && target.outputPricePerMTok !== undefined;
+      const estimatedCostUsd = hasPrices
+        ? (estInputTokens * target.inputPricePerMTok! + estOutputTokens * target.outputPricePerMTok!) / 1e6
+        : null;
+
       rawSequences.push({
         sampleId,
         stratum: { model: target.claimedModel, protocol: target.protocol, client: target.stratumClient },
         cohort: target.cohort,
         integerSequences,
-        collectedAt: new Date().toISOString(),
-      });
-
-      const estimatedCostUsd =
-        (estInputTokens * (target.inputPricePerMTok ?? 0) + estOutputTokens * (target.outputPricePerMTok ?? 0)) / 1e6;
-
-      let verdict: EvalSampleRecord['verdict'];
-      let failureKind: EvalSampleRecord['failureKind'];
-
-      if (validRounds < DUBIAS_PROTOCOL.requiredValidRounds) {
-        verdict = null;
-        failureKind = networkErrors > 0 && invalidReplies === 0 ? 'network_error' : 'invalid_reply';
-      } else {
-        const scored = scorer({ target, integerSequences, validRounds });
-        const combined = combineDualEngineDecisions({
-          claimedModel: target.claimedModel,
-          indexedModels: scored.indexedModels,
-          dubias: scored.dubias,
-          modeltrace: scored.modeltrace,
-        });
-        verdict = combined.verdict;
-        failureKind = combined.verdict === 'inconclusive' ? 'model_abstention' : 'none';
-      }
-
-      evalRecords.push(validateEvalSampleRecord({
-        sampleId,
-        stratum: { model: target.claimedModel, protocol: target.protocol, client: target.stratumClient },
-        cohort: target.cohort,
-        verdict,
-        failureKind,
+        validRounds,
+        networkErrors,
+        invalidReplies,
         tokensUsed: { input: estInputTokens, output: estOutputTokens },
         estimatedCostUsd,
-      }, sampleId));
+        collectedAt: new Date().toISOString(),
+      });
     }
   }
+  return rawSequences;
+}
+
+/**
+ * Collects raw integer sequences AND scores them with a mandatory real DualEngineScorerFn
+ * to emit validated EvalSampleRecord entries for `scripts/model-detector-eval.ts`.
+ * No default/stub abstention scorer is allowed so OOD rejection can never be forged.
+ */
+export async function collectAndScoreTargets(params: {
+  targets: readonly BlindCollectTarget[];
+  env: Record<string, string | undefined>;
+  scorer: DualEngineScorerFn;
+  fetcher?: typeof fetch;
+}): Promise<{ evalRecords: EvalSampleRecord[]; rawSequences: RawSequenceRecord[] }> {
+  if (typeof params.scorer !== 'function') {
+    throw new TypeError('collectAndScoreTargets requires an explicit real DualEngineScorerFn');
+  }
+  const rawSequences = await collectRawSequences({
+    targets: params.targets,
+    env: params.env,
+    fetcher: params.fetcher,
+  });
+
+  const targetByPrefix = new Map(params.targets.map((t) => [t.targetId, t]));
+  const evalRecords: EvalSampleRecord[] = rawSequences.map((raw) => {
+    const targetId = raw.sampleId.replace(/-\d+$/, '');
+    const target = targetByPrefix.get(targetId)!;
+    let verdict: EvalSampleRecord['verdict'];
+    let failureKind: EvalSampleRecord['failureKind'];
+
+    if (raw.validRounds < DUBIAS_PROTOCOL.requiredValidRounds) {
+      verdict = null;
+      failureKind = raw.networkErrors > 0 && raw.invalidReplies === 0 ? 'network_error' : 'invalid_reply';
+    } else {
+      const scored = params.scorer({
+        target,
+        integerSequences: raw.integerSequences,
+        validRounds: raw.validRounds,
+      });
+      const combined = combineDualEngineDecisions({
+        claimedModel: target.claimedModel,
+        indexedModels: scored.indexedModels,
+        dubias: scored.dubias,
+        modeltrace: scored.modeltrace,
+      });
+      verdict = combined.verdict;
+      failureKind = combined.verdict === 'inconclusive' ? 'model_abstention' : 'none';
+    }
+
+    return validateEvalSampleRecord({
+      sampleId: raw.sampleId,
+      stratum: raw.stratum,
+      cohort: raw.cohort,
+      verdict,
+      failureKind,
+      tokensUsed: raw.tokensUsed,
+      estimatedCostUsd: raw.estimatedCostUsd,
+    }, raw.sampleId);
+  });
 
   return { evalRecords, rawSequences };
 }
 
 function parseArgs(argv: string[]) {
   let configPath = '';
-  let outPath = '';
   let rawSeqPath = '';
   let dryRun = false;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--config' && argv[i + 1]) configPath = argv[++i];
-    else if (argv[i] === '--out' && argv[i + 1]) outPath = argv[++i];
     else if (argv[i] === '--raw-sequences-out' && argv[i + 1]) rawSeqPath = argv[++i];
     else if (argv[i] === '--dry-run') dryRun = true;
   }
   if (!configPath) throw new Error('Missing required --config <targets.json>');
-  return { configPath, outPath, rawSeqPath, dryRun };
+  return { configPath, rawSeqPath, dryRun };
 }
 
 async function main() {
-  const { configPath, outPath, rawSeqPath, dryRun } = parseArgs(process.argv.slice(2));
+  const { configPath, rawSeqPath, dryRun } = parseArgs(process.argv.slice(2));
   const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as unknown;
   const targets = validateBlindCollectConfig(raw);
 
@@ -292,14 +324,13 @@ async function main() {
     return;
   }
 
-  if (!outPath) throw new Error('Missing required --out <eval-records.jsonl> when not in --dry-run');
-
-  const { evalRecords, rawSequences } = await collectAndScoreTargets({ targets, env: process.env });
-  fs.writeFileSync(outPath, `${evalRecords.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
-  if (rawSeqPath) {
-    fs.writeFileSync(rawSeqPath, `${rawSequences.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+  if (!rawSeqPath) {
+    throw new Error('Missing required --raw-sequences-out <raw-sequences.jsonl> (scoring requires an explicit DualEngineScorerFn)');
   }
-  console.log(`Wrote ${evalRecords.length} validated EvalSampleRecord(s) to ${outPath}`);
+
+  const rawSequences = await collectRawSequences({ targets, env: process.env });
+  fs.writeFileSync(rawSeqPath, `${rawSequences.map((r) => JSON.stringify(r)).join('\n')}\n`, 'utf8');
+  console.log(`Wrote ${rawSequences.length} raw sequence record(s) to ${rawSeqPath}`);
 }
 
 if (require.main === module) {

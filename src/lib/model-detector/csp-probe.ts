@@ -234,6 +234,9 @@ export function verifyCsp7Response(
   if (options?.finishReason === 'length' || options?.finishReason === 'max_tokens') {
     return { status: 'truncated', parsedOrder: null, violatedConstraintIndices: [], detail: `truncated (${options.finishReason})` };
   }
+  if (options?.finishReason && options.finishReason.startsWith('incomplete:')) {
+    return { status: 'upstream_error', parsedOrder: null, violatedConstraintIndices: [], detail: `non-token incomplete stop (${options.finishReason})` };
+  }
 
   const cleaned = stripThinkTags(rawText);
   if (cleaned.length === 0) {
