@@ -486,6 +486,23 @@ export function QuotaBudgetCalculator({
           </div>
         )}
       </div>
+
+      {/* Native <a> intentionally triggers full document navigation into the GA-free isolated /model-detector root. */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-2.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400">
+        <span>
+          {zh
+            ? '当前计算器仅按您手填的单价 P 试算（不会自动关联检测结果）；可另用零 Relay 检测器自测 API 的 CSP-7 推理与响应质量（模型身份定性暂未开放）。'
+            : 'This calculator uses only your manually entered rate P (detection results are not automatically applied); you can separately test API CSP-7 reasoning & response quality in the zero-relay detector (identity verdicts are not yet enabled).'}
+        </span>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Intentional full document load into GA-free /model-detector root */}
+        <a
+          href="/model-detector"
+          className="shrink-0 font-medium text-blue-600 hover:underline dark:text-blue-400"
+          data-testid="calculator-model-detector-link"
+        >
+          {zh ? '检测 API 响应能力 →' : 'Test API response capability →'}
+        </a>
+      </div>
     </section>
   );
 }
