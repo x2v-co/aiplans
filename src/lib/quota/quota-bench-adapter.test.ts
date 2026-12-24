@@ -40,6 +40,32 @@ test('repository plan-windows.json marks fully measured plans complete, keeps un
   for (const p of byName('Google AI Ultra (5x)')) {
     assert.equal(p.sharedPoolId, 'google-ai-ultra-5x-gemini-pool');
   }
+
+  // Codex PR #531 P1: legacy single-account plans MUST NOT be eligible for deterministic "guaranteed" claims
+  for (const p of plans) {
+    assert.equal(p.evidenceQuality, 'legacy_single_account_conditional');
+  }
+});
+
+test('Codex PR #531 P2: unregistered claude-pro-plus MUST NOT inherit claude-pro windows via prefix match', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const fakePlus: LeaderRow = {
+    id: 'claude-pro-plus-week',
+    plan: 'Claude Pro Plus',
+    model: 'claude-opus-5-5',
+    window: 'week',
+    mix: 'agentic',
+    feeUsdMonthly: 40,
+    usd: { low: 400, mid: 450, high: 500 },
+    rough: false,
+    tierVerified: true,
+    date: '2026-12-24',
+    confidence: 'low',
+    anchor: '/test',
+  };
+  const built = buildCalculatorSeedPlans([fakePlus], bundle.planWindows, bundle.sharedPools);
+  assert.equal(built.length, 1);
+  assert.deepEqual(built[0].knownActiveWindows, []);
 });
 
 test('Codex PR #529 P1-1: empty plan-windows.json forces all plans to partial coverage (never complete)', () => {
