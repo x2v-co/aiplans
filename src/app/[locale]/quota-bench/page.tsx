@@ -7,12 +7,13 @@ import { claudeProQuotaFaq } from '@/lib/claude-pro-opus55';
 import { googleAiUltraQuotaFaq } from '@/lib/google-ai-ultra-5x';
 import { GuideDates } from '@/components/guide-summary-card';
 import { QuotaLeaderboard } from '@/components/quota-leaderboard';
-import { QuotaBudgetCalculator, type CalculatorSeedPlan } from '@/components/quota-budget-calculator';
+import { QuotaBudgetCalculator } from '@/components/quota-budget-calculator';
 import { FeaturedSubscriptionPairs } from '@/components/featured-subscription-pairs';
 import { getCachedWhitelistPlanPairs } from '@/lib/compare-plan-pairs-cache';
 import { QUOTA_BENCH_SPOKES } from '@/lib/quota-bench-spokes';
 import { QUOTA_LEADER_ROWS, QUOTA_LEADERBOARD_PUBLISHED_AT, QUOTA_LEADERBOARD_UPDATED_AT } from '@/lib/quota-leaderboard';
-import type { PaygChannelInput } from '@/lib/quota/calculator';
+import { loadQuotaLedgerBundle } from '@/lib/quota/ledger';
+import { buildCalculatorSeedPlans } from '@/lib/quota/quota-bench-adapter';
 
 export const revalidate = 300;
 
@@ -68,42 +69,10 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
       { href: '#pairs', label: 'Plan Comparisons' },
     ];
 
-  // Assemble per-plan measured window ranges from existing verified QUOTA_LEADER_ROWS (no invented numbers).
-  const planMap = new Map<string, CalculatorSeedPlan>();
-  for (const row of QUOTA_LEADER_ROWS) {
-    if (!row.tierVerified || row.feeUsdMonthly === null) continue;
-    const key = `${row.plan}::${row.model}`;
-    const existing = planMap.get(key) ?? {
-      planSlug: row.id.replace(/-(5h|week|month)(?:-|$)/, '-'),
-      planName: row.plan,
-      providerName: row.plan.split(' ')[0] ?? row.plan,
-      servedModel: row.model,
-      scenarioId: row.mix,
-      monthlyFeeUsd: row.feeUsdMonthly,
-      allowOverageApi: true,
-      knownActiveWindows: [],
-      measuredWindowUsd: {},
-    };
-    const wKey = row.window === 'week' ? 'weekly' : row.window === 'month' ? 'monthly' : '5h';
-    if (!row.derivedFromWeek) {
-      existing.measuredWindowUsd[wKey] = { low: row.usd.low, high: row.usd.high };
-      if (!existing.knownActiveWindows.includes(wKey)) {
-        existing.knownActiveWindows.push(wKey);
-      }
-    }
-    planMap.set(key, existing);
-  }
-  const calculatorPlans = Array.from(planMap.values()).filter((p) => Object.keys(p.measuredWindowUsd).length > 0);
-  const referenceChannels: PaygChannelInput[] = [
-    {
-      providerSlug: 'reference-official-list',
-      providerName: zh ? '公开标价参考基线 ($3/$0.3/$3.75/$15)' : 'Official list-price reference ($3/$0.3/$3.75/$15)',
-      modelSlug: 'reference',
-      prices: { input: 3, cacheRead: 0.3, cacheWrite: 3.75, cacheWriteBasis: '5m_ttl', output: 15 },
-      verifiedAt: QUOTA_LEADERBOARD_UPDATED_AT,
-      sourceUrl: 'https://aiplans.dev/en/api-pricing',
-    },
-  ];
+  // Assemble per-(plan, model, scenario) entries using independent plan-windows.json registry
+  // (never derives knownActiveWindows from measured rows; never shares hardcoded prices across models).
+  const ledgerBundle = loadQuotaLedgerBundle();
+  const calculatorPlans = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, ledgerBundle.planWindows);
 
   return (
     <>
@@ -148,7 +117,6 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
         <QuotaBudgetCalculator
           locale={locale}
           seedPlans={calculatorPlans}
-          referenceChannels={referenceChannels}
         />
 
         <section id="reports" className="mt-10 scroll-mt-20">
