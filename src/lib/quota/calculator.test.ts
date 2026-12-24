@@ -67,6 +67,7 @@ test('Codex A3 counterexample: $200 plan with 500M cap at 20M actual usage costs
     scenarioId: 'coding',
     monthlyFeeUsd: 200,
     allowOverageApi: true,
+    evidenceQuality: 'v2_multi_batch_verified',
     effectiveCap: completeCap(500e6, 500e6),
   };
 
@@ -95,6 +96,7 @@ test('overage formula F + max(0, T - C) * P / 1e6 computes both ends of interval
     scenarioId: 'coding',
     monthlyFeeUsd: 20,
     allowOverageApi: true,
+    evidenceQuality: 'v2_multi_batch_verified',
     effectiveCap: completeCap(30e6, 50e6),
   };
 
@@ -163,7 +165,9 @@ test('missing cacheWrite channel exits lowest-price ranking when cacheWritePct >
 test('handles T = 0 without dividing by zero and folds over-budget plans in budget view', () => {
   const plan50: PlanCapacityInput = {
     planSlug: 'p50', planName: 'Plan $50', providerName: 'V', servedModel: 'm',
-    scenarioId: 'c', monthlyFeeUsd: 50, allowOverageApi: false, effectiveCap: completeCap(100e6, 120e6),
+    scenarioId: 'c', monthlyFeeUsd: 50, allowOverageApi: false,
+    evidenceQuality: 'v2_multi_batch_verified',
+    effectiveCap: completeCap(100e6, 120e6),
   };
   const plan200: PlanCapacityInput = {
     ...plan50, planSlug: 'p200', planName: 'Plan $200', monthlyFeeUsd: 200,
@@ -189,4 +193,36 @@ test('handles T = 0 without dividing by zero and folds over-budget plans in budg
   assert.equal(budget.withinBudgetCompletePlans[0].usableTokens.low, 110e6); // 100M + $10/$1 = 110M
   assert.equal(budget.overBudgetPlans.length, 1);
   assert.equal(budget.overBudgetPlans[0].plan.planSlug, 'p200');
+});
+
+test('Codex #531 R2 P2: omitted evidenceQuality fails closed to conditional (excluded from deterministic recommendation)', () => {
+  const unlabelledPlan: PlanCapacityInput = {
+    planSlug: 'unlabelled',
+    planName: 'Unlabelled Plan',
+    providerName: 'Vendor',
+    servedModel: 'model-x',
+    scenarioId: 'coding',
+    monthlyFeeUsd: 20,
+    allowOverageApi: true,
+    effectiveCap: completeCap(100e6, 120e6),
+  };
+
+  const usage = evaluateByTargetUsage({
+    targetMonthlyTokens: 50e6,
+    plans: [unlabelledPlan],
+    channels: [paidChannel],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+  });
+  assert.equal(usage.recommendedPlans.length, 0);
+  assert.equal(usage.unverifiedOrExcludedPlans.length, 1);
+  assert.equal(usage.unverifiedOrExcludedPlans[0].eligibleForDeterministicRecommendation, false);
+
+  const budget = evaluateByBudget({
+    monthlyBudgetUsd: 50,
+    spendRemainderOnApi: true,
+    plans: [unlabelledPlan],
+    channels: [paidChannel],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+  });
+  assert.equal(budget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, false);
 });

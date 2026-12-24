@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QUOTA_LEADER_ROWS, type LeaderRow } from '../quota-leaderboard';
 import { effectiveMonthlyCapV2, STANDARD_SCHEDULES } from './engine';
-import { loadQuotaLedgerBundle } from './ledger';
+import { loadQuotaLedgerBundle, type LedgerBatchRecord } from './ledger';
 import { buildCalculatorSeedPlans } from './quota-bench-adapter';
 
 test('repository plan-windows.json marks fully measured plans complete, keeps unlisted plans partial, and attaches shared pools', () => {
@@ -126,4 +126,124 @@ test('same (plan, model, scenarioId, window) rows merge conservatively without o
   const rev = buildCalculatorSeedPlans([rowB, rowA], {});
   assert.deepEqual(fwd, rev);
   assert.deepEqual(fwd[0].measuredWindowUsd.weekly, { low: 90, high: 150 });
+});
+
+function makeV2Batch(overrides: Partial<LedgerBatchRecord> & {
+  batchId: string;
+  windowKind: '5h' | 'daily' | 'weekly' | 'monthly';
+  independentRunId: string;
+  afterPct?: number;
+  inputTokens?: number;
+}): LedgerBatchRecord {
+  const after = overrides.afterPct ?? 50;
+  const inputTokens = overrides.inputTokens ?? 20_000_000;
+  return {
+    schemaVersion: 2,
+    batchId: overrides.batchId,
+    planSlug: overrides.planSlug ?? 'claude-pro',
+    servedModel: overrides.servedModel ?? 'Claude Opus 5.5',
+    windowKind: overrides.windowKind,
+    scenarioId: overrides.scenarioId ?? 'agentic',
+    measuredAt: '2026-12-24T12:00:00Z',
+    independentRunId: overrides.independentRunId,
+    meter: overrides.meter ?? {
+      before: 0,
+      after,
+      step: 1,
+      quantization: 'round',
+      beforeIsExactZero: true,
+    },
+    censoring: overrides.censoring ?? {
+      capStatus: 'confirmed_not_capped',
+      ledgerComplete: true,
+    },
+    tokensConsumed: overrides.tokensConsumed ?? {
+      input: inputTokens,
+      cacheRead: 0,
+      cacheWrite: 0,
+      output: 0,
+    },
+    officialPriceSnapshot: overrides.officialPriceSnapshot ?? {
+      input: 5, // $5/MTok => 20M = $100 consumed
+      cacheRead: 0.5,
+      cacheWrite: 6.25,
+      cacheWriteBasis: '5m_ttl',
+      output: 25,
+      verifiedAt: '2026-12-24',
+      sourceUrl: 'https://anthropic.com/pricing',
+    },
+    conditions: overrides.conditions ?? {
+      scenarioId: overrides.scenarioId ?? 'agentic',
+      isolatedFromPool: true,
+    },
+    evidenceUrls: ['https://example.com/evidence'],
+  };
+}
+
+test('PR A4: upgrades plan to v2_multi_batch_verified ONLY when every known active window has >=2 independent non-coarse finite v2 batches', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const targetModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  // 2 independent 5h batches + 2 independent weekly batches (Claude Pro knownActiveWindows = ['5h', 'weekly'])
+  const fullV2Batches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'b-5h-1', windowKind: '5h', independentRunId: 'run-5h-1', servedModel: targetModel, afterPct: 50, inputTokens: 10_000_000 }),
+    makeV2Batch({ batchId: 'b-5h-2', windowKind: '5h', independentRunId: 'run-5h-2', servedModel: targetModel, afterPct: 50, inputTokens: 10_000_000 }),
+    makeV2Batch({ batchId: 'b-wk-1', windowKind: 'weekly', independentRunId: 'run-wk-1', servedModel: targetModel, afterPct: 50, inputTokens: 40_000_000 }),
+    makeV2Batch({ batchId: 'b-wk-2', windowKind: 'weekly', independentRunId: 'run-wk-2', servedModel: targetModel, afterPct: 50, inputTokens: 40_000_000 }),
+  ];
+
+  const upgraded = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, fullV2Batches);
+  const upgradedRev = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, [...fullV2Batches].reverse());
+  assert.deepEqual(upgraded, upgradedRev);
+
+  const claudeAgentic = upgraded.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!;
+  const claudeOutput = upgraded.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'output')!;
+  assert.equal(claudeAgentic.evidenceQuality, 'v2_multi_batch_verified');
+  assert.equal(claudeAgentic.hasRoughWindow, false);
+  assert.equal(claudeAgentic.v2VerifiedBatchCount, 4);
+  // 10M * $5/M = $50 at 50% (+/-0.5%) -> ~$99.01..$101.01 for 5h
+  assert.ok(claudeAgentic.measuredWindowUsd['5h']!.low > 98 && claudeAgentic.measuredWindowUsd['5h']!.high < 102);
+  // Unrelated scenario (output) MUST stay legacy conditional
+  assert.equal(claudeOutput.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Guard 1: missing weekly window -> stays legacy conditional
+  const only5h = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, fullV2Batches.slice(0, 2));
+  assert.equal(only5h.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Guard 2: duplicate independentRunId on weekly (only 1 distinct run) -> stays legacy conditional
+  const dupRun = [
+    fullV2Batches[0],
+    fullV2Batches[1],
+    fullV2Batches[2],
+    { ...fullV2Batches[3], independentRunId: 'run-wk-1' },
+  ];
+  const withDup = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, dupRun);
+  assert.equal(withDup.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Guard 3: censored or coarse batch on weekly -> stays legacy conditional
+  const withCensored = [
+    fullV2Batches[0],
+    fullV2Batches[1],
+    fullV2Batches[2],
+    makeV2Batch({
+      batchId: 'b-wk-censored',
+      windowKind: 'weekly',
+      independentRunId: 'run-wk-c',
+      servedModel: targetModel,
+      afterPct: 100,
+      censoring: { capStatus: 'unknown_at_cap', ledgerComplete: true },
+    }),
+  ];
+  const resCensored = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, withCensored);
+  assert.equal(resCensored.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Guard 4: intra-scenario variance warning (disjoint high-precision batches on same window) -> stays legacy conditional
+  const disjointBatches = [
+    fullV2Batches[0],
+    fullV2Batches[1],
+    fullV2Batches[2],
+    makeV2Batch({ batchId: 'b-wk-disjoint', windowKind: 'weekly', independentRunId: 'run-wk-d', servedModel: targetModel, afterPct: 50, inputTokens: 80_000_000 }),
+  ];
+  const resDisjoint = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, disjointBatches);
+  assert.equal(resDisjoint.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
 });
