@@ -68,6 +68,30 @@ test('local curl command uses macOS-safe base64, no -L redirect, env var API key
   const unpackedResp = unpackLocalCurlOutput(`__B64__:${respPayload}\n__HTTP_STATUS__:200\n`, 'openai_responses');
   assert.equal(unpackedResp.ok, true);
   if (unpackedResp.ok) assert.equal(unpackedResp.text, '["x","y"]');
+
+  // Codex PR #532 P2-2: Responses API incomplete_details.reason handling (including 0 visible output on max_output_tokens)
+  const emptyMaxTok = Buffer.from(JSON.stringify({
+    status: 'incomplete',
+    incomplete_details: { reason: 'max_output_tokens' },
+    output: [],
+  })).toString('base64');
+  const unpackedEmpty = unpackLocalCurlOutput(`__B64__:${emptyMaxTok}\n__HTTP_STATUS__:200\n`, 'openai_responses');
+  assert.equal(unpackedEmpty.ok, true);
+  if (unpackedEmpty.ok) {
+    assert.equal(unpackedEmpty.text, '');
+    assert.equal(unpackedEmpty.finishReason, 'max_tokens');
+  }
+
+  const contentFilter = Buffer.from(JSON.stringify({
+    status: 'incomplete',
+    incomplete_details: { reason: 'content_filter' },
+    output_text: 'partial',
+  })).toString('base64');
+  const unpackedFilter = unpackLocalCurlOutput(`__B64__:${contentFilter}\n__HTTP_STATUS__:200\n`, 'openai_responses');
+  assert.equal(unpackedFilter.ok, true);
+  if (unpackedFilter.ok) {
+    assert.equal(unpackedFilter.finishReason, 'incomplete:content_filter');
+  }
 });
 
 test('Codex PR #530 P1-1: generated POSIX command executes cleanly under BOTH zsh and bash without read-only status error', () => {

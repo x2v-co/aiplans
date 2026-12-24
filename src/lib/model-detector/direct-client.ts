@@ -190,13 +190,29 @@ export function extractTextFromProviderJson(protocol: DetectorProtocol, payload:
   }
 
   if (protocol === 'openai_responses') {
+    const status = typeof obj.status === 'string' ? obj.status : undefined;
+    const incompleteDetails = obj.incomplete_details && typeof obj.incomplete_details === 'object'
+      ? (obj.incomplete_details as Record<string, unknown>)
+      : null;
+    const incompleteReason = typeof incompleteDetails?.reason === 'string' ? incompleteDetails.reason : undefined;
+    const finishReason = status === 'incomplete'
+      ? (incompleteReason === 'max_output_tokens'
+        ? 'max_tokens'
+        : incompleteReason
+          ? `incomplete:${incompleteReason}`
+          : 'incomplete')
+      : undefined;
+
     // OpenAI Responses API exposes top-level output_text or output[].content[].text
     if (typeof obj.output_text === 'string') {
-      const incomplete = typeof obj.status === 'string' && obj.status === 'incomplete' ? 'max_tokens' : undefined;
-      return { text: obj.output_text, finishReason: incomplete };
+      return { text: obj.output_text, finishReason };
     }
     const output = obj.output;
-    if (!Array.isArray(output)) return null;
+    if (!Array.isArray(output)) {
+      // Reasoning models may exhaust max_output_tokens before emitting any visible output text.
+      if (status === 'incomplete') return { text: '', finishReason };
+      return null;
+    }
     const chunks: string[] = [];
     for (const item of output) {
       if (!item || typeof item !== 'object') continue;
@@ -208,9 +224,11 @@ export function extractTextFromProviderJson(protocol: DetectorProtocol, payload:
         }
       }
     }
-    if (chunks.length === 0) return null;
-    const incomplete = typeof obj.status === 'string' && obj.status === 'incomplete' ? 'max_tokens' : undefined;
-    return { text: chunks.join('\n'), finishReason: incomplete };
+    if (chunks.length === 0) {
+      if (status === 'incomplete') return { text: '', finishReason };
+      return null;
+    }
+    return { text: chunks.join('\n'), finishReason };
   }
 
   const choices = obj.choices;
