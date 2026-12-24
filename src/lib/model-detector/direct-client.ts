@@ -189,6 +189,7 @@ export async function executeDirectProbe(params: {
   model: string;
   prompt: string;
   currentOrigin?: string;
+  signal?: AbortSignal;
   fetcher?: typeof fetch;
 }): Promise<DirectCallResult> {
   const spec = buildDirectRequestSpec(params);
@@ -201,6 +202,7 @@ export async function executeDirectProbe(params: {
       credentials: 'omit',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
+      signal: params.signal,
       headers: spec.headers,
       body: spec.body,
     });

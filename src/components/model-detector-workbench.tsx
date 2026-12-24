@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   generateCsp7Probe,
   verifyCsp7Response,
@@ -82,7 +82,25 @@ export function ModelDetectorWorkbench() {
   const [directError, setDirectError] = useState<string | null>(null);
   const [frozenRun, setFrozenRun] = useState<FrozenRunSnapshot | null>(null);
 
+  // Monotonic execution sequence + AbortController prevent late direct responses
+  // from overwriting newer runs or stale-reverting seed/model after mode/seed changes.
+  const runSeqRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  function invalidateInFlightRun() {
+    runSeqRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setRunning(false);
+  }
+
+  useEffect(() => () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+  }, []);
+
   function resetStaleRunInputs() {
+    invalidateInFlightRun();
     setManualReply('');
     setCurlOutputA('');
     setCurlOutputB('');
@@ -128,6 +146,11 @@ export function ModelDetectorWorkbench() {
 
   async function handleRunDirect() {
     if (!targetOriginPreview.ok || !modelValidation.ok || !apiKey.trim()) return;
+    invalidateInFlightRun();
+    const mySeq = runSeqRef.current;
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setRunning(true);
     setDirectError(null);
     setFrozenRun(null);
@@ -147,7 +170,9 @@ export function ModelDetectorWorkbench() {
         model: runModel,
         prompt: runProbe.prompt,
         currentOrigin: origin,
+        signal: controller.signal,
       });
+      if (runSeqRef.current !== mySeq) return;
       if (!res.ok) {
         setDirectError(
           res.kind === 'network_or_cors'
@@ -183,14 +208,19 @@ export function ModelDetectorWorkbench() {
         completedAt: new Date().toISOString(),
       });
     } catch (err) {
+      if (runSeqRef.current !== mySeq) return;
       setDirectError(err instanceof Error ? err.message : 'Unexpected validation or request error');
     } finally {
-      setRunning(false);
+      if (runSeqRef.current === mySeq) {
+        abortRef.current = null;
+        setRunning(false);
+      }
     }
   }
 
   function handleVerifyLocalCurl() {
     if (!modelValidation.ok) return;
+    invalidateInFlightRun();
     setDirectError(null);
     const unpackedA = unpackLocalCurlOutput(curlOutputA, protocol);
     const resultA = unpackedA.ok
@@ -218,6 +248,7 @@ export function ModelDetectorWorkbench() {
   }
 
   function handleVerifyManual() {
+    invalidateInFlightRun();
     setDirectError(null);
     setFrozenRun({
       mode: 'manual_paste',
