@@ -104,9 +104,31 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
+ * Exhaustive whitelist of legal (cohort, failureKind, verdict) combinations.
+ * Any combination outside this table is rejected at runtime (both library and CLI).
+ */
+export function isLegalOutcomeCombination(
+  cohort: EvalCohort,
+  failureKind: EvalSampleRecord['failureKind'],
+  verdict: CombinedIdentityVerdict | null,
+): boolean {
+  if (failureKind === 'network_error' || failureKind === 'invalid_reply') {
+    return verdict === null;
+  }
+  if (failureKind === 'model_abstention') {
+    return cohort !== 'claimed_unindexed' && verdict === 'inconclusive';
+  }
+  // failureKind === 'none'
+  if (verdict === null) return false;
+  if (cohort === 'claimed_unindexed') {
+    return verdict === 'unindexed_model';
+  }
+  return verdict === 'match' || verdict === 'mismatch' || verdict === 'inconclusive';
+}
+
+/**
  * Runtime structural & logical validator for EvalSampleRecord (used by CLI and gate).
- * Rejects malformed rows and contradictory cohort/verdict combinations (e.g. unindexed_model
- * on a claimed_indexed_actual_ood record).
+ * Rejects malformed rows and any (cohort, failureKind, verdict) outside the whitelist.
  */
 export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSampleRecord {
   if (!isRecord(raw)) throw new TypeError(`${label}: expected JSON object`);
@@ -135,18 +157,10 @@ export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSa
     verdict = raw.verdict as CombinedIdentityVerdict;
   }
 
-  // Contradictory cohort/verdict checks:
-  // Any cohort where claimed model IS indexed must NEVER carry verdict === 'unindexed_model'.
-  if (cohort !== 'claimed_unindexed' && verdict === 'unindexed_model') {
-    throw new RangeError(`${label}: cohort "${cohort}" claims an indexed model and cannot have verdict "unindexed_model"`);
-  }
-  if ((failureKind === 'network_error' || failureKind === 'invalid_reply') && (verdict === 'match' || verdict === 'mismatch')) {
-    throw new RangeError(`${label}: failed transport/reply "${failureKind}" cannot produce "${verdict}"`);
-  }
-  // verdict === null is ONLY legal when a transport/reply failure occurred;
-  // active model abstention must carry verdict === 'inconclusive', and null + none is rejected.
-  if (verdict === null && failureKind !== 'network_error' && failureKind !== 'invalid_reply') {
-    throw new RangeError(`${label}: null verdict is invalid with failureKind "${failureKind}" (active abstention must use verdict "inconclusive")`);
+  if (!isLegalOutcomeCombination(cohort, failureKind, verdict)) {
+    throw new RangeError(
+      `${label}: illegal combination cohort="${cohort}", failureKind="${failureKind}", verdict=${verdict === null ? 'null' : `"${verdict}"`}`,
+    );
   }
 
   if (!isRecord(raw.tokensUsed)

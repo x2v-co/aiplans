@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { evaluateStratumGate, wilsonInterval, type EvalSampleRecord } from './eval-metrics';
+import { evaluateStratumGate, isLegalOutcomeCombination, validateEvalSampleRecord, wilsonInterval, type EvalCohort, type EvalSampleRecord } from './eval-metrics';
+import type { CombinedIdentityVerdict } from './protocols';
 
 test('Wilson 95% interval reproduces Codex R3 zero-FP sample size table (n=20, 188, 189)', () => {
   const w20 = wilsonInterval(0, 20);
@@ -104,13 +105,17 @@ test('Codex PR #528 P1-1 & P1-2: rejects duplicates, excludes network errors fro
 
   // P1-2b: contradictory unindexed_model on claimed_indexed_actual_ood MUST throw
   const contradictory = [mk('o-bad', 'claimed_indexed_actual_ood', 'unindexed_model', 'none')];
-  assert.throws(() => evaluateStratumGate('s', contradictory, 'production_release'), /cannot have verdict "unindexed_model"/);
+  assert.throws(() => evaluateStratumGate('s', contradictory, 'production_release'), /illegal combination/);
 
   // Codex R2 P1: null verdict with failureKind="none" or "model_abstention" MUST be rejected in both function & CLI
   const nullNone = [mk('g-null', 'in_library_genuine', null, 'none')];
-  assert.throws(() => evaluateStratumGate('s', nullNone, 'production_release'), /null verdict is invalid/);
+  assert.throws(() => evaluateStratumGate('s', nullNone, 'production_release'), /illegal combination/);
   const nullAbstain = [mk('g-null-abs', 'in_library_genuine', null, 'model_abstention')];
-  assert.throws(() => evaluateStratumGate('s', nullAbstain, 'production_release'), /null verdict is invalid/);
+  assert.throws(() => evaluateStratumGate('s', nullAbstain, 'production_release'), /illegal combination/);
+
+  // Codex R3 P1: model_abstention + mismatch MUST be rejected
+  const abstentionMismatch = [mk('m-abs', 'in_library_mismatch', 'mismatch', 'model_abstention')];
+  assert.throws(() => evaluateStratumGate('s', abstentionMismatch, 'production_release'), /illegal combination/);
 
   // CLI JSONL regression check for { verdict: null, failureKind: "none" }
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aiplans-eval-cli-'));
@@ -122,9 +127,64 @@ test('Codex PR #528 P1-1 & P1-2: rejects duplicates, excludes network errors fro
         cwd: process.cwd(),
         stdio: 'pipe',
       }),
-      /null verdict is invalid/,
+      /illegal combination/,
     );
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+});
+
+test('Codex R3 P1: exhaustive 4x4x5=80 table-driven test for (cohort, failureKind, verdict) whitelist', () => {
+  const cohorts: EvalCohort[] = [
+    'in_library_genuine',
+    'in_library_mismatch',
+    'claimed_indexed_actual_ood',
+    'claimed_unindexed',
+  ];
+  const failureKinds: EvalSampleRecord['failureKind'][] = [
+    'none',
+    'model_abstention',
+    'network_error',
+    'invalid_reply',
+  ];
+  const verdicts: (CombinedIdentityVerdict | null)[] = [
+    null,
+    'match',
+    'mismatch',
+    'inconclusive',
+    'unindexed_model',
+  ];
+
+  const base = {
+    sampleId: 'tbl-1',
+    stratum: { model: 'm', protocol: 'p', client: 'c' },
+    tokensUsed: { input: 10, output: 10 },
+    estimatedCostUsd: 0.001,
+  };
+
+  let tested = 0;
+  let legalCount = 0;
+  for (const cohort of cohorts) {
+    for (const failureKind of failureKinds) {
+      for (const verdict of verdicts) {
+        tested += 1;
+        const expectedLegal = isLegalOutcomeCombination(cohort, failureKind, verdict);
+        const rec = { ...base, cohort, failureKind, verdict };
+        if (expectedLegal) {
+          legalCount += 1;
+          assert.doesNotThrow(() => validateEvalSampleRecord(rec));
+        } else {
+          assert.throws(() => validateEvalSampleRecord(rec), /illegal combination/);
+        }
+      }
+    }
+  }
+  assert.equal(tested, 80);
+  // Legal count:
+  // - network_error (4 cohorts * 1 null = 4)
+  // - invalid_reply (4 cohorts * 1 null = 4)
+  // - model_abstention (3 indexed cohorts * 1 inconclusive = 3)
+  // - none (3 indexed cohorts * 3 [match,mismatch,inconclusive] + 1 unindexed * 1 [unindexed_model] = 10)
+  // Total = 21 legal, 59 illegal
+  assert.equal(legalCount, 21);
 });
