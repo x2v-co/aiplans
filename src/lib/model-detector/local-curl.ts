@@ -63,13 +63,13 @@ export function buildLocalCurlCommand(params: {
   }
 
   return [
-    `resp=$(curl -sS --max-time 90 -w '\\n__HTTP_STATUS__:%{http_code}'`,
+    `aiplans_resp=$(curl -sS --max-time 90 -w '\\n__HTTP_STATUS__:%{http_code}'`,
     `-X POST ${escapePosixSingleQuote(spec.url)}`,
     ...headerFlags,
     `--data-raw ${escapePosixSingleQuote(spec.body)})`,
-    `&& status=$(printf '%s' "$resp" | tail -n 1 | sed 's/^__HTTP_STATUS__://')`,
-    `&& body=$(printf '%s' "$resp" | sed '$d')`,
-    `&& printf '__B64__:%s\\n__HTTP_STATUS__:%s\\n' "$(printf '%s' "$body" | base64 | tr -d '\\n')" "$status"`,
+    `&& aiplans_http_status=$(printf '%s' "$aiplans_resp" | tail -n 1 | sed 's/^__HTTP_STATUS__://')`,
+    `&& aiplans_body=$(printf '%s' "$aiplans_resp" | sed '$d')`,
+    `&& printf '__B64__:%s\\n__HTTP_STATUS__:%s\\n' "$(printf '%s' "$aiplans_body" | base64 | tr -d '\\n')" "$aiplans_http_status"`,
   ].join(' ');
 }
 
@@ -98,7 +98,7 @@ function decodeBase64Utf8(b64: string): string {
 
 export function unpackLocalCurlOutput(rawOutput: string, protocol: DetectorProtocol): UnpackedLocalCurl {
   const statusMatch = rawOutput.match(/__HTTP_STATUS__:(\d{3})/);
-  const b64Match = rawOutput.match(/__B64__:([A-Za-z0-9+/=\s]+)/);
+  const b64Match = rawOutput.match(/__B64__:([A-Za-z0-9+/=]+)/);
   const httpStatus = statusMatch ? Number(statusMatch[1]) : null;
 
   if (httpStatus !== null && (httpStatus < 200 || httpStatus >= 300)) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   generateCsp7Probe,
   verifyCsp7Response,
@@ -9,6 +9,7 @@ import {
 } from '@/lib/model-detector/csp-probe';
 import {
   executeDirectProbe,
+  validateModelIdentifier,
   validateTargetEndpoint,
   type DetectorProtocol,
 } from '@/lib/model-detector/direct-client';
@@ -33,7 +34,25 @@ function randomHex256(): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-const DEFAULT_SEED = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+const SSR_FALLBACK_SEED = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+
+/**
+ * Immutable snapshot frozen at execution completion time.
+ * Exports and reports read ONLY from this snapshot so later edits to mode/model/seed
+ * can NEVER attribute a previous run's result to an untested model.
+ */
+type FrozenRunSnapshot = {
+  mode: DetectorExecutionMode;
+  claimedModel: string;
+  seed: string;
+  lang: CspLocale;
+  protocol: DetectorProtocol | null;
+  httpStatus: number | null;
+  latencyMs: number | null;
+  resultA: Csp7VerificationResult;
+  resultB: Csp7VerificationResult | null;
+  completedAt: string;
+};
 
 export function ModelDetectorWorkbench() {
   const [lang, setLang] = useState<CspLocale>('zh');
@@ -41,7 +60,12 @@ export function ModelDetectorWorkbench() {
   const [mode, setMode] = useState<DetectorExecutionMode>('local_curl');
   const [protocol, setProtocol] = useState<DetectorProtocol>('openai_chat');
   const [shellPlatform, setShellPlatform] = useState<ShellPlatform>('posix');
-  const [seed, setSeed] = useState<string>(DEFAULT_SEED);
+  const [seed, setSeed] = useState<string>(SSR_FALLBACK_SEED);
+
+  // Randomize seed on client mount (avoids SSR hydration mismatch while keeping runs randomized).
+  useEffect(() => {
+    setSeed(randomHex256());
+  }, []);
 
   // Kept strictly in React memory state — NEVER persisted to localStorage, URL, or logs.
   const [endpoint, setEndpoint] = useState<string>('https://api.openai.com/v1');
@@ -54,10 +78,7 @@ export function ModelDetectorWorkbench() {
 
   const [running, setRunning] = useState(false);
   const [directError, setDirectError] = useState<string | null>(null);
-  const [latencyMs, setLatencyMs] = useState<number | null>(null);
-  const [httpStatus, setHttpStatus] = useState<number | null>(null);
-  const [resultA, setResultA] = useState<Csp7VerificationResult | null>(null);
-  const [resultB, setResultB] = useState<Csp7VerificationResult | null>(null);
+  const [frozenRun, setFrozenRun] = useState<FrozenRunSnapshot | null>(null);
 
   const probe = useMemo(() => generateCsp7Probe(seed, lang), [seed, lang]);
 
@@ -70,104 +91,160 @@ export function ModelDetectorWorkbench() {
     }
   }, [endpoint]);
 
+  const modelValidation = useMemo(() => {
+    try {
+      return { ok: true as const, model: validateModelIdentifier(claimedModel) };
+    } catch (err) {
+      return { ok: false as const, message: err instanceof Error ? err.message : 'Invalid model identifier' };
+    }
+  }, [claimedModel]);
+
   const localCurlCommand = useMemo(() => {
-    if (!targetOriginPreview.ok) return null;
+    if (!targetOriginPreview.ok || !modelValidation.ok) return null;
     try {
       const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
       return buildLocalCurlCommand({
         platform: shellPlatform,
         protocol,
         endpoint,
-        model: claimedModel,
+        model: modelValidation.model,
         prompt: probe.prompt,
         currentOrigin: origin,
       });
     } catch {
       return null;
     }
-  }, [claimedModel, endpoint, probe.prompt, protocol, shellPlatform, targetOriginPreview.ok]);
+  }, [endpoint, modelValidation, probe.prompt, protocol, shellPlatform, targetOriginPreview.ok]);
 
   async function handleRunDirect() {
+    if (!targetOriginPreview.ok || !modelValidation.ok || !apiKey.trim()) return;
     setRunning(true);
     setDirectError(null);
-    setResultA(null);
-    setResultB(null);
-    const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
-    const res = await executeDirectProbe({
-      protocol,
-      endpoint,
-      apiKey,
-      model: claimedModel,
-      prompt: probe.prompt,
-      currentOrigin: origin,
-    });
-    setRunning(false);
-    setLatencyMs(res.latencyMs);
-    if (!res.ok) {
-      setHttpStatus(res.httpStatus ?? null);
-      setDirectError(
-        res.kind === 'network_or_cors'
-          ? (zh
-            ? '浏览器直连失败（可能为 CORS 限制或网络不可达）。请点击下方按钮无损切换至本地 curl 模式。'
-            : 'Direct browser request failed (CORS or network error). Switch to local curl mode below.')
-          : res.message,
-      );
-      setResultA(verifyCsp7Response(probe, '', { upstreamError: true }));
-      return;
+    setFrozenRun(null);
+
+    const runModel = modelValidation.model;
+    const runSeed = seed;
+    const runLang = lang;
+    const runProtocol = protocol;
+    const runProbe = probe;
+
+    try {
+      const origin = typeof window !== 'undefined' ? window.location.origin : undefined;
+      const res = await executeDirectProbe({
+        protocol: runProtocol,
+        endpoint,
+        apiKey,
+        model: runModel,
+        prompt: runProbe.prompt,
+        currentOrigin: origin,
+      });
+      if (!res.ok) {
+        setDirectError(
+          res.kind === 'network_or_cors'
+            ? (zh
+              ? '浏览器直连失败（可能为 CORS 限制或网络不可达）。请点击下方按钮无损切换至本地 curl 模式。'
+              : 'Direct browser request failed (CORS or network error). Switch to local curl mode below.')
+            : res.message,
+        );
+        setFrozenRun({
+          mode: 'direct',
+          claimedModel: runModel,
+          seed: runSeed,
+          lang: runLang,
+          protocol: runProtocol,
+          httpStatus: res.httpStatus ?? null,
+          latencyMs: res.latencyMs,
+          resultA: verifyCsp7Response(runProbe, '', { upstreamError: true }),
+          resultB: null,
+          completedAt: new Date().toISOString(),
+        });
+        return;
+      }
+      setFrozenRun({
+        mode: 'direct',
+        claimedModel: runModel,
+        seed: runSeed,
+        lang: runLang,
+        protocol: runProtocol,
+        httpStatus: res.httpStatus,
+        latencyMs: res.latencyMs,
+        resultA: verifyCsp7Response(runProbe, res.text, { finishReason: res.finishReason }),
+        resultB: null,
+        completedAt: new Date().toISOString(),
+      });
+    } catch (err) {
+      setDirectError(err instanceof Error ? err.message : 'Unexpected validation or request error');
+    } finally {
+      setRunning(false);
     }
-    setHttpStatus(res.httpStatus);
-    setResultA(verifyCsp7Response(probe, res.text, { finishReason: res.finishReason }));
   }
 
   function handleVerifyLocalCurl() {
+    if (!modelValidation.ok) return;
     setDirectError(null);
     const unpackedA = unpackLocalCurlOutput(curlOutputA, protocol);
-    setHttpStatus(unpackedA.httpStatus);
-    setLatencyMs(null);
-    if (!unpackedA.ok) {
-      setResultA(verifyCsp7Response(probe, '', { upstreamError: true }));
-    } else {
-      setResultA(verifyCsp7Response(probe, unpackedA.text, { finishReason: unpackedA.finishReason }));
-    }
+    const resultA = unpackedA.ok
+      ? verifyCsp7Response(probe, unpackedA.text, { finishReason: unpackedA.finishReason })
+      : verifyCsp7Response(probe, '', { upstreamError: true });
+    let resultB: Csp7VerificationResult | null = null;
     if (curlOutputB.trim()) {
       const unpackedB = unpackLocalCurlOutput(curlOutputB, protocol);
-      if (!unpackedB.ok) {
-        setResultB(verifyCsp7Response(probe, '', { upstreamError: true }));
-      } else {
-        setResultB(verifyCsp7Response(probe, unpackedB.text, { finishReason: unpackedB.finishReason }));
-      }
-    } else {
-      setResultB(null);
+      resultB = unpackedB.ok
+        ? verifyCsp7Response(probe, unpackedB.text, { finishReason: unpackedB.finishReason })
+        : verifyCsp7Response(probe, '', { upstreamError: true });
     }
+    setFrozenRun({
+      mode: 'local_curl',
+      claimedModel: modelValidation.model,
+      seed,
+      lang,
+      protocol,
+      httpStatus: unpackedA.httpStatus,
+      latencyMs: null,
+      resultA,
+      resultB,
+      completedAt: new Date().toISOString(),
+    });
   }
 
   function handleVerifyManual() {
     setDirectError(null);
-    setHttpStatus(null);
-    setLatencyMs(null);
-    setResultB(null);
-    setResultA(verifyCsp7Response(probe, manualReply));
+    setFrozenRun({
+      mode: 'manual_paste',
+      claimedModel: claimedModel.trim() || 'manual-unspecified',
+      seed,
+      lang,
+      protocol: null,
+      httpStatus: null,
+      latencyMs: null,
+      resultA: verifyCsp7Response(probe, manualReply),
+      resultB: null,
+      completedAt: new Date().toISOString(),
+    });
   }
 
   function handleExportReport() {
-    if (!resultA) return;
+    if (!frozenRun) return;
     const payload = buildWhitelistedReportExport({
-      mode,
-      claimedModel,
-      seed,
-      csp7Status: resultA.status,
-      latencyMs,
+      mode: frozenRun.mode,
+      claimedModel: frozenRun.claimedModel,
+      seed: frozenRun.seed,
+      csp7Status: frozenRun.resultA.status,
+      latencyMs: frozenRun.latencyMs,
+      exportedAt: frozenRun.completedAt,
     });
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `aiplans-detector-report-${seed.slice(0, 8)}.json`;
+    a.download = `aiplans-detector-report-${frozenRun.seed.slice(0, 8)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
 
-  const crossExit = resultA && resultB ? compareCrossExitOutcomes(resultA.status, resultB.status) : null;
+  const crossExit = frozenRun?.resultB
+    ? compareCrossExitOutcomes(frozenRun.resultA.status, frozenRun.resultB.status)
+    : null;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
@@ -181,7 +258,7 @@ export function ModelDetectorWorkbench() {
             <span>{zh ? '零 Relay 隔离文档（无 GA / 无第三方脚本）' : 'Zero-Relay Isolated Document (No GA / No 3rd-party scripts)'}</span>
           </div>
           <h1 className="mt-1 text-2xl font-bold tracking-tight">
-            {zh ? '模型指纹与能力检测器' : 'Model Fingerprint & Capability Detector'}
+            {zh ? '模型能力检测工作台（CSP-7 · 零 Relay）' : 'Model Capability Detector Workbench (CSP-7 · Zero-Relay)'}
           </h1>
         </div>
         <div className="flex items-center gap-2">
@@ -196,8 +273,7 @@ export function ModelDetectorWorkbench() {
             type="button"
             onClick={() => {
               setSeed(randomHex256());
-              setResultA(null);
-              setResultB(null);
+              setFrozenRun(null);
             }}
             className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
           >
@@ -207,10 +283,10 @@ export function ModelDetectorWorkbench() {
       </header>
 
       <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs leading-5 text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-100">
-        <strong>{zh ? '隐私与放行边界声明：' : 'Privacy & Release Gate Notice: '}</strong>
+        <strong>{zh ? '范围与隐私边界声明（B2-a 首版）：' : 'Scope & Privacy Notice (B2-a): '}</strong>
         {zh
-          ? '本页不提供服务端转发代理，不挂载 Google Analytics，API Key 仅存于浏览器内存，不会上传至 aiplans 服务器。身份指纹定性判定处于「观测门控」阶段，需待独立盲测达到放行阈值后启用；单次推理校验未通过不代表已降智，建议换 Seed 复测。'
-          : 'Zero server relay, zero analytics scripts. API keys stay in memory only and never touch aiplans servers. Identity match/mismatch verdicts remain gated pending blind evaluation; a single failed CSP-7 check is not proof of degradation.'}
+          ? '本首版交付零 Relay 隔离工作台与确定性 CSP-7 能力探针（不挂载 Google Analytics，API Key 仅存于内存）。指纹参考库按需加载与身份定性判定将在独立盲测达标后由后续版本接入；单次校验未通过不代表已降智。'
+          : 'This initial release provides the zero-relay isolated workbench and deterministic CSP-7 capability probe (zero analytics, memory-only keys). Fingerprint reference loading and qualitative identity verdicts remain gated pending blind evaluation.'}
       </div>
 
       <div className="mt-6 flex flex-wrap gap-2">
@@ -266,6 +342,9 @@ export function ModelDetectorWorkbench() {
                 onChange={(e) => setClaimedModel(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
               />
+              {!modelValidation.ok && (
+                <p className="mt-1 text-[11px] text-red-600 dark:text-red-400">{modelValidation.message}</p>
+              )}
             </div>
           </div>
         )}
@@ -295,7 +374,7 @@ export function ModelDetectorWorkbench() {
             </div>
             <button
               type="button"
-              disabled={running || !targetOriginPreview.ok || !apiKey.trim()}
+              disabled={running || !targetOriginPreview.ok || !modelValidation.ok || !apiKey.trim()}
               onClick={handleRunDirect}
               className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
@@ -363,7 +442,7 @@ export function ModelDetectorWorkbench() {
             <button
               type="button"
               onClick={handleVerifyLocalCurl}
-              disabled={!curlOutputA.trim()}
+              disabled={!curlOutputA.trim() || !modelValidation.ok}
               className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               {zh ? '本地解码并校验' : 'Decode & Verify Locally'}
@@ -400,7 +479,7 @@ export function ModelDetectorWorkbench() {
         )}
       </section>
 
-      {resultA && (
+      {frozenRun && (
         <section className="mt-6 grid gap-4 sm:grid-cols-3" data-testid="detector-three-column-report">
           <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
@@ -420,11 +499,11 @@ export function ModelDetectorWorkbench() {
             <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
               {zh ? '2. 指定题集校验（CSP-7）' : '2. Deterministic Probe (CSP-7)'}
             </h2>
-            <p className="mt-2 font-mono text-sm font-semibold">{resultA.status}</p>
+            <p className="mt-2 font-mono text-sm font-semibold">{frozenRun.resultA.status}</p>
             <p className="mt-1 text-xs text-zinc-600 dark:text-zinc-400">
-              {resultA.status === 'logic_mismatch'
+              {frozenRun.resultA.status === 'logic_mismatch'
                 ? (zh ? '单次推理校验未通过，建议换 Seed 复测（单次失败不证明降智）。' : 'Single reasoning check failed; retry with a new seed (not proof of degradation).')
-                : resultA.detail}
+                : frozenRun.resultA.detail}
             </p>
             {crossExit && (
               <p className="mt-2 rounded bg-zinc-100 p-2 text-[11px] dark:bg-zinc-800">
@@ -436,19 +515,21 @@ export function ModelDetectorWorkbench() {
 
           <div className="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900/50">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              {zh ? '3. 服务质量观测' : '3. Service Quality'}
+              {zh ? '3. 服务质量观测（冻结快照）' : '3. Service Quality (Frozen Run)'}
             </h2>
             <ul className="mt-2 space-y-1 text-xs tabular-nums text-zinc-700 dark:text-zinc-300">
-              <li>HTTP: {httpStatus ?? '—'}</li>
-              <li>Latency: {latencyMs !== null ? `${Math.round(latencyMs)} ms` : '—'}</li>
-              <li>Seed: {seed.slice(0, 12)}…</li>
+              <li>Mode: {frozenRun.mode}</li>
+              <li>Model: {frozenRun.claimedModel}</li>
+              <li>HTTP: {frozenRun.httpStatus ?? '—'}</li>
+              <li>Latency: {frozenRun.latencyMs !== null ? `${Math.round(frozenRun.latencyMs)} ms` : '—'}</li>
+              <li>Seed: {frozenRun.seed.slice(0, 12)}…</li>
             </ul>
             <button
               type="button"
               onClick={handleExportReport}
               className="mt-3 rounded border border-zinc-300 px-2.5 py-1 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
             >
-              {zh ? '导出白名单脱敏 JSON' : 'Export Whitelisted JSON'}
+              {zh ? '导出冻结快照 JSON' : 'Export Frozen Whitelisted JSON'}
             </button>
           </div>
         </section>

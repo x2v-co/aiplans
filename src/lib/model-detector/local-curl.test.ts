@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import test from 'node:test';
 import { buildDirectRequestSpec, validateTargetEndpoint } from './direct-client';
 import { buildLocalCurlCommand, compareCrossExitOutcomes, unpackLocalCurlOutput } from './local-curl';
@@ -50,6 +51,31 @@ test('local curl command uses macOS-safe base64, no -L redirect, env var API key
   });
   assert.ok(ps.includes('-MaximumRedirection 0'));
   assert.ok(ps.includes('$env:API_KEY'));
+});
+
+test('Codex PR #530 P1-1: generated POSIX command executes cleanly under BOTH zsh and bash without read-only status error', () => {
+  const cmd = buildLocalCurlCommand({
+    platform: 'posix',
+    protocol: 'openai_chat',
+    endpoint: 'https://api.example.com/v1',
+    model: 'gpt-6.3-astra',
+    prompt: `test's prompt`,
+  });
+  // Shadow curl with a shell function returning a valid synthetic HTTP 200 OpenAI JSON payload
+  const sampleJson = JSON.stringify({ choices: [{ message: { content: '["a","b"]' }, finish_reason: 'stop' }] });
+  const stub = `curl() { printf '%s\\n__HTTP_STATUS__:200' '${sampleJson}'; }; `;
+  for (const shell of ['bash', 'zsh']) {
+    const out = execFileSync(shell, ['-c', `${stub}${cmd}`], {
+      env: { ...process.env, API_KEY: 'sk-synthetic' },
+      encoding: 'utf8',
+    });
+    const unpacked = unpackLocalCurlOutput(out, 'openai_chat');
+    assert.equal(unpacked.ok, true, `${shell} failed to produce unpackable output: ${out}`);
+    if (unpacked.ok) {
+      assert.equal(unpacked.httpStatus, 200);
+      assert.equal(unpacked.text, '["a","b"]');
+    }
+  }
 });
 
 test('unpackLocalCurlOutput distinguishes HTTP 429/401 upstream errors from valid responses', () => {

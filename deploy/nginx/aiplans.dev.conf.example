@@ -39,7 +39,7 @@ server {
     }
 
     # Content-hashed fingerprint reference assets (lazy-loaded on demand)
-    location ~ ^/model-detector/.+\.[a-f0-9]{8,}\.(?:bin|wasm|json)$ {
+    location ~ "^/model-detector/.+\.[a-f0-9]{8,}\.(?:bin|wasm|json)$" {
         proxy_pass http://planprice_app;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
