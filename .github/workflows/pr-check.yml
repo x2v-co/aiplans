@@ -67,6 +67,9 @@ jobs:
       - name: Manual catalog seed type-check
         if: steps.changes.outputs.relevant == 'true'
         run: npx tsc --noEmit -p scripts/tsconfig.catalog-20261214.json
+      - name: Install zsh for shell compatibility tests
+        if: steps.changes.outputs.relevant == 'true'
+        run: command -v zsh >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y zsh)
       - name: Unit tests
         if: steps.changes.outputs.relevant == 'true'
         run: npm test

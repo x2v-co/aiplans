@@ -71,6 +71,8 @@ export function ModelDetectorWorkbench() {
   const [endpoint, setEndpoint] = useState<string>('https://api.openai.com/v1');
   const [apiKey, setApiKey] = useState<string>('');
   const [claimedModel, setClaimedModel] = useState<string>('gpt-6.3-astra');
+  // Independent optional model label for manual mode; empty => "manual-unspecified" (never inherits API mode model).
+  const [manualModelLabel, setManualModelLabel] = useState<string>('');
 
   const [manualReply, setManualReply] = useState<string>('');
   const [curlOutputA, setCurlOutputA] = useState<string>('');
@@ -79,6 +81,14 @@ export function ModelDetectorWorkbench() {
   const [running, setRunning] = useState(false);
   const [directError, setDirectError] = useState<string | null>(null);
   const [frozenRun, setFrozenRun] = useState<FrozenRunSnapshot | null>(null);
+
+  function resetStaleRunInputs() {
+    setManualReply('');
+    setCurlOutputA('');
+    setCurlOutputB('');
+    setFrozenRun(null);
+    setDirectError(null);
+  }
 
   const probe = useMemo(() => generateCsp7Probe(seed, lang), [seed, lang]);
 
@@ -211,7 +221,7 @@ export function ModelDetectorWorkbench() {
     setDirectError(null);
     setFrozenRun({
       mode: 'manual_paste',
-      claimedModel: claimedModel.trim() || 'manual-unspecified',
+      claimedModel: manualModelLabel.trim() || 'manual-unspecified',
       seed,
       lang,
       protocol: null,
@@ -264,7 +274,10 @@ export function ModelDetectorWorkbench() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => setLang(zh ? 'en' : 'zh')}
+            onClick={() => {
+              setLang(zh ? 'en' : 'zh');
+              resetStaleRunInputs();
+            }}
             className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium dark:border-zinc-700"
           >
             {zh ? 'English' : '中文'}
@@ -273,7 +286,7 @@ export function ModelDetectorWorkbench() {
             type="button"
             onClick={() => {
               setSeed(randomHex256());
-              setFrozenRun(null);
+              resetStaleRunInputs();
             }}
             className="rounded-lg bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-950"
           >
@@ -457,6 +470,18 @@ export function ModelDetectorWorkbench() {
                 ? '适用于 Claude Code / Codex CLI / ChatGPT Web 等无 API Key 场景。提示：客户端长系统提示词会偏移随机数指纹分布，本模式资源就绪后可完全离线运行。'
                 : 'For Claude Code / Codex CLI / ChatGPT Web. Note: long client system prompts shift random-number fingerprints. Runs fully offline once loaded.'}
             </p>
+            <div>
+              <label className="block text-xs font-medium">
+                {zh ? '可选：本次手动测试的模型备注（留空记为 manual-unspecified，不继承其他模式）' : 'Optional model label for this manual run (blank => manual-unspecified)'}
+              </label>
+              <input
+                type="text"
+                value={manualModelLabel}
+                onChange={(e) => setManualModelLabel(e.target.value)}
+                placeholder="manual-unspecified"
+                className="mt-1 w-full rounded-lg border border-zinc-300 bg-white px-2.5 py-1.5 text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              />
+            </div>
             <pre className="whitespace-pre-wrap rounded-lg bg-zinc-100 p-3 text-xs leading-5 dark:bg-zinc-950">
               {probe.prompt}
             </pre>
