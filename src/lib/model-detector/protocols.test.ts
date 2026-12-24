@@ -22,6 +22,12 @@ test('Dubias reply parser strips <think> tags and enforces >=80 and >=55% covera
 
   // Out-of-range integers excluded
   assert.deepEqual(parseIntegerSequence('0, 1, 355, 356, -5, 42'), [1, 355, 42]);
+
+  // Codex PR #528 P2: 83 decimals "1.2" MUST NOT be split into 166 integers
+  const decimals = Array.from({ length: 83 }, () => '1.2').join(' ');
+  const decRes = isValidDubiasReply(decimals, 300);
+  assert.equal(decRes.count, 0);
+  assert.equal(decRes.accepted, false);
 });
 
 test('ModelTrace balanced gate enforces 3 rounds, top1>=0.46, top1/top2>=1.65, top1/unknown>=1.40', () => {

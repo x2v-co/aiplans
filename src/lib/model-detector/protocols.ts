@@ -57,14 +57,21 @@ export type DualEngineReport = {
   reason: string;
 };
 
-/** Parses integer sequence within [minInt, maxInt] after stripping reasoning tags. */
+/**
+ * Parses standalone integers within [minInt, maxInt] after stripping reasoning tags.
+ * Rejects decimals (e.g. "1.2" is NOT split into 1 and 2) and scientific notation tokens.
+ */
 export function parseIntegerSequence(rawText: string, minInt = DUBIAS_PROTOCOL.minInt, maxInt = DUBIAS_PROTOCOL.maxInt): number[] {
   const cleaned = stripThinkTags(rawText);
-  const matches = cleaned.match(/-?\d+/g);
-  if (!matches) return [];
+  // Split on whitespace or list delimiters (comma, semicolon, brackets, quotes, Chinese comma)
+  // while keeping decimal points intact inside tokens so "1.2" stays one token and is rejected.
+  const tokens = cleaned.split(/[\s,，、;；[\]()（）"'`]+/).filter(Boolean);
   const nums: number[] = [];
-  for (const m of matches) {
-    const n = Number(m);
+  for (const rawToken of tokens) {
+    // Strip bullet/trailing punctuation without touching numeric sign ("-5" stays negative and out-of-range).
+    const token = rawToken.replace(/^[#*•]+(?=\d)|[:：。！？!?]+$/g, '');
+    if (!/^[+-]?\d+$/.test(token)) continue;
+    const n = Number(token);
     if (Number.isInteger(n) && n >= minInt && n <= maxInt) {
       nums.push(n);
     }

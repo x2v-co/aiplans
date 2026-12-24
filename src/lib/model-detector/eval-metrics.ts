@@ -7,10 +7,13 @@ import type { CombinedIdentityVerdict } from './protocols';
  */
 export const RELEASE_GATE_THRESHOLDS = Object.freeze({
   pilotMinSamplesPerStratum: 20,
-  maxFprWilsonUpper: 0.02,      // <= 2% (at 0 FP requires n >= 189)
-  minTprPoint: 0.85,            // >= 85%
-  minInLibraryCoverage: 0.80,   // >= 80% on decidable in-library cohorts
-  minOodRejectionRate: 0.90,    // >= 90% on claimed-indexed-but-actual-OOD cohort
+  minProductionGenuineCompleted: 189, // 0 FP Wilson 95% upper <= 0.02 requires n >= 189
+  minProductionMismatchCompleted: 20,
+  minProductionOodCompleted: 20,
+  maxFprWilsonUpper: 0.02,            // <= 2%
+  minTprPoint: 0.85,                  // >= 85%
+  minInLibraryCoverage: 0.80,         // >= 80% on decidable in-library cohorts
+  minOodRejectionRate: 0.90,          // >= 90% on claimed-indexed-but-actual-OOD cohort
   z95: 1.959963984540054,
 });
 
@@ -87,15 +90,110 @@ export type StratumEvaluationSummary = {
   blockingReasons: string[];
 };
 
+const VALID_COHORTS = new Set<EvalCohort>([
+  'in_library_genuine',
+  'in_library_mismatch',
+  'claimed_indexed_actual_ood',
+  'claimed_unindexed',
+]);
+const VALID_VERDICTS = new Set<CombinedIdentityVerdict>(['unindexed_model', 'match', 'mismatch', 'inconclusive']);
+const VALID_FAILURE_KINDS = new Set<EvalSampleRecord['failureKind']>(['none', 'network_error', 'invalid_reply', 'model_abstention']);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Runtime structural & logical validator for EvalSampleRecord (used by CLI and gate).
+ * Rejects malformed rows and contradictory cohort/verdict combinations (e.g. unindexed_model
+ * on a claimed_indexed_actual_ood record).
+ */
+export function validateEvalSampleRecord(raw: unknown, label = 'record'): EvalSampleRecord {
+  if (!isRecord(raw)) throw new TypeError(`${label}: expected JSON object`);
+  if (typeof raw.sampleId !== 'string' || raw.sampleId.trim().length === 0) {
+    throw new TypeError(`${label}.sampleId must be a non-empty string`);
+  }
+  if (!isRecord(raw.stratum)
+    || typeof raw.stratum.model !== 'string' || !raw.stratum.model.trim()
+    || typeof raw.stratum.protocol !== 'string' || !raw.stratum.protocol.trim()
+    || typeof raw.stratum.client !== 'string' || !raw.stratum.client.trim()) {
+    throw new TypeError(`${label}.stratum must have non-empty model, protocol, client`);
+  }
+  if (typeof raw.cohort !== 'string' || !VALID_COHORTS.has(raw.cohort as EvalCohort)) {
+    throw new RangeError(`${label}.cohort invalid`);
+  }
+  const cohort = raw.cohort as EvalCohort;
+  if (typeof raw.failureKind !== 'string' || !VALID_FAILURE_KINDS.has(raw.failureKind as EvalSampleRecord['failureKind'])) {
+    throw new RangeError(`${label}.failureKind invalid`);
+  }
+  const failureKind = raw.failureKind as EvalSampleRecord['failureKind'];
+  let verdict: CombinedIdentityVerdict | null = null;
+  if (raw.verdict !== null) {
+    if (typeof raw.verdict !== 'string' || !VALID_VERDICTS.has(raw.verdict as CombinedIdentityVerdict)) {
+      throw new RangeError(`${label}.verdict invalid`);
+    }
+    verdict = raw.verdict as CombinedIdentityVerdict;
+  }
+
+  // Contradictory cohort/verdict checks:
+  // Any cohort where claimed model IS indexed must NEVER carry verdict === 'unindexed_model'.
+  if (cohort !== 'claimed_unindexed' && verdict === 'unindexed_model') {
+    throw new RangeError(`${label}: cohort "${cohort}" claims an indexed model and cannot have verdict "unindexed_model"`);
+  }
+  if ((failureKind === 'network_error' || failureKind === 'invalid_reply') && (verdict === 'match' || verdict === 'mismatch')) {
+    throw new RangeError(`${label}: failed transport/reply "${failureKind}" cannot produce "${verdict}"`);
+  }
+
+  if (!isRecord(raw.tokensUsed)
+    || typeof raw.tokensUsed.input !== 'number' || !Number.isFinite(raw.tokensUsed.input) || raw.tokensUsed.input < 0
+    || typeof raw.tokensUsed.output !== 'number' || !Number.isFinite(raw.tokensUsed.output) || raw.tokensUsed.output < 0) {
+    throw new RangeError(`${label}.tokensUsed must have finite nonnegative input and output`);
+  }
+  if (typeof raw.estimatedCostUsd !== 'number' || !Number.isFinite(raw.estimatedCostUsd) || raw.estimatedCostUsd < 0) {
+    throw new RangeError(`${label}.estimatedCostUsd must be finite nonnegative`);
+  }
+
+  return {
+    sampleId: raw.sampleId,
+    stratum: {
+      model: raw.stratum.model,
+      protocol: raw.stratum.protocol,
+      client: raw.stratum.client,
+    },
+    cohort,
+    verdict,
+    failureKind,
+    tokensUsed: { input: raw.tokensUsed.input, output: raw.tokensUsed.output },
+    estimatedCostUsd: raw.estimatedCostUsd,
+  };
+}
+
+function isCompletedStatisticalUnit(r: EvalSampleRecord): boolean {
+  return r.failureKind !== 'network_error' && r.failureKind !== 'invalid_reply';
+}
+
 export function evaluateStratumGate(
   stratumKey: string,
   records: readonly EvalSampleRecord[],
   gateMode: 'pilot' | 'production_release' = 'production_release',
 ): StratumEvaluationSummary {
-  const genuine = records.filter((r) => r.cohort === 'in_library_genuine');
-  const mismatch = records.filter((r) => r.cohort === 'in_library_mismatch');
-  const ood = records.filter((r) => r.cohort === 'claimed_indexed_actual_ood');
-  const unindexed = records.filter((r) => r.cohort === 'claimed_unindexed');
+  // Validate every record and reject duplicate sampleIds within the stratum.
+  const seenIds = new Set<string>();
+  const validated: EvalSampleRecord[] = [];
+  for (let i = 0; i < records.length; i++) {
+    const rec = validateEvalSampleRecord(records[i], `${stratumKey}[${i}]`);
+    if (seenIds.has(rec.sampleId)) {
+      throw new RangeError(`${stratumKey}: duplicate sampleId "${rec.sampleId}"`);
+    }
+    seenIds.add(rec.sampleId);
+    validated.push(rec);
+  }
+
+  // Only completed judgments (excluding transport network_error and invalid_reply) enter statistical denominators.
+  const genuine = validated.filter((r) => r.cohort === 'in_library_genuine' && isCompletedStatisticalUnit(r));
+  const mismatch = validated.filter((r) => r.cohort === 'in_library_mismatch' && isCompletedStatisticalUnit(r));
+  const ood = validated.filter((r) => r.cohort === 'claimed_indexed_actual_ood' && isCompletedStatisticalUnit(r));
+  const unindexed = validated.filter((r) => r.cohort === 'claimed_unindexed' && isCompletedStatisticalUnit(r));
 
   const genuineFp = genuine.filter((r) => r.verdict === 'mismatch').length;
   const mismatchTp = mismatch.filter((r) => r.verdict === 'mismatch').length;
@@ -103,7 +201,8 @@ export function evaluateStratumGate(
   const inLibraryAll = [...genuine, ...mismatch];
   const inLibraryDecided = inLibraryAll.filter((r) => r.verdict === 'match' || r.verdict === 'mismatch').length;
 
-  const oodRejected = ood.filter((r) => r.verdict === 'inconclusive' || r.verdict === 'unindexed_model').length;
+  // For claimed_indexed_actual_ood, ONLY scorer abstention ('inconclusive') counts as successful OOD rejection.
+  const oodRejected = ood.filter((r) => r.verdict === 'inconclusive').length;
   const unindexedIntercepted = unindexed.filter((r) => r.verdict === 'unindexed_model').length;
 
   const genuineFpr = wilsonInterval(genuineFp, genuine.length);
@@ -113,26 +212,35 @@ export function evaluateStratumGate(
   const unindexedInterceptRate = wilsonInterval(unindexedIntercepted, unindexed.length);
 
   const failureBreakdown = {
-    networkError: records.filter((r) => r.failureKind === 'network_error').length,
-    invalidReply: records.filter((r) => r.failureKind === 'invalid_reply').length,
-    modelAbstention: records.filter((r) => r.failureKind === 'model_abstention').length,
+    networkError: validated.filter((r) => r.failureKind === 'network_error').length,
+    invalidReply: validated.filter((r) => r.failureKind === 'invalid_reply').length,
+    modelAbstention: validated.filter((r) => r.failureKind === 'model_abstention').length,
   };
 
-  const n = records.length;
+  const n = validated.length;
   const costSummary = {
     sampleCount: n,
-    meanInputTokens: n > 0 ? records.reduce((a, r) => a + r.tokensUsed.input, 0) / n : 0,
-    meanOutputTokens: n > 0 ? records.reduce((a, r) => a + r.tokensUsed.output, 0) / n : 0,
-    meanCostUsd: n > 0 ? records.reduce((a, r) => a + r.estimatedCostUsd, 0) / n : 0,
+    meanInputTokens: n > 0 ? validated.reduce((a, r) => a + r.tokensUsed.input, 0) / n : 0,
+    meanOutputTokens: n > 0 ? validated.reduce((a, r) => a + r.tokensUsed.output, 0) / n : 0,
+    meanCostUsd: n > 0 ? validated.reduce((a, r) => a + r.estimatedCostUsd, 0) / n : 0,
   };
 
   const blockingReasons: string[] = [];
   if (gateMode === 'pilot') {
     if (genuine.length < RELEASE_GATE_THRESHOLDS.pilotMinSamplesPerStratum) {
-      blockingReasons.push(`pilot genuine n=${genuine.length} < ${RELEASE_GATE_THRESHOLDS.pilotMinSamplesPerStratum}`);
+      blockingReasons.push(`pilot genuine completed n=${genuine.length} < ${RELEASE_GATE_THRESHOLDS.pilotMinSamplesPerStratum}`);
     }
     blockingReasons.push('pilot mode is observation-only; production identity release requires fixed full-scale gate');
   } else {
+    if (genuine.length < RELEASE_GATE_THRESHOLDS.minProductionGenuineCompleted) {
+      blockingReasons.push(`genuine completed n=${genuine.length} < ${RELEASE_GATE_THRESHOLDS.minProductionGenuineCompleted}`);
+    }
+    if (mismatch.length < RELEASE_GATE_THRESHOLDS.minProductionMismatchCompleted) {
+      blockingReasons.push(`mismatch completed n=${mismatch.length} < ${RELEASE_GATE_THRESHOLDS.minProductionMismatchCompleted}`);
+    }
+    if (ood.length < RELEASE_GATE_THRESHOLDS.minProductionOodCompleted) {
+      blockingReasons.push(`OOD completed n=${ood.length} < ${RELEASE_GATE_THRESHOLDS.minProductionOodCompleted}`);
+    }
     if (genuineFpr.high === null || genuineFpr.high > RELEASE_GATE_THRESHOLDS.maxFprWilsonUpper) {
       blockingReasons.push(`genuine FPR Wilson 95% upper=${genuineFpr.high?.toFixed(4) ?? 'null'} > ${RELEASE_GATE_THRESHOLDS.maxFprWilsonUpper}`);
     }

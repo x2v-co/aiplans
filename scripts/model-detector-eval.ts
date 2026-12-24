@@ -8,7 +8,7 @@
  *   npx tsx scripts/model-detector-eval.ts --input /path/to/eval-records.jsonl [--mode pilot|production_release]
  */
 import fs from 'node:fs';
-import { evaluateStratumGate, type EvalSampleRecord } from '../src/lib/model-detector/eval-metrics';
+import { evaluateStratumGate, validateEvalSampleRecord, type EvalSampleRecord } from '../src/lib/model-detector/eval-metrics';
 
 function parseArgs(argv: string[]) {
   let inputPath = '';
@@ -34,8 +34,8 @@ function main() {
   const { inputPath, mode } = parseArgs(process.argv.slice(2));
   const lines = fs.readFileSync(inputPath, 'utf8').split('\n').map((l) => l.trim()).filter(Boolean);
   const byStratum = new Map<string, EvalSampleRecord[]>();
-  for (const line of lines) {
-    const rec = JSON.parse(line) as EvalSampleRecord;
+  for (let i = 0; i < lines.length; i++) {
+    const rec = validateEvalSampleRecord(JSON.parse(lines[i]) as unknown, `${inputPath}:${i + 1}`);
     const key = `${rec.stratum.model}|${rec.stratum.protocol}|${rec.stratum.client}`;
     const bucket = byStratum.get(key) ?? [];
     bucket.push(rec);
