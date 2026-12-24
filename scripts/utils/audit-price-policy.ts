@@ -48,6 +48,9 @@ const INPUT_ONLY_1103 = new Map(DECISION_1103_SPECS.filter(spec => spec.inputOnl
   .map(spec => [spec.slug, new Set(decision1103ChannelProviders(spec))]));
 
 export function isVerifiedFreeOutput(modelSlug: string | undefined, providerSlug: string | undefined, input: number | null) {
+  // 2026-12-24: OpenRouter /api/v1/models and /api/v1/models/scaledown/toolcall-fast/endpoints
+  // both report prompt 0.00000004 USD/token and explicit completion "0".
+  if (providerSlug === 'openrouter' && modelSlug === 'scaledown-toolcall-fast' && input === 0.04) return true;
   // docs.liquid.ai/lfm/models/d1.md, verified 2026-12-15: official input-only tariffs.
   if (providerSlug === 'liquid' && LIQUID_D1_3_SPECS.some(spec => spec.slug === modelSlug && spec.input === input)) return true;
   // Cloudflare changelog 2026-12-11: Clef 2 has the same $0.24/M input-only tariff.

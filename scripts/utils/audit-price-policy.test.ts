@@ -31,3 +31,11 @@ test('OpenRouter explicit 0/0 is published free; null or one-sided zero is not',
   assert.equal(isOpenRouterPublishedFree('together-ai', 0, 0), false);
   assert.equal(isOpenRouterPublishedFree(undefined, 0, 0), false);
 });
+
+test('Toolcall Fast free output requires the exact OpenRouter model and verified input price', () => {
+  const model = 'scaledown-toolcall-fast';
+  assert.equal(isVerifiedFreeOutput(model, 'openrouter', 0.04), true);
+  for (const input of [null, 0, -1, 0.05]) assert.equal(isVerifiedFreeOutput(model, 'openrouter', input), false);
+  assert.equal(isVerifiedFreeOutput(model, 'scaledown', 0.04), false);
+  assert.equal(isVerifiedFreeOutput('scaledown-toolcall-fast-free', 'openrouter', 0.04), false);
+});
