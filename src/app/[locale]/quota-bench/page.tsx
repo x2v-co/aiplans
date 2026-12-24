@@ -7,10 +7,13 @@ import { claudeProQuotaFaq } from '@/lib/claude-pro-opus55';
 import { googleAiUltraQuotaFaq } from '@/lib/google-ai-ultra-5x';
 import { GuideDates } from '@/components/guide-summary-card';
 import { QuotaLeaderboard } from '@/components/quota-leaderboard';
+import { QuotaBudgetCalculator } from '@/components/quota-budget-calculator';
 import { FeaturedSubscriptionPairs } from '@/components/featured-subscription-pairs';
 import { getCachedWhitelistPlanPairs } from '@/lib/compare-plan-pairs-cache';
 import { QUOTA_BENCH_SPOKES } from '@/lib/quota-bench-spokes';
-import { QUOTA_LEADERBOARD_PUBLISHED_AT, QUOTA_LEADERBOARD_UPDATED_AT } from '@/lib/quota-leaderboard';
+import { QUOTA_LEADER_ROWS, QUOTA_LEADERBOARD_PUBLISHED_AT, QUOTA_LEADERBOARD_UPDATED_AT } from '@/lib/quota-leaderboard';
+import { loadQuotaLedgerBundle } from '@/lib/quota/ledger';
+import { buildCalculatorSeedPlans } from '@/lib/quota/quota-bench-adapter';
 
 export const revalidate = 300;
 
@@ -53,16 +56,23 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
   const toc = zh
     ? [
       { href: '#leaderboard', label: '月费倍数排行榜' },
+      { href: '#calculator', label: '预算与盈亏平衡计算器' },
       { href: '#reports', label: '各套餐实测报告' },
       { href: '#faq', label: '常见问题与评测规则' },
       { href: '#pairs', label: '热门套餐对比' },
     ]
     : [
       { href: '#leaderboard', label: 'Leaderboard' },
+      { href: '#calculator', label: 'Budget Calculator' },
       { href: '#reports', label: 'Plan Reports' },
       { href: '#faq', label: 'FAQ & Method' },
       { href: '#pairs', label: 'Plan Comparisons' },
     ];
+
+  // Assemble per-(plan, model, scenario) entries using independent plan-windows.json registry
+  // (never derives knownActiveWindows from measured rows; never shares hardcoded prices across models).
+  const ledgerBundle = loadQuotaLedgerBundle();
+  const calculatorPlans = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, ledgerBundle.planWindows);
 
   return (
     <>
@@ -103,6 +113,11 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
         <section id="leaderboard" className="scroll-mt-20">
           <QuotaLeaderboard locale={locale} />
         </section>
+
+        <QuotaBudgetCalculator
+          locale={locale}
+          seedPlans={calculatorPlans}
+        />
 
         <section id="reports" className="mt-10 scroll-mt-20">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
