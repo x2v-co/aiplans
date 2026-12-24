@@ -72,7 +72,11 @@ export default async function QuotaBenchPage({ params }: { params: Promise<{ loc
   // Assemble per-(plan, model, scenario) entries using independent plan-windows.json registry
   // (never derives knownActiveWindows from measured rows; never shares hardcoded prices across models).
   const ledgerBundle = loadQuotaLedgerBundle();
-  const calculatorPlans = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, ledgerBundle.planWindows);
+  const calculatorPlans = buildCalculatorSeedPlans(
+    QUOTA_LEADER_ROWS,
+    ledgerBundle.planWindows,
+    ledgerBundle.sharedPools,
+  );
 
   return (
     <>

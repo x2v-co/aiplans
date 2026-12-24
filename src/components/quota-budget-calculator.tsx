@@ -308,9 +308,21 @@ export function QuotaBudgetCalculator({
               {selectedPlan.servedModel} · {zh ? `场景: ${selectedPlan.scenarioId}` : `scenario: ${selectedPlan.scenarioId}`} · {fmtUsd(selectedPlan.monthlyFeeUsd)}/mo
             </span>
           </div>
-          <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-            {zh ? `窗口覆盖度：${planInput.effectiveCap.coverage}` : `Window coverage: ${planInput.effectiveCap.coverage}`}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedPlan.sharedPoolId && (
+              <span
+                className="rounded-full border border-purple-300 bg-purple-50 px-2.5 py-0.5 text-[11px] font-medium text-purple-900 dark:border-purple-800 dark:bg-purple-950/50 dark:text-purple-200"
+                data-testid="shared-pool-badge"
+              >
+                {zh
+                  ? `同池共享不可叠加：${selectedPlan.sharedPoolId}`
+                  : `Shared pool (non-additive): ${selectedPlan.sharedPoolId}`}
+              </span>
+            )}
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              {zh ? `窗口覆盖度：${planInput.effectiveCap.coverage}` : `Window coverage: ${planInput.effectiveCap.coverage}`}
+            </span>
+          </div>
         </div>
 
         {officialQ === null && paygP === null ? (

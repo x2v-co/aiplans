@@ -2,5 +2,19 @@
   "schemaVersion": 1,
   "updatedAt": "2026-12-24",
   "description": "Shared quota pools across multiple models within a plan. Capacities of models sharing a poolId must never be summed.",
-  "pools": []
+  "pools": [
+    {
+      "poolId": "google-ai-ultra-5x-gemini-pool",
+      "planSlug": "google-ai-ultra-5x",
+      "models": [
+        "gemini-4-neon",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "orchestrator-neon",
+        "orchestrator-carbon"
+      ],
+      "sourceUrl": "https://aiplans.dev/reports/google-ai-ultra-5x-gemini4-2026-12-18.json",
+      "notes": "All Gemini Models on Antigravity CLI draw from one shared 5h/weekly pool; separate from the unmeasured 3p Claude/GPT pool."
+    }
+  ]
 }
