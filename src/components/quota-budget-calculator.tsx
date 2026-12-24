@@ -486,6 +486,23 @@ export function QuotaBudgetCalculator({
           </div>
         )}
       </div>
+
+      {/* Native <a> intentionally triggers full document navigation into the GA-free isolated /model-detector root. */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-3.5 py-2.5 text-xs text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400">
+        <span>
+          {zh
+            ? '低价第三方 API 渠道可能存在模型替换或高截断风险；被检测标记为掺水（flagged_mismatch）的渠道会自动退出最低价基准。'
+            : 'Low-cost third-party API channels may substitute models or truncate replies; channels flagged as mismatch are automatically excluded from lowest-price PAYG rankings.'}
+        </span>
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- Intentional full document load into GA-free /model-detector root */}
+        <a
+          href="/model-detector"
+          className="shrink-0 font-medium text-blue-600 hover:underline dark:text-blue-400"
+          data-testid="calculator-model-detector-link"
+        >
+          {zh ? '用零 Relay 模型检测器验真 API 渠道 →' : 'Verify API channel in Zero-Relay Model Detector →'}
+        </a>
+      </div>
     </section>
   );
 }

@@ -226,3 +226,59 @@ test('Codex #531 R2 P2: omitted evidenceQuality fails closed to conditional (exc
   });
   assert.equal(budget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, false);
 });
+
+test('channel quality gating: flagged_mismatch channels unconditionally exit ranking; verifiedChannelsOnly excludes unverified channels', () => {
+  const cheapFlaggedPaid: PaygChannelInput = {
+    providerSlug: 'suspect-relay',
+    providerName: 'Suspect Relay',
+    modelSlug: 'model-x',
+    prices: { input: 0.01, cacheRead: 0.01, cacheWrite: 0.01, cacheWriteBasis: 'official_equals_input', output: 0.01 },
+    verificationStatus: 'flagged_mismatch',
+    verifiedAt: '2026-12-24',
+    sourceUrl: 'https://example.com/suspect',
+  };
+  const flaggedFree: PaygChannelInput = {
+    ...freeChannel,
+    providerSlug: 'suspect-free',
+    verificationStatus: 'flagged_mismatch',
+  };
+  const verifiedPaid: PaygChannelInput = {
+    ...paidChannel,
+    providerSlug: 'verified-official',
+    prices: { input: 2, cacheRead: 2, cacheWrite: 2, cacheWriteBasis: 'official_equals_input', output: 2 },
+    verificationStatus: 'verified_authentic',
+  };
+
+  // Default mode: flagged_mismatch (both paid and free) MUST be excluded; unverified paidChannel ($1) still ranks
+  const defaultEval = evaluatePaygChannels(
+    [cheapFlaggedPaid, flaggedFree, paidChannel, verifiedPaid],
+    STANDARD_MIXES_V2.coding_high_cache_no_write,
+  );
+  assert.equal(defaultEval.flaggedMismatchChannels.length, 2);
+  assert.equal(defaultEval.freeConditionalChannels.length, 0);
+  assert.equal(defaultEval.bestPaidChannel?.channel.providerSlug, 'official-a');
+
+  // Strict verified-only mode: unverified (including omitted verificationStatus) exits ranking, leaving verifiedPaid ($2)
+  const strictUsage = evaluateByTargetUsage({
+    targetMonthlyTokens: 20e6,
+    plans: [],
+    channels: [cheapFlaggedPaid, paidChannel, verifiedPaid],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+    verifiedChannelsOnly: true,
+  });
+  assert.equal(strictUsage.paygBaseline.flaggedMismatchChannels.length, 1);
+  assert.equal(strictUsage.paygBaseline.unverifiedExcludedChannels.length, 1);
+  assert.equal(strictUsage.paygBaseline.bestPaidChannel?.channel.providerSlug, 'verified-official');
+  assert.equal(strictUsage.paygTotalCostUsd, 40); // 20M * $2/M
+
+  // If no verified channel exists under verifiedChannelsOnly, PAYG baseline is null
+  const noVerifiedBudget = evaluateByBudget({
+    monthlyBudgetUsd: 100,
+    spendRemainderOnApi: true,
+    plans: [],
+    channels: [cheapFlaggedPaid, paidChannel],
+    mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+    verifiedChannelsOnly: true,
+  });
+  assert.equal(noVerifiedBudget.paygTokens, null);
+});

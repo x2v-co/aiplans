@@ -526,4 +526,18 @@ test('Codex PR #534 R4 P1 & P2: nearly identical mixes differing by 1e-7 produce
   assert.equal(plans.length, 2);
   assert.notEqual(plans[0].planSlug, plans[1].planSlug, 'near mixes differing by >1e-9 must never share planSlug');
   assert.notEqual(plans[0].verifiedCondition?.label, plans[1].verifiedCondition?.label, 'near mixes must never share display label');
+
+  // Multi-group stress check (Codex #534 R5 suggestion): 4 closely spaced mixes (outputPct = 0, 1e-8, 1e-6, 1e-4; all > 1e-9 L1)
+  const epsilons = [0, 1e-3, 1e-1, 10];
+  const fourMixBatches: LedgerBatchRecord[] = epsilons.flatMap((outTok, idx) => [
+    makeV2Batch({ batchId: `f-${idx}-5h-1`, windowKind: '5h', independentRunId: `f${idx}-1`, servedModel: claudeModel, tokensConsumed: { input: 10_000_000 - outTok, cacheRead: 0, cacheWrite: 0, output: outTok } }),
+    makeV2Batch({ batchId: `f-${idx}-5h-2`, windowKind: '5h', independentRunId: `f${idx}-2`, servedModel: claudeModel, tokensConsumed: { input: 10_000_000 - outTok, cacheRead: 0, cacheWrite: 0, output: outTok } }),
+    makeV2Batch({ batchId: `f-${idx}-wk-1`, windowKind: 'weekly', independentRunId: `f${idx}-3`, servedModel: claudeModel, tokensConsumed: { input: 40_000_000 - 4 * outTok, cacheRead: 0, cacheWrite: 0, output: 4 * outTok } }),
+    makeV2Batch({ batchId: `f-${idx}-wk-2`, windowKind: 'weekly', independentRunId: `f${idx}-4`, servedModel: claudeModel, tokensConsumed: { input: 40_000_000 - 4 * outTok, cacheRead: 0, cacheWrite: 0, output: 4 * outTok } }),
+  ]);
+  const fourBuilt = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, fourMixBatches);
+  const fourPlans = fourBuilt.filter((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic');
+  assert.equal(fourPlans.length, 4);
+  assert.equal(new Set(fourPlans.map((p) => p.planSlug)).size, 4);
+  assert.equal(new Set(fourPlans.map((p) => p.verifiedCondition?.label)).size, 4);
 });

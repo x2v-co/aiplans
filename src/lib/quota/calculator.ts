@@ -7,6 +7,8 @@ import {
   type UsageMixV2,
 } from './engine';
 
+export type ChannelVerificationStatus = 'verified_authentic' | 'unverified' | 'flagged_mismatch';
+
 export type PaygChannelInput = {
   providerSlug: string;
   providerName: string;
@@ -14,6 +16,13 @@ export type PaygChannelInput = {
   prices: ListPricesV2;
   /** Optional disclosed free monthly token allowance if price is $0. */
   freeMonthlyTokenCap?: number | null;
+  /**
+   * Model-detector verification status (Track B).
+   * - `flagged_mismatch`: unconditionally excluded from lowest-price PAYG rankings.
+   * - `unverified` (default when omitted): allowed unless `verifiedOnly` is enabled.
+   * - `verified_authentic`: passed independent blind verification gate.
+   */
+  verificationStatus?: ChannelVerificationStatus;
   verifiedAt: string;
   sourceUrl: string;
 };
@@ -47,7 +56,12 @@ export type PlanCapacityInput = {
 
 export type EvaluatedPaygChannel = {
   channel: PaygChannelInput;
-  status: 'paid_ok' | 'free_conditional' | 'incomplete_missing_cache_write';
+  status:
+    | 'paid_ok'
+    | 'free_conditional'
+    | 'incomplete_missing_cache_write'
+    | 'excluded_flagged_mismatch'
+    | 'excluded_unverified';
   blendedPricePerMTok: number | null;
 };
 
@@ -56,19 +70,35 @@ export type PaygBaselineSummary = {
   paidChannelsRanked: EvaluatedPaygChannel[];
   freeConditionalChannels: EvaluatedPaygChannel[];
   incompleteChannels: EvaluatedPaygChannel[];
+  flaggedMismatchChannels: EvaluatedPaygChannel[];
+  unverifiedExcludedChannels: EvaluatedPaygChannel[];
 };
 
 export function evaluatePaygChannels(
   channels: readonly PaygChannelInput[],
   mix: UsageMixV2,
+  options?: { verifiedOnly?: boolean },
 ): PaygBaselineSummary {
   validateMixV2(mix);
 
   const paid: EvaluatedPaygChannel[] = [];
   const free: EvaluatedPaygChannel[] = [];
   const incomplete: EvaluatedPaygChannel[] = [];
+  const flaggedMismatch: EvaluatedPaygChannel[] = [];
+  const unverifiedExcluded: EvaluatedPaygChannel[] = [];
+  const verifiedOnly = Boolean(options?.verifiedOnly);
 
   for (const channel of channels) {
+    const verificationStatus: ChannelVerificationStatus = channel.verificationStatus ?? 'unverified';
+    if (verificationStatus === 'flagged_mismatch') {
+      flaggedMismatch.push({ channel, status: 'excluded_flagged_mismatch', blendedPricePerMTok: null });
+      continue;
+    }
+    if (verifiedOnly && verificationStatus !== 'verified_authentic') {
+      unverifiedExcluded.push({ channel, status: 'excluded_unverified', blendedPricePerMTok: null });
+      continue;
+    }
+
     const res = blendedPricePerMTokV2(channel.prices, mix);
     if (res.status !== 'ok') {
       incomplete.push({ channel, status: 'incomplete_missing_cache_write', blendedPricePerMTok: null });
@@ -88,6 +118,8 @@ export function evaluatePaygChannels(
     paidChannelsRanked: paid,
     freeConditionalChannels: free,
     incompleteChannels: incomplete,
+    flaggedMismatchChannels: flaggedMismatch,
+    unverifiedExcludedChannels: unverifiedExcluded,
   };
 }
 
@@ -199,13 +231,14 @@ export function evaluateByTargetUsage(params: {
   plans: readonly PlanCapacityInput[];
   channels: readonly PaygChannelInput[];
   mix: UsageMixV2;
+  verifiedChannelsOnly?: boolean;
 }): UsageDecisionReport {
-  const { targetMonthlyTokens, plans, channels, mix } = params;
+  const { targetMonthlyTokens, plans, channels, mix, verifiedChannelsOnly } = params;
   if (!Number.isFinite(targetMonthlyTokens) || targetMonthlyTokens < 0) {
     throw new RangeError('targetMonthlyTokens must be finite and nonnegative');
   }
 
-  const paygBaseline = evaluatePaygChannels(channels, mix);
+  const paygBaseline = evaluatePaygChannels(channels, mix, { verifiedOnly: verifiedChannelsOnly });
   const P = paygBaseline.bestPaidChannel?.blendedPricePerMTok ?? null;
   const paygTotalCostUsd = P !== null ? (targetMonthlyTokens * P) / 1e6 : null;
   const hasConditionalFreeOption = paygBaseline.freeConditionalChannels.length > 0;
@@ -424,13 +457,14 @@ export function evaluateByBudget(params: {
   plans: readonly PlanCapacityInput[];
   channels: readonly PaygChannelInput[];
   mix: UsageMixV2;
+  verifiedChannelsOnly?: boolean;
 }): BudgetDecisionReport {
-  const { monthlyBudgetUsd, spendRemainderOnApi, plans, channels, mix } = params;
+  const { monthlyBudgetUsd, spendRemainderOnApi, plans, channels, mix, verifiedChannelsOnly } = params;
   if (!Number.isFinite(monthlyBudgetUsd) || monthlyBudgetUsd < 0) {
     throw new RangeError('monthlyBudgetUsd must be finite and nonnegative');
   }
 
-  const paygBaseline = evaluatePaygChannels(channels, mix);
+  const paygBaseline = evaluatePaygChannels(channels, mix, { verifiedOnly: verifiedChannelsOnly });
   const P = paygBaseline.bestPaidChannel?.blendedPricePerMTok ?? null;
   const paygTokens = P !== null ? (monthlyBudgetUsd / P) * 1e6 : null;
 
