@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-24",
+  "description": "Shared quota pools across multiple models within a plan. Capacities of models sharing a poolId must never be summed.",
+  "pools": []
+}
