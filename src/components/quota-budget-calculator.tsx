@@ -367,40 +367,75 @@ export function QuotaBudgetCalculator({
               {zh ? '同预算纯付费 API 可得（按 P 计算）：' : 'Pure paid PAYG at budget (using P): '}
               <strong className="tabular-nums text-zinc-900 dark:text-zinc-100">{fmtTokensM(budgetReport.paygTokens, zh)}</strong>
             </div>
-            {budgetReport.withinBudgetCompletePlans.map((item) => (
-              <div
-                key={item.plan.planSlug}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-zinc-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-zinc-100"
-                data-testid="budget-complete-plan-result"
-              >
-                <div>
-                  <strong>{item.plan.planName}</strong>
-                  <span className="ml-2 text-zinc-500">
-                    {fmtUsd(item.plan.monthlyFeeUsd)}/mo
-                    {spendRemainderOnApi && item.remainderUsd > 0 ? ` + ${fmtUsd(item.remainderUsd)} API` : ''}
-                  </span>
+            {budgetReport.withinBudgetCompletePlans.map((item) => {
+              const apiExtraTokens = spendRemainderOnApi && paygP !== null && item.remainderUsd > 0
+                ? (item.remainderUsd / paygP) * 1e6
+                : 0;
+              const planLow = item.plan.effectiveCap.effectiveTokens.low;
+              const planHigh = item.plan.effectiveCap.effectiveTokens.high;
+              const missingPForRemainder = spendRemainderOnApi && item.remainderUsd > 0 && paygP === null;
+              return (
+                <div
+                  key={item.plan.planSlug}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2.5 text-zinc-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-zinc-100"
+                  data-testid="budget-complete-plan-result"
+                >
+                  <div>
+                    <strong>{item.plan.planName}</strong>
+                    <span className="ml-2 text-zinc-500">
+                      {fmtUsd(item.plan.monthlyFeeUsd)}/mo
+                      {apiExtraTokens > 0
+                        ? ` + ${fmtUsd(item.remainderUsd)} API`
+                        : missingPForRemainder
+                          ? (zh ? `（缺少 P，剩余预算 ${fmtUsd(item.remainderUsd)} 未使用）` : ` (no P; ${fmtUsd(item.remainderUsd)} remainder unused)`)
+                          : ''}
+                    </span>
+                  </div>
+                  <div className="font-medium tabular-nums">
+                    {apiExtraTokens > 0
+                      ? (zh
+                        ? `订阅容量 ${fmtTokensM(planLow, zh)}–${fmtTokensM(planHigh, zh)} + API 补量 ${fmtTokensM(apiExtraTokens, zh)} = 合计 ${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`
+                        : `Plan ${fmtTokensM(planLow, zh)}–${fmtTokensM(planHigh, zh)} + API ${fmtTokensM(apiExtraTokens, zh)} = Total ${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`)
+                      : `${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`}
+                    {item.beatsPaygGuaranteed ? (zh ? '（保证优于纯 API）' : ' (guaranteed > PAYG)') : ''}
+                  </div>
                 </div>
-                <div className="font-medium tabular-nums">
-                  {`${fmtTokensM(item.usableTokens.low, zh)}–${fmtTokensM(item.usableTokens.high, zh)}`}
-                  {item.beatsPaygGuaranteed ? (zh ? '（保证优于纯 API）' : ' (guaranteed > PAYG)') : ''}
-                </div>
-              </div>
-            ))}
+              );
+            })}
             {budgetReport.overBudgetPlans.length > 0 && (
               <div>{zh ? '所选套餐月费高于当前预算（已折叠为超预算参考）。' : 'Selected plan exceeds monthly budget (folded as over-budget reference).'}</div>
             )}
-            {budgetReport.partialCoveragePlans.length > 0 && (
-              <div>
-                {budgetReport.partialCoveragePlans[0].usableTokens.high !== null
-                  ? (
-                    <>
-                      {zh ? '所选套餐窗口覆盖度为 partial，仅可给出容量上界：' : 'Selected plan has partial window coverage; upper bound only: '}
-                      <strong className="tabular-nums">{fmtTokensM(budgetReport.partialCoveragePlans[0].usableTokens.high, zh)}</strong>
-                    </>
-                  )
-                  : (zh ? '订阅容量未知（请输入官方折算单价 Q）。' : 'Plan capacity unknown (enter official list rate Q).')}
-              </div>
-            )}
+            {budgetReport.partialCoveragePlans.length > 0 && (() => {
+              const pItem = budgetReport.partialCoveragePlans[0];
+              const planCapHigh = pItem.plan.effectiveCap.effectiveTokens.high;
+              const apiExtraTokens = spendRemainderOnApi && paygP !== null && pItem.remainderUsd > 0
+                ? (pItem.remainderUsd / paygP) * 1e6
+                : 0;
+              const missingPForRemainder = spendRemainderOnApi && pItem.remainderUsd > 0 && paygP === null;
+              return (
+                <div>
+                  {planCapHigh !== null
+                    ? (
+                      <>
+                        {zh ? '所选套餐窗口覆盖度为 partial（仅给上界）：' : 'Selected plan has partial window coverage (upper bound only): '}
+                        <strong className="tabular-nums text-zinc-900 dark:text-zinc-100">
+                          {apiExtraTokens > 0
+                            ? (zh
+                              ? `订阅容量 ≤${fmtTokensM(planCapHigh, zh)} + API 补量 ${fmtTokensM(apiExtraTokens, zh)} = 合计 ≤${fmtTokensM(pItem.usableTokens.high, zh)}`
+                              : `Plan ≤${fmtTokensM(planCapHigh, zh)} + API ${fmtTokensM(apiExtraTokens, zh)} = Total ≤${fmtTokensM(pItem.usableTokens.high, zh)}`)
+                            : `≤${fmtTokensM(planCapHigh, zh)}`}
+                        </strong>
+                        {missingPForRemainder && (
+                          <span className="ml-1.5 text-zinc-500">
+                            {zh ? `（缺少 P，剩余预算 ${fmtUsd(pItem.remainderUsd)} 未使用）` : `(no P; ${fmtUsd(pItem.remainderUsd)} remainder unused)`}
+                          </span>
+                        )}
+                      </>
+                    )
+                    : (zh ? '订阅容量未知（请输入官方折算单价 Q）。' : 'Plan capacity unknown (enter official list rate Q).')}
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
