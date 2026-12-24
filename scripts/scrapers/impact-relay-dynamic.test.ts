@@ -96,3 +96,31 @@ test('Impact Relay scrape succeeds when every mapped id is still billed in USD p
     globalThis.fetch = original;
   }
 });
+
+test('reduced catalog requires both complete matching feeds and preserves unseen rows', async () => {
+  const original = globalThis.fetch;
+  const ids = Object.keys(IMPACT_MODEL_SLUGS).filter(id => !id.startsWith('claude-') && id !== 'gemini-3.5-flash-lite');
+  const data = ids.map(id => row(id, 0.1, 0.5));
+  const rates = ids.map(model_name => ({
+    model_name, enable_groups: ['default'], quota_type: 0, model_ratio: 0.05, completion_ratio: 5,
+  }));
+  globalThis.fetch = async url => Response.json(String(url).endsWith('/models')
+    ? { currency: 'USD', data }
+    : { currency: 'USD', success: true, group_ratio: { default: 1 },
+      model_ratio_unit: '2 USD per 1M input tokens', data: rates });
+  try {
+    const result = await scrapeImpactRelayDynamic();
+    assert.equal(result.success, true);
+    assert.equal(result.prices.length, 18);
+    assert.ok(result.warnings?.length);
+    rates[0].completion_ratio = 4;
+    assert.equal((await scrapeImpactRelayDynamic()).success, false);
+    rates[0].completion_ratio = 5;
+    rates.pop();
+    assert.equal((await scrapeImpactRelayDynamic()).success, false);
+    data.pop();
+    assert.equal((await scrapeImpactRelayDynamic()).success, false);
+  } finally {
+    globalThis.fetch = original;
+  }
+});

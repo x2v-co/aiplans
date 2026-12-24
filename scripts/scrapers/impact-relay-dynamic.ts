@@ -32,6 +32,8 @@ const IMPACT_RELAY_MODELS_PAGE = 'https://impact-relay.com/models';
  * instead of publishing a handful of leftovers.
  */
 export const IMPACT_MODEL_SLUGS: Record<string, string> = {
+  'gpt-6.3-astra': 'gpt-6.3-astra',
+  'gemini-3.8-flash': 'gemini-3.8-flash',
   'gpt-6.2-sol': 'gpt-6.2-sol',
   'gpt-6.2-astra': 'gpt-6.2-astra',
   'gpt-6.1-sol': 'openai-gpt-6-1-sol',
@@ -236,6 +238,38 @@ export function parseImpactRelayPayload(payload: ImpactPayload): ParsedImpactCat
   return { prices, variants, errors, skipped };
 }
 
+// 2026-12-24: both public feeds omitted Claude and Gemini 3.5 Flash Lite.
+// Only accept this exact smaller set, with every rate independently matched.
+async function confirmReducedCatalog(prices: ScrapedPrice[]): Promise<boolean> {
+  const expected = Object.keys(IMPACT_MODEL_SLUGS).filter(id =>
+    !id.startsWith('claude-') && id !== 'gemini-3.5-flash-lite');
+  if (prices.length !== 18 || expected.length !== prices.length) return false;
+  const response = await fetch('https://api.impact-relay.com/v1/pricing/new-api', {
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (!response.ok) throw new Error(`Impact Relay pricing confirmation HTTP ${response.status}`);
+  const feed = await response.json();
+  if (feed?.success !== true || feed.currency !== 'USD' || feed.group_ratio?.default !== 1
+    || feed.model_ratio_unit !== '2 USD per 1M input tokens' || !Array.isArray(feed.data)) return false;
+  const rows = new Map<string, { model_ratio: number; completion_ratio: number }>();
+  for (const row of feed.data) {
+    const id = row?.model_name;
+    if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(IMPACT_MODEL_SLUGS, id)) continue;
+    if (rows.has(id) || row.quota_type !== 0 || !Array.isArray(row.enable_groups)
+      || !row.enable_groups.includes('default') || !Number.isFinite(row.model_ratio)
+      || !Number.isFinite(row.completion_ratio)) return false;
+    rows.set(id, row);
+  }
+  return rows.size === expected.length && expected.every(id => {
+    const rate = rows.get(id);
+    const price = prices.find(p => p.modelSlug === IMPACT_MODEL_SLUGS[id]);
+    if (!rate || !price) return false;
+    const input = rate.model_ratio * 2;
+    return Math.abs(price.inputPricePer1M - input) < 1e-9
+      && Math.abs(price.outputPricePer1M - input * rate.completion_ratio) < 1e-9;
+  });
+}
+
 export async function scrapeImpactRelayDynamic(): Promise<ScraperResult> {
   const startTime = Date.now();
   try {
@@ -254,7 +288,9 @@ export async function scrapeImpactRelayDynamic(): Promise<ScraperResult> {
     const parsed = parseImpactRelayPayload(payload);
     const errors = [...parsed.errors];
 
-    if (parsed.prices.length < MIN_IMPACT_PRICES) {
+    const reduced = errors.length === 0 && parsed.prices.length < MIN_IMPACT_PRICES
+      && await confirmReducedCatalog(parsed.prices);
+    if (!reduced && parsed.prices.length < MIN_IMPACT_PRICES) {
       const listed = new Set((payload.data as ImpactModel[]).map(row => String(row?.id ?? '')));
       const gone = Object.keys(IMPACT_MODEL_SLUGS).filter(name => !listed.has(name));
       const unmapped = parsed.skipped.filter(reason => reason.endsWith(': no canonical model mapping'))
@@ -279,6 +315,8 @@ export async function scrapeImpactRelayDynamic(): Promise<ScraperResult> {
       success: errors.length === 0 && parsed.prices.length > 0,
       prices: parsed.prices,
       variants: parsed.variants,
+      // Suppress automatic retirement while the missing family is under review.
+      warnings: reduced ? ['Reduced Impact Relay catalog confirmed by both APIs. Preserve unseen rows for review.'] : undefined,
       errors: errors.length > 0 ? errors : undefined,
     };
   } catch (error) {
