@@ -325,6 +325,15 @@ test('Codex PR #527 P1-2: drift detection is strictly permutation-invariant acro
   assert.equal(detectShadowWeightDrift([z1, z2, h1, h2]).status, 'repeated_drift');
   assert.equal(detectShadowWeightDrift([z1, h1, h2, z2]).status, 'repeated_drift');
   assert.equal(detectShadowWeightDrift([h2, z1, h1, z2]).status, 'repeated_drift');
+
+  // Codex R2 P2: 4 distinct single-run scenarios (0%, 25%, 50%, 75%) have NO repeated retest of the same pair -> suspected_drift
+  const sA = mkMixBatch(0, 20, 'rA');
+  const sB = mkMixBatch(25, 24, 'rB');
+  const sC = mkMixBatch(50, 28, 'rC');
+  const sD = mkMixBatch(75, 32, 'rD');
+  const fourSingle = detectShadowWeightDrift([sA, sB, sC, sD]);
+  assert.equal(fourSingle.status, 'suspected_drift');
+  assert.equal(fourSingle.repeatedSameDirection, false);
 });
 
 test('Codex PR #527 P2: projectBatchToTargetMix rejects mismatched external officialPriceSnapshot', () => {

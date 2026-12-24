@@ -547,6 +547,10 @@ function compareMixCanonical(a: UsageMixV2, b: UsageMixV2): number {
   return 0;
 }
 
+function mixCanonicalKey(m: UsageMixV2): string {
+  return `${m.inputPct.toFixed(6)}:${m.cacheReadPct.toFixed(6)}:${m.cacheWritePct.toFixed(6)}:${m.outputPct.toFixed(6)}`;
+}
+
 /**
  * Tests whether batches across distinct mixes (L1 >= 20pp) are compatible with
  * API-list-price proportional billing. Completely invariant to input array ordering.
@@ -576,6 +580,8 @@ export function detectShadowWeightDrift(inputs: DriftBatchInput[]): DriftAssessm
   type DisjointEdge = {
     runLo: string;
     runHi: string;
+    /** Canonical pair of observed mixes so repeated_drift requires re-testing the SAME mix pair. */
+    mixPairKey: string;
     /** +1 if canonically-smaller mix has higher usd/pp; -1 if canonically-larger mix has higher usd/pp. */
     direction: -1 | 1;
   };
@@ -600,10 +606,12 @@ export function detectShadowWeightDrift(inputs: DriftBatchInput[]): DriftAssessm
       const loRange = loItem.evaluation.usdPerPct!;
       const hiRange = hiItem.evaluation.usdPerPct!;
 
+      const mixPairKey = `${mixCanonicalKey(loItem.evaluation.observedMix)}||${mixCanonicalKey(hiItem.evaluation.observedMix)}`;
+
       if (loRange.low > hiRange.high) {
-        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, direction: 1 });
+        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, mixPairKey, direction: 1 });
       } else if (hiRange.low > loRange.high) {
-        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, direction: -1 });
+        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, mixPairKey, direction: -1 });
       }
     }
   }
@@ -643,13 +651,13 @@ export function detectShadowWeightDrift(inputs: DriftBatchInput[]): DriftAssessm
   }
 
   // Exact permutation-invariant check for >= 2 vertex-disjoint same-direction edges
-  // (4 distinct independentRunIds across two same-direction disjoint cross-mix pairs).
+  // on the SAME canonical mix pair (4 distinct independentRunIds across a repeated retest of the same pair).
   let repeatedSameDirection = false;
   for (let i = 0; i < disjointEdges.length && !repeatedSameDirection; i++) {
     for (let j = i + 1; j < disjointEdges.length; j++) {
       const e1 = disjointEdges[i];
       const e2 = disjointEdges[j];
-      if (e1.direction !== e2.direction) continue;
+      if (e1.direction !== e2.direction || e1.mixPairKey !== e2.mixPairKey) continue;
       const runs = new Set([e1.runLo, e1.runHi, e2.runLo, e2.runHi]);
       if (runs.size === 4) {
         repeatedSameDirection = true;
