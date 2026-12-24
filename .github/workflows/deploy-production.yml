@@ -48,6 +48,9 @@ jobs:
       - name: Audit vertical catalog
         run: npm run audit:verticals
 
+      - name: Install zsh for shell compatibility tests
+        run: command -v zsh >/dev/null 2>&1 || (sudo apt-get update && sudo apt-get install -y zsh)
+
       # Gate the release on the DB-free unit suite (scripts/test-unit.mjs): a
       # merge to main ships straight to production, so failing tests must stop
       # the deploy job. No continue-on-error.
