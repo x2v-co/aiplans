@@ -19,6 +19,7 @@ import { buildPlansIndexPricingCopy } from '@/lib/pricing-seo';
 import { getPlansSeoProviders } from '@/lib/pricing-seo-data';
 import { buildGatewaySectionRows, gatewaySectionCopy, GATEWAY_SECTION_ID, type GatewaySectionSource } from '@/lib/gateway-subscription-section';
 import { publicProviderDescription } from '@/lib/public-catalog-copy';
+import { DoubaoWorkNote } from '@/components/doubao-work-note';
 
 
 export async function generateMetadata({
@@ -135,6 +136,8 @@ export default async function PlansIndexPage({
             {isZh ? '提交供应商或专属优惠' : 'Submit a provider or exclusive offer'}
           </Link>
         </div>
+
+        <DoubaoWorkNote locale={locale} />
 
         <div className="mb-6 flex flex-wrap gap-2">
           <LimitedTimeOfferToggle locale={locale} path="/plans" active={promoOnly}

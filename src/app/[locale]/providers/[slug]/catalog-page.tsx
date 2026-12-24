@@ -52,6 +52,7 @@ import { XUltraQuota } from '@/components/x-ultra-quota';
 import { QoderMiniMaxM4FreeNote } from '@/components/qoder-minimax-m4-free-note';
 import { QwenTokenPlanNote } from '@/components/qwen-token-plan-note';
 import { VolcengineAgentPlanNote } from '@/components/volcengine-agent-plan-note';
+import { DoubaoWorkNote } from '@/components/doubao-work-note';
 import { BailianDeepSeekFlashNote } from '@/components/bailian-deepseek-flash-note';
 import { QwenOmniRealtimeNote } from '@/components/qwen-omni-realtime-note';
 import { TogetherDeepSeekFlash1214Note } from '@/components/together-deepseek-flash-1214-note';
@@ -293,6 +294,7 @@ export default async function ProviderPage({
         {providerSlug === 'qoder' && <QoderMiniMaxM4FreeNote locale={locale} now={now} />}
         {providerSlug === 'qwen' && <QwenTokenPlanNote locale={locale} />}
         {providerSlug === 'volcengine' && <VolcengineAgentPlanNote locale={locale} />}
+        {(providerSlug === 'volcengine' || providerSlug === 'seed') && <DoubaoWorkNote locale={locale} />}
 
         {comparisons.length > 0 && (
           <section aria-labelledby="provider-subscriptions-heading" className="mb-10 rounded-xl border p-6">
