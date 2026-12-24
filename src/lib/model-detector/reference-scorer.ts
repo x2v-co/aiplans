@@ -15,6 +15,24 @@ import {
 const MAGIC_BYTES = [0x41, 0x50, 0x4d, 0x44] as const; // "APMD"
 const FORMAT_VERSION = 1;
 export const REFERENCE_VOCAB_SIZE = DUBIAS_PROTOCOL.maxInt - DUBIAS_PROTOCOL.minInt + 1; // 355
+export const MIN_VALID_INTEGERS_PER_ROUND = Math.max(
+  DUBIAS_PROTOCOL.minAcceptedNumbers,
+  Math.ceil(DUBIAS_PROTOCOL.requestedCount * DUBIAS_PROTOCOL.minCoverageRatio),
+); // 165
+
+function countValidIntegersInRound(seq: readonly number[]): number {
+  let count = 0;
+  for (const val of seq) {
+    if (Number.isInteger(val) && val >= DUBIAS_PROTOCOL.minInt && val <= DUBIAS_PROTOCOL.maxInt) {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+function filterQualifiedRounds(sequences: readonly (readonly number[])[]): (readonly number[])[] {
+  return sequences.filter((seq) => countValidIntegersInRound(seq) >= MIN_VALID_INTEGERS_PER_ROUND);
+}
 
 export type ReferenceModelProfile = {
   modelId: string;
@@ -200,7 +218,8 @@ export function scoreDubiasEngine(
   profiles: readonly ReferenceModelProfile[],
   thresholds: DubiasScoringThresholds = DEFAULT_DUBIAS_THRESHOLDS,
 ): SingleEngineDecision {
-  const validRoundCount = validSequences.length;
+  const qualifiedSequences = filterQualifiedRounds(validSequences);
+  const validRoundCount = qualifiedSequences.length;
   if (validRoundCount < DUBIAS_PROTOCOL.requiredValidRounds) {
     return {
       engine: 'dubias',
@@ -208,7 +227,7 @@ export function scoreDubiasEngine(
       validRoundCount,
       topCandidates: [],
       attributedModel: null,
-      reason: `requires ${DUBIAS_PROTOCOL.requiredValidRounds} valid rounds (got ${validRoundCount})`,
+      reason: `requires ${DUBIAS_PROTOCOL.requiredValidRounds} valid rounds with >=${MIN_VALID_INTEGERS_PER_ROUND} integers each (got ${validRoundCount})`,
     };
   }
   if (profiles.length === 0) {
@@ -222,7 +241,7 @@ export function scoreDubiasEngine(
     };
   }
 
-  const { counts, total } = buildEmpiricalHistogram(validSequences);
+  const { counts, total } = buildEmpiricalHistogram(qualifiedSequences);
   if (total === 0) {
     return {
       engine: 'dubias',
@@ -301,7 +320,8 @@ export function scoreModelTraceEngine(
   profiles: readonly ReferenceModelProfile[],
   smoothingAlpha = 0.02,
 ): SingleEngineDecision {
-  const validRoundCount = validSequences.length;
+  const qualifiedSequences = filterQualifiedRounds(validSequences);
+  const validRoundCount = qualifiedSequences.length;
   if (validRoundCount < MODELTRACE_PROTOCOL.requiredValidRounds) {
     return evaluateModelTraceBalancedGate({
       validRoundCount,
@@ -317,7 +337,7 @@ export function scoreModelTraceEngine(
     });
   }
 
-  const { counts, total } = buildEmpiricalHistogram(validSequences);
+  const { counts, total } = buildEmpiricalHistogram(qualifiedSequences);
   if (total === 0) {
     return evaluateModelTraceBalancedGate({
       validRoundCount: 0,

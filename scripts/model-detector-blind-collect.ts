@@ -33,6 +33,7 @@ import { sha256Hex, validateReferenceManifest } from '../src/lib/model-detector/
 import {
   createDualEngineReferenceScorer,
   decodeReferenceProfilesBin,
+  MIN_VALID_INTEGERS_PER_ROUND,
 } from '../src/lib/model-detector/reference-scorer';
 
 export type BlindCollectTarget = {
@@ -266,9 +267,109 @@ function isValidCompletedRoundCount(count: number, required: number): boolean {
 }
 
 /**
+ * Strictly validates a RawSequenceRecord and recomputes per-round validity from actual
+ * integer sequences (never trusts caller-supplied roundValidity or validRounds booleans/counts).
+ */
+export function validateRawSequenceRecord(raw: unknown, label = 'rawRecord'): RawSequenceRecord {
+  if (!isRecord(raw)) throw new TypeError(`${label}: expected JSON object`);
+  if (typeof raw.sampleId !== 'string' || !raw.sampleId.trim()) {
+    throw new TypeError(`${label}.sampleId must be a non-empty string`);
+  }
+  if (!isRecord(raw.stratum)
+    || typeof raw.stratum.model !== 'string' || !raw.stratum.model.trim()
+    || typeof raw.stratum.protocol !== 'string' || !VALID_PROTOCOLS.has(raw.stratum.protocol as DetectorProtocol)
+    || typeof raw.stratum.client !== 'string' || !raw.stratum.client.trim()) {
+    throw new TypeError(`${label}.stratum invalid`);
+  }
+  if (typeof raw.cohort !== 'string' || !VALID_COHORTS.has(raw.cohort as EvalCohort)) {
+    throw new RangeError(`${label}.cohort invalid`);
+  }
+  if (!Array.isArray(raw.integerSequences)) {
+    throw new TypeError(`${label}.integerSequences must be an array`);
+  }
+  if (!Array.isArray(raw.roundValidity) || raw.roundValidity.length !== raw.integerSequences.length) {
+    throw new RangeError(`${label}.roundValidity must be a boolean array matching integerSequences length`);
+  }
+  if (typeof raw.validRounds !== 'number' || !Number.isInteger(raw.validRounds) || raw.validRounds < 0) {
+    throw new RangeError(`${label}.validRounds must be a nonnegative integer`);
+  }
+  if (typeof raw.networkErrors !== 'number' || !Number.isInteger(raw.networkErrors) || raw.networkErrors < 0) {
+    throw new RangeError(`${label}.networkErrors must be a nonnegative integer`);
+  }
+  if (typeof raw.invalidReplies !== 'number' || !Number.isInteger(raw.invalidReplies) || raw.invalidReplies < 0) {
+    throw new RangeError(`${label}.invalidReplies must be a nonnegative integer`);
+  }
+  if (!isRecord(raw.tokensUsed)
+    || typeof raw.tokensUsed.input !== 'number' || !Number.isFinite(raw.tokensUsed.input) || raw.tokensUsed.input < 0
+    || typeof raw.tokensUsed.output !== 'number' || !Number.isFinite(raw.tokensUsed.output) || raw.tokensUsed.output < 0) {
+    throw new RangeError(`${label}.tokensUsed invalid`);
+  }
+  if (raw.estimatedCostUsd !== null && (typeof raw.estimatedCostUsd !== 'number' || !Number.isFinite(raw.estimatedCostUsd) || raw.estimatedCostUsd < 0)) {
+    throw new RangeError(`${label}.estimatedCostUsd must be null or finite nonnegative`);
+  }
+
+  let recomputedValidRounds = 0;
+  const validatedSequences: number[][] = [];
+  const validatedFlags: boolean[] = [];
+
+  for (let i = 0; i < raw.integerSequences.length; i++) {
+    const seq = raw.integerSequences[i];
+    const flag = raw.roundValidity[i];
+    if (typeof flag !== 'boolean') {
+      throw new TypeError(`${label}.roundValidity[${i}] must be a strict boolean`);
+    }
+    if (!Array.isArray(seq)) {
+      throw new TypeError(`${label}.integerSequences[${i}] must be an array of integers`);
+    }
+    const cleanSeq: number[] = [];
+    for (let j = 0; j < seq.length; j++) {
+      const n = seq[j];
+      if (typeof n !== 'number' || !Number.isInteger(n) || n < DUBIAS_PROTOCOL.minInt || n > DUBIAS_PROTOCOL.maxInt) {
+        throw new RangeError(`${label}.integerSequences[${i}][${j}] must be an integer in [${DUBIAS_PROTOCOL.minInt}, ${DUBIAS_PROTOCOL.maxInt}]`);
+      }
+      cleanSeq.push(n);
+    }
+    const recomputedValid = cleanSeq.length >= MIN_VALID_INTEGERS_PER_ROUND;
+    if (flag !== recomputedValid) {
+      throw new RangeError(
+        `${label}.roundValidity[${i}]=${flag} contradicts sequence length ${cleanSeq.length} (min required ${MIN_VALID_INTEGERS_PER_ROUND})`,
+      );
+    }
+    if (recomputedValid) recomputedValidRounds += 1;
+    validatedSequences.push(cleanSeq);
+    validatedFlags.push(recomputedValid);
+  }
+
+  if (raw.validRounds !== recomputedValidRounds) {
+    throw new RangeError(
+      `${label}.validRounds=${raw.validRounds} contradicts recomputed valid rounds ${recomputedValidRounds}`,
+    );
+  }
+
+  return {
+    sampleId: raw.sampleId,
+    stratum: {
+      model: raw.stratum.model,
+      protocol: raw.stratum.protocol,
+      client: raw.stratum.client,
+    },
+    cohort: raw.cohort as EvalCohort,
+    integerSequences: validatedSequences,
+    roundValidity: validatedFlags,
+    validRounds: recomputedValidRounds,
+    networkErrors: raw.networkErrors,
+    invalidReplies: raw.invalidReplies,
+    tokensUsed: { input: raw.tokensUsed.input, output: raw.tokensUsed.output },
+    estimatedCostUsd: raw.estimatedCostUsd,
+    collectedAt: typeof raw.collectedAt === 'string' ? raw.collectedAt : '',
+  };
+}
+
+/**
  * Scores collected RawSequenceRecord entries with an explicit DualEngineScorerFn,
- * enforcing blind input isolation (no cohort, no real sampleId/targetId) and strict
- * integer round-count validation for both engines (blocking NaN/fractional/insufficient bypasses).
+ * enforcing strict per-round sequence validation (never trusting pre-labeled flags),
+ * blind input isolation (no cohort, no real sampleId/targetId), and strict integer
+ * round-count validation for both engines.
  */
 export function scoreRawSequences(params: {
   rawSequences: readonly RawSequenceRecord[];
@@ -278,7 +379,8 @@ export function scoreRawSequences(params: {
     throw new TypeError('scoreRawSequences requires an explicit real DualEngineScorerFn');
   }
 
-  return params.rawSequences.map((raw, idx) => {
+  return params.rawSequences.map((rawInput, idx) => {
+    const raw = validateRawSequenceRecord(rawInput, `rawSequences[${idx}]`);
     let verdict: EvalSampleRecord['verdict'];
     let failureKind: EvalSampleRecord['failureKind'];
 
@@ -288,7 +390,7 @@ export function scoreRawSequences(params: {
     } else {
       const rounds = raw.integerSequences.map((sequence, rIdx) => ({
         sequence,
-        valid: Boolean(raw.roundValidity[rIdx]),
+        valid: raw.roundValidity[rIdx],
       }));
       const validIntegerSequences = rounds.filter((r) => r.valid).map((r) => r.sequence);
 
@@ -339,7 +441,8 @@ export function scoreRawSequences(params: {
 }
 
 /**
- * Loads a local verified reference manifest + SHA-256 checked `.bin` asset and scores
+ * Loads a local verified reference manifest + SHA-256 checked `.bin` asset, verifies that
+ * the manifest's `indexedModels` exactly matches the decoded binary profile set, and scores
  * a collected raw-sequences JSONL file offline into validated EvalSampleRecord[].
  */
 export async function scoreRawSequencesFileWithLocalManifest(params: {
@@ -367,16 +470,25 @@ export async function scoreRawSequencesFileWithLocalManifest(params: {
   }
 
   const profiles = decodeReferenceProfilesBin(bytes);
+
+  // Enforce exact normalized model-set parity between manifest.indexedModels and decoded binary profiles.
+  const norm = (s: string) => s.trim().toLowerCase();
+  const manifestSet = new Set(manifest.indexedModels.map(norm));
+  const binSet = new Set(profiles.map((p) => norm(p.modelId)));
+  const missingInBin = Array.from(manifestSet).filter((m) => !binSet.has(m));
+  const extraInBin = Array.from(binSet).filter((m) => !manifestSet.has(m));
+  if (missingInBin.length > 0 || extraInBin.length > 0) {
+    throw new RangeError(
+      `Manifest indexedModels mismatch with binary "${asset.id}": missingInBin=[${missingInBin.join(', ')}], extraInBin=[${extraInBin.join(', ')}]`,
+    );
+  }
+
   const scorer = createDualEngineReferenceScorer(profiles);
 
   const lines = fs.readFileSync(params.rawSequencesPath, 'utf8').split(/\r?\n/).filter((l) => l.trim().length > 0);
-  const rawSequences = lines.map((line, idx) => {
-    const parsed = JSON.parse(line) as RawSequenceRecord;
-    if (!parsed || typeof parsed !== 'object' || typeof parsed.sampleId !== 'string' || !Array.isArray(parsed.integerSequences)) {
-      throw new TypeError(`${params.rawSequencesPath}:${idx + 1}: invalid RawSequenceRecord`);
-    }
-    return parsed;
-  });
+  const rawSequences = lines.map((line, idx) =>
+    validateRawSequenceRecord(JSON.parse(line) as unknown, `${params.rawSequencesPath}:${idx + 1}`),
+  );
 
   return scoreRawSequences({ rawSequences, scorer });
 }

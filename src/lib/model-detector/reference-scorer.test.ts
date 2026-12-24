@@ -121,4 +121,8 @@ test('dual-engine reference scorer attributes genuine, catches mismatch, abstain
   // 4. Only 2 valid rounds -> insufficient_replies in both engines
   assert.equal(scoreDubiasEngine([alphaSeq, alphaSeq], PROFILES).status, 'insufficient_replies');
   assert.equal(scoreModelTraceEngine([alphaSeq, alphaSeq], PROFILES).status, 'insufficient_replies');
+
+  // 5. Codex PR #535 P1: 3 rounds with only 1 integer each (<165) -> insufficient_replies in both engines
+  assert.equal(scoreDubiasEngine([[40], [40], [40]], PROFILES).status, 'insufficient_replies');
+  assert.equal(scoreModelTraceEngine([[40], [40], [40]], PROFILES).status, 'insufficient_replies');
 });

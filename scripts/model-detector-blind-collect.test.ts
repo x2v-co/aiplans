@@ -508,6 +508,50 @@ test('PR B3-a E2E: offline --score-raw loads SHA-256 verified .bin reference pro
     assert.equal(summary.strataCount, 1);
     assert.equal(summary.summaries[0].genuineFpr.successes, 0);
     assert.equal(summary.summaries[0].genuineFpr.total, 1);
+
+    // Codex PR #535 P1: 1-integer rounds falsely flagged roundValidity=[true,true,true] MUST be rejected (never pass gate)
+    const forgedShortPath = path.join(tmp, 'forged-short.jsonl');
+    fs.writeFileSync(forgedShortPath, `${JSON.stringify({
+      sampleId: 'forged-1',
+      stratum: { model: 'gpt-6.3-astra', protocol: 'openai_responses', client: 'direct' },
+      cohort: 'in_library_genuine',
+      integerSequences: [[30], [30], [30]],
+      roundValidity: [true, true, true],
+      validRounds: 3,
+      networkErrors: 0,
+      invalidReplies: 0,
+      tokensUsed: { input: 10, output: 10 },
+      estimatedCostUsd: null,
+      collectedAt: '2026-12-24T17:15:00Z',
+    })}\n`);
+    await assert.rejects(
+      () => scoreRawSequencesFileWithLocalManifest({
+        rawSequencesPath: forgedShortPath,
+        manifestPath,
+        assetDir: tmp,
+        assetId: 'reference-profiles',
+      }),
+      /contradicts sequence length/,
+    );
+
+    // Codex PR #535 P2: manifest.indexedModels mismatching binary profile set MUST be rejected
+    const mismatchManifestPath = path.join(tmp, 'manifest-mismatch.json');
+    fs.writeFileSync(mismatchManifestPath, JSON.stringify({
+      schemaVersion: 1,
+      generatedAt: '2026-12-24T00:00:00Z',
+      pinnedUpstreamCommits: { dubias: '567fb2bf', modeltrace: '9dfc8ae9' },
+      indexedModels: ['claude-opus-5-5'], // missing gpt-6.3-astra which is in the bin
+      assets: [{ id: 'reference-profiles', path: `/model-detector/${binName}`, sha256: hash, bytes: binBytes.byteLength }],
+    }));
+    await assert.rejects(
+      () => scoreRawSequencesFileWithLocalManifest({
+        rawSequencesPath: rawPath,
+        manifestPath: mismatchManifestPath,
+        assetDir: tmp,
+        assetId: 'reference-profiles',
+      }),
+      /indexedModels mismatch/,
+    );
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
