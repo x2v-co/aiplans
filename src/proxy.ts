@@ -113,10 +113,16 @@ export function createProxy(
       return NextResponse.redirect(request.nextUrl, locale === defaultLocale ? 308 : 307);
     }
 
+    // Isolated zero-relay workbench and its static fingerprint assets (.bin/.wasm/.json/.txt)
+    // bypass locale routing so the document stays outside src/app/[locale]/layout.tsx (no GA).
+    if (pathname === '/model-detector' || pathname.startsWith('/model-detector/')) {
+      return NextResponse.next();
+    }
+
     // Dots also occur in model slugs (minimax-m3.1-flash). Only known file
     // extensions bypass locale routing; an arbitrary dot is not a static file.
     // Keep this list in sync with the file types under public/ (md: /reports/*.md).
-    const isStaticFile = /\.(?:avif|bmp|css|csv|eot|gif|html|ico|jpe?g|js|json|map|md|mjs|mp3|mp4|ogg|otf|pdf|png|svg|ttf|txt|wasm|webm|webmanifest|webp|woff2?|xml|zip)$/i.test(pathname);
+    const isStaticFile = /\.(?:avif|bin|bmp|css|csv|eot|gif|html|ico|jpe?g|js|json|map|md|mjs|mp3|mp4|ogg|otf|pdf|png|svg|ttf|txt|wasm|webm|webmanifest|webp|woff2?|xml|zip)$/i.test(pathname);
     if (!isInfrastructurePath(pathname) && !isStaticFile) {
       request.nextUrl.pathname = `/${defaultLocale}${pathname}`;
       // Same rule as `/` → `/en`: crawlers have no locale cookie, so a

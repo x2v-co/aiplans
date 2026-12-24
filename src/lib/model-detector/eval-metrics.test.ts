@@ -162,13 +162,40 @@ test('Codex R3 P1: exhaustive 4x4x5=80 table-driven test for (cohort, failureKin
     estimatedCostUsd: 0.001,
   };
 
+  // Independent hardcoded set of all 21 legal (cohort|failureKind|verdict) tuples (eliminates tautological self-testing).
+  const expectedLegalSet = new Set<string>([
+    'in_library_genuine|network_error|null',
+    'in_library_mismatch|network_error|null',
+    'claimed_indexed_actual_ood|network_error|null',
+    'claimed_unindexed|network_error|null',
+    'in_library_genuine|invalid_reply|null',
+    'in_library_mismatch|invalid_reply|null',
+    'claimed_indexed_actual_ood|invalid_reply|null',
+    'claimed_unindexed|invalid_reply|null',
+    'in_library_genuine|model_abstention|inconclusive',
+    'in_library_mismatch|model_abstention|inconclusive',
+    'claimed_indexed_actual_ood|model_abstention|inconclusive',
+    'in_library_genuine|none|match',
+    'in_library_genuine|none|mismatch',
+    'in_library_genuine|none|inconclusive',
+    'in_library_mismatch|none|match',
+    'in_library_mismatch|none|mismatch',
+    'in_library_mismatch|none|inconclusive',
+    'claimed_indexed_actual_ood|none|match',
+    'claimed_indexed_actual_ood|none|mismatch',
+    'claimed_indexed_actual_ood|none|inconclusive',
+    'claimed_unindexed|none|unindexed_model',
+  ]);
+
   let tested = 0;
   let legalCount = 0;
   for (const cohort of cohorts) {
     for (const failureKind of failureKinds) {
       for (const verdict of verdicts) {
         tested += 1;
-        const expectedLegal = isLegalOutcomeCombination(cohort, failureKind, verdict);
+        const key = `${cohort}|${failureKind}|${verdict === null ? 'null' : verdict}`;
+        const expectedLegal = expectedLegalSet.has(key);
+        assert.equal(isLegalOutcomeCombination(cohort, failureKind, verdict), expectedLegal, `mismatch for ${key}`);
         const rec = { ...base, cohort, failureKind, verdict };
         if (expectedLegal) {
           legalCount += 1;
@@ -180,11 +207,5 @@ test('Codex R3 P1: exhaustive 4x4x5=80 table-driven test for (cohort, failureKin
     }
   }
   assert.equal(tested, 80);
-  // Legal count:
-  // - network_error (4 cohorts * 1 null = 4)
-  // - invalid_reply (4 cohorts * 1 null = 4)
-  // - model_abstention (3 indexed cohorts * 1 inconclusive = 3)
-  // - none (3 indexed cohorts * 3 [match,mismatch,inconclusive] + 1 unindexed * 1 [unindexed_model] = 10)
-  // Total = 21 legal, 59 illegal
   assert.equal(legalCount, 21);
 });
