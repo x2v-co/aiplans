@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { QUOTA_LEADER_ROWS, type LeaderRow } from '../quota-leaderboard';
-import { effectiveMonthlyCapV2, STANDARD_SCHEDULES } from './engine';
+import { buildPlanCapacityInputFromSeed } from '../../components/quota-budget-calculator';
+import { evaluateByBudget, evaluateByTargetUsage, type PaygChannelInput } from './calculator';
+import { effectiveMonthlyCapV2, STANDARD_MIXES_V2, STANDARD_SCHEDULES } from './engine';
 import { loadQuotaLedgerBundle, type LedgerBatchRecord } from './ledger';
 import { buildCalculatorSeedPlans } from './quota-bench-adapter';
 
@@ -144,7 +146,7 @@ function makeV2Batch(overrides: Partial<LedgerBatchRecord> & {
     servedModel: overrides.servedModel ?? 'Claude Opus 5.5',
     windowKind: overrides.windowKind,
     scenarioId: overrides.scenarioId ?? 'agentic',
-    measuredAt: '2026-12-24T12:00:00Z',
+    measuredAt: overrides.measuredAt ?? '2026-12-24T12:00:00Z',
     independentRunId: overrides.independentRunId,
     meter: overrides.meter ?? {
       before: 0,
@@ -246,4 +248,115 @@ test('PR A4: upgrades plan to v2_multi_batch_verified ONLY when every known acti
   ];
   const resDisjoint = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, disjointBatches);
   assert.equal(resDisjoint.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
+});
+
+test('Codex PR #534 P1-1: manual Q (both Q=5 and Q=1) MUST stay conditional and never flip beatsPaygGuaranteed or deterministic recommendation', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const targetModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+  const fullV2Batches: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'b-5h-1', windowKind: '5h', independentRunId: 'run-5h-1', servedModel: targetModel, afterPct: 50, inputTokens: 10_000_000 }),
+    makeV2Batch({ batchId: 'b-5h-2', windowKind: '5h', independentRunId: 'run-5h-2', servedModel: targetModel, afterPct: 50, inputTokens: 10_000_000 }),
+    makeV2Batch({ batchId: 'b-wk-1', windowKind: 'weekly', independentRunId: 'run-wk-1', servedModel: targetModel, afterPct: 50, inputTokens: 40_000_000 }),
+    makeV2Batch({ batchId: 'b-wk-2', windowKind: 'weekly', independentRunId: 'run-wk-2', servedModel: targetModel, afterPct: 50, inputTokens: 40_000_000 }),
+  ];
+  const upgraded = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, fullV2Batches);
+  const claudeAgentic = upgraded.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!;
+  assert.equal(claudeAgentic.evidenceQuality, 'v2_multi_batch_verified');
+
+  const cheapPayg: PaygChannelInput = {
+    providerSlug: 'cheap-api',
+    providerName: 'Cheap API',
+    modelSlug: targetModel,
+    prices: { input: 0.02, cacheRead: 0.02, cacheWrite: 0.02, cacheWriteBasis: 'official_equals_input', output: 0.02 },
+    verifiedAt: '2026-12-24',
+    sourceUrl: 'https://example.com',
+  };
+
+  for (const manualQ of [5, 1]) {
+    const planInput = buildPlanCapacityInputFromSeed(claudeAgentic, manualQ, STANDARD_SCHEDULES.workday);
+    assert.equal(planInput.projectionBasis, 'manual_q_conditional');
+
+    const budget = evaluateByBudget({
+      monthlyBudgetUsd: 100,
+      spendRemainderOnApi: true,
+      plans: [planInput],
+      channels: [cheapPayg],
+      mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+    });
+    assert.equal(budget.withinBudgetCompletePlans[0].beatsPaygGuaranteed, false, `manual Q=${manualQ} must never claim guaranteed savings`);
+
+    const usage = evaluateByTargetUsage({
+      targetMonthlyTokens: 200e6,
+      plans: [planInput],
+      channels: [cheapPayg],
+      mix: STANDARD_MIXES_V2.coding_high_cache_no_write,
+    });
+    assert.equal(usage.recommendedPlans.length, 0, `manual Q=${manualQ} must not enter deterministic recommendations`);
+    assert.equal(usage.unverifiedOrExcludedPlans[0].eligibleForDeterministicRecommendation, false);
+  }
+
+  // Omitting manual Q uses v2 native observed-mix tokens directly (`native_exact_mix`)
+  const nativeInput = buildPlanCapacityInputFromSeed(claudeAgentic, null, STANDARD_SCHEDULES.workday);
+  assert.equal(nativeInput.projectionBasis, 'native_exact_mix');
+  assert.ok(nativeInput.effectiveCap.effectiveTokens.low !== null && nativeInput.effectiveCap.effectiveTokens.low > 300e6);
+});
+
+test('Codex PR #534 P1-2: rejects unisolated shared-pool batches, pre-effectiveFrom batches, and mixed contextTier batches', () => {
+  const bundle = loadQuotaLedgerBundle();
+  const neonRow = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Google AI Ultra (5x)' && r.model.toLowerCase().includes('neon'))!;
+  const claudeModel = QUOTA_LEADER_ROWS.find((r) => r.plan === 'Claude Pro' && r.mix === 'agentic')!.model;
+
+  // Case 1: Google AI Ultra (5x) Neon with isolatedFromPool=false -> MUST NOT upgrade
+  const unisolatedNeon: LedgerBatchRecord[] = [
+    makeV2Batch({
+      batchId: 'neon-1', planSlug: 'google-ai-ultra-5x', servedModel: neonRow.model, scenarioId: neonRow.mix,
+      windowKind: 'weekly', independentRunId: 'n-1',
+      conditions: { scenarioId: neonRow.mix, isolatedFromPool: false },
+    }),
+    makeV2Batch({
+      batchId: 'neon-2', planSlug: 'google-ai-ultra-5x', servedModel: neonRow.model, scenarioId: neonRow.mix,
+      windowKind: 'weekly', independentRunId: 'n-2',
+      conditions: { scenarioId: neonRow.mix, isolatedFromPool: false },
+    }),
+  ];
+  const resUnisolated = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, unisolatedNeon);
+  const neonPlan1 = resUnisolated.find((p) => p.planName === 'Google AI Ultra (5x)' && p.servedModel === neonRow.model)!;
+  assert.equal(neonPlan1.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Case 2: Isolated, but measuredAt (2026-01-01) precedes plan-windows effectiveFrom (2026-12-18) -> MUST NOT upgrade
+  const staleNeon: LedgerBatchRecord[] = [
+    makeV2Batch({
+      batchId: 'neon-old-1', planSlug: 'google-ai-ultra-5x', servedModel: neonRow.model, scenarioId: neonRow.mix,
+      windowKind: 'weekly', independentRunId: 'n-old-1', measuredAt: '2026-01-01T00:00:00Z',
+      conditions: { scenarioId: neonRow.mix, isolatedFromPool: true },
+    }),
+    makeV2Batch({
+      batchId: 'neon-old-2', planSlug: 'google-ai-ultra-5x', servedModel: neonRow.model, scenarioId: neonRow.mix,
+      windowKind: 'weekly', independentRunId: 'n-old-2', measuredAt: '2026-01-02T00:00:00Z',
+      conditions: { scenarioId: neonRow.mix, isolatedFromPool: true },
+    }),
+  ];
+  const resStale = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, staleNeon);
+  const neonPlan2 = resStale.find((p) => p.planName === 'Google AI Ultra (5x)' && p.servedModel === neonRow.model)!;
+  assert.equal(neonPlan2.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Case 3: Mixed contextTiers (1 short + 1 long per window -> neither tier has 2 runs) -> MUST NOT upgrade
+  const mixedCtx: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'c-5h-s', windowKind: '5h', independentRunId: 'r-1', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'short', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'c-5h-l', windowKind: '5h', independentRunId: 'r-2', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'long', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'c-wk-s', windowKind: 'weekly', independentRunId: 'r-3', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'short', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'c-wk-l', windowKind: 'weekly', independentRunId: 'r-4', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'long', isolatedFromPool: true } }),
+  ];
+  const resMixedCtx = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, mixedCtx);
+  assert.equal(resMixedCtx.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
+
+  // Case 4: Cross-window condition mismatch (5h has 2 short runs, weekly has 2 long runs) -> MUST NOT upgrade
+  const crossWinMismatch: LedgerBatchRecord[] = [
+    makeV2Batch({ batchId: 'm-5h-1', windowKind: '5h', independentRunId: 'x-1', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'short', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'm-5h-2', windowKind: '5h', independentRunId: 'x-2', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'short', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'm-wk-1', windowKind: 'weekly', independentRunId: 'x-3', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'long', isolatedFromPool: true } }),
+    makeV2Batch({ batchId: 'm-wk-2', windowKind: 'weekly', independentRunId: 'x-4', servedModel: claudeModel, conditions: { scenarioId: 'agentic', contextTier: 'long', isolatedFromPool: true } }),
+  ];
+  const resCrossWin = buildCalculatorSeedPlans(QUOTA_LEADER_ROWS, bundle.planWindows, bundle.sharedPools, crossWinMismatch);
+  assert.equal(resCrossWin.find((p) => p.planName === 'Claude Pro' && p.scenarioId === 'agentic')!.evidenceQuality, 'legacy_single_account_conditional');
 });

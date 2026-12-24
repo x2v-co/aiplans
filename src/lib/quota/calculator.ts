@@ -20,6 +20,11 @@ export type PaygChannelInput = {
 
 export type EvidenceQuality = 'v2_multi_batch_verified' | 'legacy_single_account_conditional';
 
+export type CapacityProjectionBasis =
+  | 'native_exact_mix'
+  | 'verified_official_snapshot_extrapolation'
+  | 'manual_q_conditional';
+
 export type PlanCapacityInput = {
   planSlug: string;
   planName: string;
@@ -31,6 +36,11 @@ export type PlanCapacityInput = {
   sharedPoolId?: string;
   /** Fail-closed: defaults to legacy_single_account_conditional when omitted. */
   evidenceQuality?: EvidenceQuality;
+  /**
+   * How the plan's token capacity was derived.
+   * Manual user-entered Q (`manual_q_conditional`) is NEVER eligible for deterministic/guaranteed claims.
+   */
+  projectionBasis?: CapacityProjectionBasis;
   hasRoughWindow?: boolean;
   effectiveCap: EffectiveMonthlyCapResult;
 };
@@ -204,7 +214,10 @@ export function evaluateByTargetUsage(params: {
     const F = plan.monthlyFeeUsd;
     const cap = plan.effectiveCap;
     const breakeven = computeBreakeven(F, cap, P);
-    const evidenceStrong = (plan.evidenceQuality ?? 'legacy_single_account_conditional') === 'v2_multi_batch_verified' && !plan.hasRoughWindow;
+    const evidenceStrong =
+      (plan.evidenceQuality ?? 'legacy_single_account_conditional') === 'v2_multi_batch_verified'
+      && !plan.hasRoughWindow
+      && plan.projectionBasis !== 'manual_q_conditional';
 
     const fullUtilizationUnitPricePerMTok = {
       low: cap.effectiveTokens.high !== null && cap.effectiveTokens.high > 0 ? realUnitPrice(F, cap.effectiveTokens.high) : null,
@@ -466,7 +479,10 @@ export function evaluateByBudget(params: {
 
     const low = cap.effectiveTokens.low + extraTokens;
     const high = cap.effectiveTokens.high + extraTokens;
-    const evidenceStrong = (plan.evidenceQuality ?? 'legacy_single_account_conditional') === 'v2_multi_batch_verified' && !plan.hasRoughWindow;
+    const evidenceStrong =
+      (plan.evidenceQuality ?? 'legacy_single_account_conditional') === 'v2_multi_batch_verified'
+      && !plan.hasRoughWindow
+      && plan.projectionBasis !== 'manual_q_conditional';
     withinBudgetCompletePlans.push({
       plan,
       withinBudget: true,

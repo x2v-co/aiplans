@@ -29,6 +29,8 @@ export type CalculatorSeedPlan = {
   knownActiveWindows: WindowKind[];
   /** Per-window measured API-list USD ranges (grouped by plan + model + scenarioId). */
   measuredWindowUsd: Partial<Record<WindowKind, { low: number; high: number }>>;
+  /** Per-window native observed-mix token capacity ranges when backed by v2 multi-batch verification. */
+  measuredWindowNativeTokens?: Partial<Record<WindowKind, { low: number; high: number }>>;
 };
 
 /**
@@ -89,65 +91,112 @@ const MIN_INDEPENDENT_V2_RUNS_PER_WINDOW = 2;
 
 type VerifiedV2WindowSummary = {
   usdRange: { low: number; high: number };
+  nativeTokensRange: { low: number; high: number };
   independentRunCount: number;
   qualifiedBatchCount: number;
 };
 
+type VerifiedV2ConditionGroup = {
+  conditionKey: string;
+  windows: Partial<Record<WindowKind, VerifiedV2WindowSummary>>;
+};
+
+function batchConditionKey(batch: LedgerBatchRecord): string {
+  const ctx = (batch.conditions.contextTier ?? 'default').trim().toLowerCase() || 'default';
+  const peak = batch.conditions.peakStatus ?? 'unknown';
+  return `${ctx}::${peak}`;
+}
+
 /**
- * Evaluates v2 ledger batches per (registryPlanSlug, normalizedServedModel, scenarioId, windowKind).
- * A window is v2-verified ONLY when:
- * - aggregateBatchesV2 status === 'ok' (at least one non-coarse finite batch)
- * - no intraScenarioVarianceWarning across high-precision batches
- * - at least MIN_INDEPENDENT_V2_RUNS_PER_WINDOW distinct independentRunIds among
- *   non-coarse finite batches that all have complete official USD valuation.
+ * Evaluates v2 ledger batches per (registryPlanSlug, normalizedServedModel, scenarioId, conditionKey, windowKind).
+ * Pre-filters strictly before grouping:
+ * - Rejects batches with `conditions.isolatedFromPool !== true` (shared-pool contamination).
+ * - Rejects batches whose plan is missing from `planWindowsRegistry` or whose `measuredAt`
+ *   precedes `planWindowsRegistry[planSlug].effectiveFrom`.
+ * - Separates incompatible conditions (`contextTier`, `peakStatus`) so cross-tier batches never
+ *   masquerade as repeated measurements and cross-window upgrades enforce consistent conditions.
  */
 function buildVerifiedV2Index(
   batches: readonly LedgerBatchRecord[],
-): Map<string, Partial<Record<WindowKind, VerifiedV2WindowSummary>>> {
-  const grouped = new Map<string, Map<WindowKind, LedgerBatchRecord[]>>();
+  planWindowsRegistry: Readonly<Record<string, PlanWindowsEntry>>,
+): Map<string, VerifiedV2ConditionGroup[]> {
+  const grouped = new Map<string, Map<string, Map<WindowKind, LedgerBatchRecord[]>>>();
 
   for (const batch of batches) {
-    const groupKey = `${slugify(batch.planSlug)}::${slugify(batch.servedModel)}::${slugify(batch.conditions.scenarioId)}`;
-    let byWin = grouped.get(groupKey);
+    // 1. Must be isolated from shared pools to attribute capacity to a single model.
+    if (batch.conditions.isolatedFromPool !== true) continue;
+
+    // 2. Must match a registered plan window rule and be measured on/after its effectiveFrom date.
+    const planKey = slugify(batch.planSlug);
+    const registryEntry = Object.hasOwn(planWindowsRegistry, planKey)
+      ? planWindowsRegistry[planKey]
+      : undefined;
+    if (!registryEntry) continue;
+    const measuredMs = Date.parse(batch.measuredAt);
+    const effectiveMs = Date.parse(registryEntry.effectiveFrom);
+    if (!Number.isFinite(measuredMs) || !Number.isFinite(effectiveMs) || measuredMs < effectiveMs) {
+      continue;
+    }
+
+    const baseKey = `${planKey}::${slugify(batch.servedModel)}::${slugify(batch.conditions.scenarioId)}`;
+    const condKey = batchConditionKey(batch);
+
+    let byCond = grouped.get(baseKey);
+    if (!byCond) {
+      byCond = new Map<string, Map<WindowKind, LedgerBatchRecord[]>>();
+      grouped.set(baseKey, byCond);
+    }
+    let byWin = byCond.get(condKey);
     if (!byWin) {
       byWin = new Map<WindowKind, LedgerBatchRecord[]>();
-      grouped.set(groupKey, byWin);
+      byCond.set(condKey, byWin);
     }
     const list = byWin.get(batch.windowKind) ?? [];
     list.push(batch);
     byWin.set(batch.windowKind, list);
   }
 
-  const verified = new Map<string, Partial<Record<WindowKind, VerifiedV2WindowSummary>>>();
-  for (const [groupKey, byWin] of grouped.entries()) {
-    const winMap: Partial<Record<WindowKind, VerifiedV2WindowSummary>> = {};
-    for (const [windowKind, records] of byWin.entries()) {
-      const evals: Array<{ record: LedgerBatchRecord; evaluation: BatchEvaluationV2 }> = records.map((record) => ({
-        record,
-        evaluation: measuredBatchV2(record),
-      }));
-      const agg = aggregateBatchesV2(evals.map((e) => e.evaluation));
-      if (agg.status !== 'ok' || agg.intraScenarioVarianceWarning) continue;
+  const verified = new Map<string, VerifiedV2ConditionGroup[]>();
+  for (const [baseKey, byCond] of grouped.entries()) {
+    const condGroups: VerifiedV2ConditionGroup[] = [];
+    const sortedCondKeys = Array.from(byCond.keys()).sort();
+    for (const conditionKey of sortedCondKeys) {
+      const byWin = byCond.get(conditionKey)!;
+      const winMap: Partial<Record<WindowKind, VerifiedV2WindowSummary>> = {};
+      for (const [windowKind, records] of byWin.entries()) {
+        const evals: Array<{ record: LedgerBatchRecord; evaluation: BatchEvaluationV2 }> = records.map((record) => ({
+          record,
+          evaluation: measuredBatchV2(record),
+        }));
+        const agg = aggregateBatchesV2(evals.map((e) => e.evaluation));
+        if (agg.status !== 'ok' || agg.intraScenarioVarianceWarning) continue;
 
-      const qualified = evals.filter(
-        (item): item is { record: LedgerBatchRecord; evaluation: Extract<BatchEvaluationV2, { status: 'finite' }> } =>
-          item.evaluation.status === 'finite'
-          && item.evaluation.precisionGrade !== 'coarse'
-          && item.evaluation.windowValueUsd !== null,
-      );
-      const distinctRuns = new Set(qualified.map((q) => q.record.independentRunId));
-      if (distinctRuns.size < MIN_INDEPENDENT_V2_RUNS_PER_WINDOW) continue;
+        const qualified = evals.filter(
+          (item): item is { record: LedgerBatchRecord; evaluation: Extract<BatchEvaluationV2, { status: 'finite' }> } =>
+            item.evaluation.status === 'finite'
+            && item.evaluation.precisionGrade !== 'coarse'
+            && item.evaluation.windowValueUsd !== null,
+        );
+        const distinctRuns = new Set(qualified.map((q) => q.record.independentRunId));
+        if (distinctRuns.size < MIN_INDEPENDENT_V2_RUNS_PER_WINDOW) continue;
 
-      const low = Math.min(...qualified.map((q) => q.evaluation.windowValueUsd!.low));
-      const high = Math.max(...qualified.map((q) => q.evaluation.windowValueUsd!.high));
-      winMap[windowKind] = {
-        usdRange: { low, high },
-        independentRunCount: distinctRuns.size,
-        qualifiedBatchCount: qualified.length,
-      };
+        const low = Math.min(...qualified.map((q) => q.evaluation.windowValueUsd!.low));
+        const high = Math.max(...qualified.map((q) => q.evaluation.windowValueUsd!.high));
+        const tokLow = Math.min(...qualified.map((q) => q.evaluation.nativeWindowTokens.low));
+        const tokHigh = Math.max(...qualified.map((q) => q.evaluation.nativeWindowTokens.high));
+        winMap[windowKind] = {
+          usdRange: { low, high },
+          nativeTokensRange: { low: tokLow, high: tokHigh },
+          independentRunCount: distinctRuns.size,
+          qualifiedBatchCount: qualified.length,
+        };
+      }
+      if (Object.keys(winMap).length > 0) {
+        condGroups.push({ conditionKey, windows: winMap });
+      }
     }
-    if (Object.keys(winMap).length > 0) {
-      verified.set(groupKey, winMap);
+    if (condGroups.length > 0) {
+      verified.set(baseKey, condGroups);
     }
   }
   return verified;
@@ -214,26 +263,40 @@ export function buildCalculatorSeedPlans(
     }
   }
 
-  // Upgrade matching plans when v2 multi-batch evidence covers EVERY known active window.
+  // Upgrade matching plans ONLY when a single consistent condition group covers EVERY known active window.
   if (v2Batches.length > 0) {
-    const v2Index = buildVerifiedV2Index(v2Batches);
+    const v2Index = buildVerifiedV2Index(v2Batches, planWindowsRegistry);
     for (const { seed, registryKey } of byKey.values()) {
       if (!registryKey || seed.knownActiveWindows.length === 0) continue;
       const v2Key = `${slugify(registryKey)}::${slugify(seed.servedModel)}::${slugify(seed.scenarioId)}`;
-      const verifiedWindows = v2Index.get(v2Key);
-      if (!verifiedWindows) continue;
+      const conditionGroups = v2Index.get(v2Key);
+      if (!conditionGroups) continue;
 
-      const allWindowsVerified = seed.knownActiveWindows.every((w) => verifiedWindows[w] !== undefined);
-      if (!allWindowsVerified) continue;
+      // Require one consistent condition group (same contextTier + peakStatus) across all known windows.
+      const qualifyingGroups = conditionGroups.filter((group) =>
+        seed.knownActiveWindows.every((w) => group.windows[w] !== undefined),
+      );
+      if (qualifyingGroups.length === 0) continue;
+
+      // Deterministically pick the qualifying group with the most qualified batches (tie-break by conditionKey).
+      qualifyingGroups.sort((a, b) => {
+        const countA = seed.knownActiveWindows.reduce((acc, w) => acc + a.windows[w]!.qualifiedBatchCount, 0);
+        const countB = seed.knownActiveWindows.reduce((acc, w) => acc + b.windows[w]!.qualifiedBatchCount, 0);
+        return (countB - countA) || a.conditionKey.localeCompare(b.conditionKey);
+      });
+      const chosen = qualifyingGroups[0];
 
       const upgradedUsd: Partial<Record<WindowKind, { low: number; high: number }>> = {};
+      const upgradedNativeTokens: Partial<Record<WindowKind, { low: number; high: number }>> = {};
       let totalBatches = 0;
       for (const w of seed.knownActiveWindows) {
-        const summary = verifiedWindows[w]!;
+        const summary = chosen.windows[w]!;
         upgradedUsd[w] = summary.usdRange;
+        upgradedNativeTokens[w] = summary.nativeTokensRange;
         totalBatches += summary.qualifiedBatchCount;
       }
       seed.measuredWindowUsd = upgradedUsd;
+      seed.measuredWindowNativeTokens = upgradedNativeTokens;
       seed.evidenceQuality = 'v2_multi_batch_verified';
       seed.hasRoughWindow = false;
       seed.v2VerifiedBatchCount = totalBatches;
