@@ -24,6 +24,7 @@ import {
   combineDualEngineDecisions,
   DUBIAS_PROTOCOL,
   isValidDubiasReply,
+  MODELTRACE_PROTOCOL,
   parseIntegerSequence,
   type SingleEngineDecision,
 } from '../src/lib/model-detector/protocols';
@@ -47,6 +48,7 @@ export type RawSequenceRecord = {
   stratum: { model: string; protocol: string; client: string };
   cohort: EvalCohort;
   integerSequences: number[][];
+  roundValidity: boolean[];
   validRounds: number;
   networkErrors: number;
   invalidReplies: number;
@@ -55,11 +57,21 @@ export type RawSequenceRecord = {
   collectedAt: string;
 };
 
-export type DualEngineScorerFn = (params: {
-  target: BlindCollectTarget;
-  integerSequences: number[][];
+/**
+ * Blind input passed to the scorer: ground-truth `cohort` is intentionally omitted
+ * so the scorer cannot peek at labels, and valid sequences are explicitly separated.
+ */
+export type BlindScorerInput = {
+  sampleId: string;
+  claimedModel: string;
+  protocol: DetectorProtocol;
+  stratumClient: string;
+  validIntegerSequences: number[][];
+  rounds: Array<{ sequence: number[]; valid: boolean }>;
   validRounds: number;
-}) => {
+};
+
+export type DualEngineScorerFn = (params: BlindScorerInput) => {
   indexedModels: ReadonlySet<string>;
   dubias: SingleEngineDecision;
   modeltrace: SingleEngineDecision;
@@ -133,15 +145,17 @@ export function validateBlindCollectConfig(raw: unknown): BlindCollectTarget[] {
 
     let inputPricePerMTok: number | undefined;
     let outputPricePerMTok: number | undefined;
-    if (item.inputPricePerMTok !== undefined) {
-      const n = Number(item.inputPricePerMTok);
-      if (!Number.isFinite(n) || n < 0) throw new RangeError(`${label}.inputPricePerMTok must be finite nonnegative`);
-      inputPricePerMTok = n;
+    if (item.inputPricePerMTok !== undefined && item.inputPricePerMTok !== null) {
+      if (typeof item.inputPricePerMTok !== 'number' || !Number.isFinite(item.inputPricePerMTok) || item.inputPricePerMTok < 0) {
+        throw new RangeError(`${label}.inputPricePerMTok must be a finite nonnegative number or null`);
+      }
+      inputPricePerMTok = item.inputPricePerMTok;
     }
-    if (item.outputPricePerMTok !== undefined) {
-      const n = Number(item.outputPricePerMTok);
-      if (!Number.isFinite(n) || n < 0) throw new RangeError(`${label}.outputPricePerMTok must be finite nonnegative`);
-      outputPricePerMTok = n;
+    if (item.outputPricePerMTok !== undefined && item.outputPricePerMTok !== null) {
+      if (typeof item.outputPricePerMTok !== 'number' || !Number.isFinite(item.outputPricePerMTok) || item.outputPricePerMTok < 0) {
+        throw new RangeError(`${label}.outputPricePerMTok must be a finite nonnegative number or null`);
+      }
+      outputPricePerMTok = item.outputPricePerMTok;
     }
 
     return {
@@ -165,17 +179,27 @@ export async function collectRawSequences(params: {
   env: Record<string, string | undefined>;
   fetcher?: typeof fetch;
 }): Promise<RawSequenceRecord[]> {
+  // Preflight check ALL required API keys before issuing any paid request.
+  const missingKeys: string[] = [];
+  for (const target of params.targets) {
+    const val = params.env[target.apiKeyEnv];
+    if (!val || !val.trim()) {
+      missingKeys.push(`${target.apiKeyEnv} (target ${target.targetId})`);
+    }
+  }
+  if (missingKeys.length > 0) {
+    throw new Error(`Missing required environment variable(s) before collection: ${missingKeys.join(', ')}`);
+  }
+
   const rawSequences: RawSequenceRecord[] = [];
   for (const target of params.targets) {
-    const apiKey = params.env[target.apiKeyEnv];
-    if (!apiKey) {
-      throw new Error(`Missing environment variable ${target.apiKeyEnv} for target ${target.targetId}`);
-    }
+    const apiKey = params.env[target.apiKeyEnv]!.trim();
     const effectiveRounds = Math.max(DUBIAS_PROTOCOL.requiredValidRounds, target.roundsPerSample);
 
     for (let s = 0; s < target.samples; s++) {
       const sampleId = `${target.targetId}-${s + 1}`;
       const integerSequences: number[][] = [];
+      const roundValidity: boolean[] = [];
       let validRounds = 0;
       let networkErrors = 0;
       let invalidReplies = 0;
@@ -200,6 +224,7 @@ export async function collectRawSequences(params: {
         const seq = parseIntegerSequence(res.text, DUBIAS_PROTOCOL.minInt, DUBIAS_PROTOCOL.maxInt);
         integerSequences.push(seq);
         const check = isValidDubiasReply(res.text, DUBIAS_PROTOCOL.requestedCount);
+        roundValidity.push(check.accepted);
         if (check.accepted) validRounds += 1;
         else invalidReplies += 1;
       }
@@ -214,6 +239,7 @@ export async function collectRawSequences(params: {
         stratum: { model: target.claimedModel, protocol: target.protocol, client: target.stratumClient },
         cohort: target.cohort,
         integerSequences,
+        roundValidity,
         validRounds,
         networkErrors,
         invalidReplies,
@@ -257,19 +283,46 @@ export async function collectAndScoreTargets(params: {
       verdict = null;
       failureKind = raw.networkErrors > 0 && raw.invalidReplies === 0 ? 'network_error' : 'invalid_reply';
     } else {
+      const rounds = raw.integerSequences.map((sequence, idx) => ({
+        sequence,
+        valid: Boolean(raw.roundValidity[idx]),
+      }));
+      const validIntegerSequences = rounds.filter((r) => r.valid).map((r) => r.sequence);
+
+      // Ground-truth `cohort` is intentionally NOT passed into the blind scorer.
       const scored = params.scorer({
-        target,
-        integerSequences: raw.integerSequences,
+        sampleId: raw.sampleId,
+        claimedModel: target.claimedModel,
+        protocol: target.protocol,
+        stratumClient: target.stratumClient,
+        validIntegerSequences,
+        rounds,
         validRounds: raw.validRounds,
       });
-      const combined = combineDualEngineDecisions({
-        claimedModel: target.claimedModel,
-        indexedModels: scored.indexedModels,
-        dubias: scored.dubias,
-        modeltrace: scored.modeltrace,
-      });
-      verdict = combined.verdict;
-      failureKind = combined.verdict === 'inconclusive' ? 'model_abstention' : 'none';
+
+      // Check BOTH independent engines for insufficient valid rounds before combining.
+      // Insufficient replies in EITHER engine MUST be recorded as incomplete (excluded from denominators),
+      // NEVER as model_abstention / OOD rejection.
+      const dubiasInsufficient =
+        scored.dubias.status === 'insufficient_replies'
+        || scored.dubias.validRoundCount < DUBIAS_PROTOCOL.requiredValidRounds;
+      const modeltraceInsufficient =
+        scored.modeltrace.status === 'insufficient_replies'
+        || scored.modeltrace.validRoundCount < MODELTRACE_PROTOCOL.requiredValidRounds;
+
+      if (dubiasInsufficient || modeltraceInsufficient) {
+        verdict = null;
+        failureKind = raw.networkErrors > 0 && raw.invalidReplies === 0 ? 'network_error' : 'invalid_reply';
+      } else {
+        const combined = combineDualEngineDecisions({
+          claimedModel: target.claimedModel,
+          indexedModels: scored.indexedModels,
+          dubias: scored.dubias,
+          modeltrace: scored.modeltrace,
+        });
+        verdict = combined.verdict;
+        failureKind = combined.verdict === 'inconclusive' ? 'model_abstention' : 'none';
+      }
     }
 
     return validateEvalSampleRecord({
