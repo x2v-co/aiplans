@@ -270,6 +270,90 @@ test('Codex R2/R3 censoring counterexamples: confirmed cap yields UPPER bound on
     officialPriceSnapshot: { input: 1, cacheRead: 0.1, cacheWrite: 1, output: 1 },
   });
   assert.equal(unknownAtCap.status, 'censored_unbounded');
+
+  // Codex PR #527 P1-1: unknown_at_cap MUST fail-closed even when optional meterCapsAt100 is omitted
+  const unknownAtCapOmitted = measuredBatchV2({
+    planSlug: 'plan-a',
+    servedModel: 'model-x',
+    windowKind: '5h',
+    scenarioId: 'chat',
+    meter: { before: 0, after: 100, step: 1, quantization: 'round' },
+    censoring: { capStatus: 'unknown_at_cap', ledgerComplete: true },
+    tokensConsumed: { input: 120e6, cacheRead: 0, cacheWrite: 0, output: 0 },
+    officialPriceSnapshot: { input: 1, cacheRead: 0.1, cacheWrite: 1, output: 1 },
+  });
+  assert.equal(unknownAtCapOmitted.status, 'censored_unbounded');
+});
+
+test('Codex PR #527 P1-2: drift detection is strictly permutation-invariant across all input orderings', () => {
+  const mkMixBatch = (outputPct: number, totalUsd: number, runId: string) => {
+    const inputTokens = ((100 - outputPct) / 100) * totalUsd * 1e6;
+    const outputTokens = (outputPct / 100) * totalUsd * 1e6;
+    return {
+      independentRunId: runId,
+      evaluation: measuredBatchV2({
+        planSlug: 'plan-a',
+        servedModel: 'model-x',
+        windowKind: 'weekly',
+        scenarioId: `out-${outputPct}`,
+        meter: { before: 10, after: 30, step: 1, quantization: 'round' },
+        censoring: { capStatus: 'confirmed_not_capped', ledgerComplete: true },
+        tokensConsumed: { input: inputTokens, cacheRead: 0, cacheWrite: 0, output: outputTokens },
+        officialPriceSnapshot: { input: 1, cacheRead: 1, cacheWrite: 1, output: 1 },
+      }),
+    };
+  };
+
+  // Case 1: output ratios 9%, 0%, 18% (0% vs 18% has L1 = 36pp >= 20pp) — all 6 permutations MUST agree
+  const b9 = mkMixBatch(9, 21.5, 'r9');
+  const b0 = mkMixBatch(0, 20, 'r0');
+  const b18 = mkMixBatch(18, 23, 'r18');
+  const perms3 = [
+    [b9, b0, b18], [b9, b18, b0],
+    [b0, b9, b18], [b0, b18, b9],
+    [b18, b9, b0], [b18, b0, b9],
+  ];
+  for (const p of perms3) {
+    assert.equal(detectShadowWeightDrift(p).status, 'suspected_drift');
+  }
+
+  // Case 2: [0%, 0%, 100%, 100%] vs [0%, 100%, 100%, 0%] MUST both return repeated_drift
+  const z1 = mkMixBatch(0, 20, 'rz1');
+  const z2 = mkMixBatch(0, 20, 'rz2');
+  const h1 = mkMixBatch(100, 23, 'rh1');
+  const h2 = mkMixBatch(100, 23, 'rh2');
+  assert.equal(detectShadowWeightDrift([z1, z2, h1, h2]).status, 'repeated_drift');
+  assert.equal(detectShadowWeightDrift([z1, h1, h2, z2]).status, 'repeated_drift');
+  assert.equal(detectShadowWeightDrift([h2, z1, h1, z2]).status, 'repeated_drift');
+});
+
+test('Codex PR #527 P2: projectBatchToTargetMix rejects mismatched external officialPriceSnapshot', () => {
+  const snap1: ListPricesV2 = { input: 1, cacheRead: 0.1, cacheWrite: 1, output: 2 };
+  const snap2: ListPricesV2 = { input: 1, cacheRead: 0.1, cacheWrite: 1, output: 1 };
+  const ev = measuredBatchV2({
+    planSlug: 'p',
+    servedModel: 'm',
+    windowKind: 'weekly',
+    scenarioId: 's',
+    meter: { before: 10, after: 30, step: 1, quantization: 'round' },
+    censoring: { capStatus: 'confirmed_not_capped', ledgerComplete: true },
+    tokensConsumed: { input: 1e6, cacheRead: 0, cacheWrite: 0, output: 0 },
+    officialPriceSnapshot: snap1,
+  });
+  // Using bound snapshot works without passing snapshot again
+  const ok = projectBatchToTargetMix({
+    evaluation: ev,
+    targetMix: { inputPct: 0, cacheReadPct: 0, cacheWritePct: 0, outputPct: 100 },
+    driftStatus: 'compatible_with_proportional',
+  });
+  assert.equal(ok.status, 'extrapolated_from_official_snapshot');
+  // Passing a different snapshot MUST throw
+  assert.throws(() => projectBatchToTargetMix({
+    evaluation: ev,
+    officialPriceSnapshot: snap2,
+    targetMix: { inputPct: 0, cacheReadPct: 0, cacheWritePct: 0, outputPct: 100 },
+    driftStatus: 'compatible_with_proportional',
+  }), /must match/);
 });
 
 test('Codex R1 & R2 drift counterexamples: 5pp rounding noise excluded, 20pp 13.95% disjoint triggers suspected_drift', () => {

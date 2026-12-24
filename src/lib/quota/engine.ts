@@ -394,6 +394,7 @@ export type BatchEvaluationV2 =
     observedMix: UsageMixV2;
     totalTokens: number;
     consumedValueUsd: number | null;
+    officialPriceSnapshot: Readonly<ListPricesV2>;
     displayedDeltaPct: number;
     displayedDeltaSteps: number;
     precisionGrade: PrecisionGrade;
@@ -450,12 +451,15 @@ export function measuredBatchV2(batch: BatchMeasurementV2): BatchEvaluationV2 {
     };
   }
 
-  // Meter caps at 100 and reading hit 100 without confirmation that it did NOT exceed 100%:
-  // forbidden to emit a finite capacity lower bound from a capped display reading.
-  if (meter.meterCapsAt100 && meter.after >= 100 && censoring.capStatus === 'unknown_at_cap') {
+  // Fail-closed: unknown_at_cap can NEVER produce a finite capacity interval,
+  // even if the optional meterCapsAt100 flag was omitted in the ledger.
+  if (
+    censoring.capStatus === 'unknown_at_cap'
+    || (meter.meterCapsAt100 && meter.after >= 100 && censoring.capStatus !== 'confirmed_not_capped')
+  ) {
     return {
       status: 'censored_unbounded',
-      reason: 'meter at 100% with unknown_at_cap status',
+      reason: 'unknown_at_cap or capped meter at 100% without confirmed_not_capped',
       observedMix,
       totalTokens,
       consumedValueUsd,
@@ -498,6 +502,7 @@ export function measuredBatchV2(batch: BatchMeasurementV2): BatchEvaluationV2 {
     observedMix,
     totalTokens,
     consumedValueUsd,
+    officialPriceSnapshot: Object.freeze({ ...officialPriceSnapshot }),
     displayedDeltaPct,
     displayedDeltaSteps,
     precisionGrade,
@@ -509,7 +514,7 @@ export function measuredBatchV2(batch: BatchMeasurementV2): BatchEvaluationV2 {
 }
 
 // =============================================================================
-// Shadow-Weight Drift Detection (Interval-Overlap Test, Δ/s >= 10 prerequisite)
+// Shadow-Weight Drift Detection (Order-Invariant Interval-Overlap Test)
 // =============================================================================
 
 export type DriftStatus =
@@ -533,47 +538,90 @@ export type DriftBatchInput = {
   independentRunId: string;
 };
 
+function compareMixCanonical(a: UsageMixV2, b: UsageMixV2): number {
+  const keys = ['inputPct', 'cacheReadPct', 'cacheWritePct', 'outputPct'] as const;
+  for (const k of keys) {
+    const diff = a[k] - b[k];
+    if (Math.abs(diff) > 1e-12) return diff < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
 /**
  * Tests whether batches across distinct mixes (L1 >= 20pp) are compatible with
- * API-list-price proportional billing. Only non-censored batches with Δ/s >= 10
- * and complete USD valuation participate.
+ * API-list-price proportional billing. Completely invariant to input array ordering.
+ * Only non-censored batches with Δ/s >= 10 and complete USD valuation participate.
  */
 export function detectShadowWeightDrift(inputs: DriftBatchInput[]): DriftAssessment {
-  const qualified = inputs.filter((item): item is { evaluation: Extract<BatchEvaluationV2, { status: 'finite' }>; independentRunId: string } => {
-    const e = item.evaluation;
-    return e.status === 'finite' && e.displayedDeltaSteps >= 10 && e.usdPerPct !== null && e.consumedValueUsd !== null;
-  });
+  const qualified = inputs
+    .filter((item): item is { evaluation: Extract<BatchEvaluationV2, { status: 'finite' }>; independentRunId: string } => {
+      const e = item.evaluation;
+      return e.status === 'finite' && e.displayedDeltaSteps >= 10 && e.usdPerPct !== null && e.consumedValueUsd !== null;
+    })
+    // Normalize order deterministically so all downstream logic is strictly permutation-invariant.
+    .sort((a, b) => {
+      const mCmp = compareMixCanonical(a.evaluation.observedMix, b.evaluation.observedMix);
+      if (mCmp !== 0) return mCmp;
+      if (a.independentRunId !== b.independentRunId) return a.independentRunId.localeCompare(b.independentRunId);
+      const lCmp = a.evaluation.usdPerPct!.low - b.evaluation.usdPerPct!.low;
+      if (Math.abs(lCmp) > 1e-12) return lCmp < 0 ? -1 : 1;
+      const hCmp = a.evaluation.usdPerPct!.high - b.evaluation.usdPerPct!.high;
+      return Math.abs(hCmp) > 1e-12 ? (hCmp < 0 ? -1 : 1) : 0;
+    });
 
   if (qualified.length < 2) {
     return { status: 'insufficient_evidence', alertPriority: 'none', pointRelativeSpread: null, qualifiedGroups: qualified.length, disjointPairs: 0, repeatedSameDirection: false };
   }
 
-  // Find cross-mix pairs (L1 >= 20pp)
-  type PairCheck = {
-    aIdx: number;
-    bIdx: number;
-    disjoint: boolean;
-    direction: -1 | 0 | 1; // 1 if a.low > b.high, -1 if b.low > a.high
-    runPairKey: string;
+  type DisjointEdge = {
+    runLo: string;
+    runHi: string;
+    /** +1 if canonically-smaller mix has higher usd/pp; -1 if canonically-larger mix has higher usd/pp. */
+    direction: -1 | 1;
   };
-  const crossMixPairs: PairCheck[] = [];
-  const distinctMixRepresentatives: typeof qualified = [];
 
-  for (const item of qualified) {
-    if (!distinctMixRepresentatives.some((rep) => mixL1Distance(rep.evaluation.observedMix, item.evaluation.observedMix) < 20)) {
-      distinctMixRepresentatives.push(item);
+  let crossMixPairCount = 0;
+  const disjointEdges: DisjointEdge[] = [];
+  const participatingIndices = new Set<number>();
+
+  for (let i = 0; i < qualified.length; i++) {
+    for (let j = i + 1; j < qualified.length; j++) {
+      const a = qualified[i];
+      const b = qualified[j];
+      if (mixL1Distance(a.evaluation.observedMix, b.evaluation.observedMix) < 20) continue;
+      crossMixPairCount += 1;
+      participatingIndices.add(i);
+      participatingIndices.add(j);
+
+      // Canonicalize pair orientation by mix order (not array index).
+      const cmp = compareMixCanonical(a.evaluation.observedMix, b.evaluation.observedMix);
+      const loItem = cmp <= 0 ? a : b;
+      const hiItem = cmp <= 0 ? b : a;
+      const loRange = loItem.evaluation.usdPerPct!;
+      const hiRange = hiItem.evaluation.usdPerPct!;
+
+      if (loRange.low > hiRange.high) {
+        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, direction: 1 });
+      } else if (hiRange.low > loRange.high) {
+        disjointEdges.push({ runLo: loItem.independentRunId, runHi: hiItem.independentRunId, direction: -1 });
+      }
     }
   }
 
-  if (distinctMixRepresentatives.length < 2) {
-    return { status: 'insufficient_evidence', alertPriority: 'none', pointRelativeSpread: null, qualifiedGroups: distinctMixRepresentatives.length, disjointPairs: 0, repeatedSameDirection: false };
+  if (crossMixPairCount === 0) {
+    return {
+      status: 'insufficient_evidence',
+      alertPriority: 'none',
+      pointRelativeSpread: null,
+      qualifiedGroups: 1,
+      disjointPairs: 0,
+      repeatedSameDirection: false,
+    };
   }
 
-  const pointEstimates: number[] = [];
-  for (const item of qualified) {
-    const u = item.evaluation.consumedValueUsd! / item.evaluation.displayedDeltaPct;
-    pointEstimates.push(u);
-  }
+  const pointEstimates = Array.from(participatingIndices).map(
+    (idx) => qualified[idx].evaluation.consumedValueUsd! / qualified[idx].evaluation.displayedDeltaPct,
+  );
   const sortedPoints = [...pointEstimates].sort((a, b) => a - b);
   const medianPoint = sortedPoints.length % 2 === 1
     ? sortedPoints[(sortedPoints.length - 1) / 2]
@@ -581,73 +629,41 @@ export function detectShadowWeightDrift(inputs: DriftBatchInput[]): DriftAssessm
   const pointRelativeSpread = medianPoint > 0
     ? (sortedPoints[sortedPoints.length - 1] - sortedPoints[0]) / medianPoint
     : null;
-
-  for (let i = 0; i < qualified.length; i++) {
-    for (let j = i + 1; j < qualified.length; j++) {
-      const a = qualified[i];
-      const b = qualified[j];
-      if (mixL1Distance(a.evaluation.observedMix, b.evaluation.observedMix) < 20) continue;
-      const aRange = a.evaluation.usdPerPct!;
-      const bRange = b.evaluation.usdPerPct!;
-      const aAboveB = aRange.low > bRange.high;
-      const bAboveA = bRange.low > aRange.high;
-      const disjoint = aAboveB || bAboveA;
-      const direction: -1 | 0 | 1 = aAboveB ? 1 : bAboveA ? -1 : 0;
-      crossMixPairs.push({
-        aIdx: i,
-        bIdx: j,
-        disjoint,
-        direction,
-        runPairKey: `${a.independentRunId}::${b.independentRunId}`,
-      });
-    }
-  }
-
-  const disjointPairs = crossMixPairs.filter((p) => p.disjoint);
   const highPriority = pointRelativeSpread !== null && pointRelativeSpread > 0.25;
 
-  if (disjointPairs.length === 0) {
+  if (disjointEdges.length === 0) {
     return {
       status: 'compatible_with_proportional',
       alertPriority: highPriority ? 'high' : 'none',
       pointRelativeSpread,
-      qualifiedGroups: distinctMixRepresentatives.length,
+      qualifiedGroups: participatingIndices.size,
       disjointPairs: 0,
       repeatedSameDirection: false,
     };
   }
 
-  // Check if at least 2 independent disjoint pairs exist with consistent direction
-  // using disjoint sets of independentRunIds (at least 2 distinct runs on each side or 2 disjoint run pairs).
-  const posRuns = new Set<string>();
-  const negRuns = new Set<string>();
-  let posPairs = 0;
-  let negPairs = 0;
-  for (const p of disjointPairs) {
-    const runA = qualified[p.aIdx].independentRunId;
-    const runB = qualified[p.bIdx].independentRunId;
-    if (p.direction === 1) {
-      if (!posRuns.has(runA) && !posRuns.has(runB)) {
-        posRuns.add(runA);
-        posRuns.add(runB);
-        posPairs += 1;
-      }
-    } else if (p.direction === -1) {
-      if (!negRuns.has(runA) && !negRuns.has(runB)) {
-        negRuns.add(runA);
-        negRuns.add(runB);
-        negPairs += 1;
+  // Exact permutation-invariant check for >= 2 vertex-disjoint same-direction edges
+  // (4 distinct independentRunIds across two same-direction disjoint cross-mix pairs).
+  let repeatedSameDirection = false;
+  for (let i = 0; i < disjointEdges.length && !repeatedSameDirection; i++) {
+    for (let j = i + 1; j < disjointEdges.length; j++) {
+      const e1 = disjointEdges[i];
+      const e2 = disjointEdges[j];
+      if (e1.direction !== e2.direction) continue;
+      const runs = new Set([e1.runLo, e1.runHi, e2.runLo, e2.runHi]);
+      if (runs.size === 4) {
+        repeatedSameDirection = true;
+        break;
       }
     }
   }
-  const repeatedSameDirection = posPairs >= 2 || negPairs >= 2;
 
   return {
     status: repeatedSameDirection ? 'repeated_drift' : 'suspected_drift',
     alertPriority: highPriority ? 'high' : 'normal',
     pointRelativeSpread,
-    qualifiedGroups: distinctMixRepresentatives.length,
-    disjointPairs: disjointPairs.length,
+    qualifiedGroups: participatingIndices.size,
+    disjointPairs: disjointEdges.length,
     repeatedSameDirection,
   };
 }
@@ -676,15 +692,26 @@ export type TargetMixCapacityResult =
     windowTokens: null;
   };
 
+function priceSnapshotsEqual(a: ListPricesV2, b: ListPricesV2): boolean {
+  return (
+    a.input === b.input
+    && a.cacheRead === b.cacheRead
+    && a.output === b.output
+    && a.cacheWrite === b.cacheWrite
+    && a.cacheWriteBasis === b.cacheWriteBasis
+  );
+}
+
 /**
  * Converts a finite batch evaluation to target-mix window token capacity.
  * - Strictly identical mix (L1 <= 1e-9): directly reuses native token range (even if cacheWrite price is missing).
- * - Any other mix: requires same official price snapshot for both V and Q, and checks drift permission.
- * - Third-party channel price P must NEVER be passed here as officialPriceSnapshot.
+ * - Any other mix: always uses the officialPriceSnapshot bound onto `evaluation` so V and Q
+ *   are guaranteed to come from the exact same snapshot. If an optional `officialPriceSnapshot`
+ *   is supplied by the caller, it is verified to match `evaluation.officialPriceSnapshot`.
  */
 export function projectBatchToTargetMix(params: {
   evaluation: BatchEvaluationV2;
-  officialPriceSnapshot: ListPricesV2;
+  officialPriceSnapshot?: ListPricesV2;
   targetMix: UsageMixV2;
   driftStatus: DriftStatus;
 }): TargetMixCapacityResult {
@@ -694,6 +721,11 @@ export function projectBatchToTargetMix(params: {
   if (evaluation.status !== 'finite') {
     return { status: 'blocked', reason: 'non_finite_batch', windowTokens: null };
   }
+
+  if (officialPriceSnapshot !== undefined && !priceSnapshotsEqual(evaluation.officialPriceSnapshot, officialPriceSnapshot)) {
+    throw new RangeError('officialPriceSnapshot must match the snapshot bound to evaluation');
+  }
+  const boundSnapshot = evaluation.officialPriceSnapshot;
 
   if (isExactSameMix(evaluation.observedMix, targetMix)) {
     return {
@@ -712,7 +744,7 @@ export function projectBatchToTargetMix(params: {
     return { status: 'blocked', reason: 'incomplete_official_snapshot_price', windowTokens: null };
   }
 
-  const qRes = blendedPricePerMTokV2(officialPriceSnapshot, targetMix);
+  const qRes = blendedPricePerMTokV2(boundSnapshot, targetMix);
   if (qRes.status !== 'ok') {
     return { status: 'blocked', reason: 'incomplete_official_snapshot_price', windowTokens: null };
   }
