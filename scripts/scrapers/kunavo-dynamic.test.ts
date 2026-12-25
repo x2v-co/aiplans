@@ -103,3 +103,17 @@ test('fetch uses only the public JSON feed and returns no partial prices on fail
   }
   assert.deepEqual(requests, Array(3).fill('https://kunavo.com/pricing.json'));
 });
+
+test('Luna alone can be absent with a retirement warning and no synthetic quote', () => {
+  const data = catalog();
+  const models = data.models.filter(m => m.id !== 'gpt-6-luna');
+  const result = parseKunavo({ ...data, models });
+  assert.equal(result.success, true);
+  assert.match(result.warnings?.[0] ?? '', /gpt-6-luna/);
+  assert.equal(result.prices.length, kunavoSlugs.size - 1);
+  assert.ok([...result.prices, ...result.variants!].every(p => p.modelSlug !== 'openai-gpt-6-luna'));
+  assert.throws(() => parseKunavo({ ...data, models: models.slice(1) }), /Missing/);
+  assert.equal(parseKunavo(data).warnings, undefined);
+  data.models.find(m => m.id === 'gpt-6-luna')!.pricing.input = -1;
+  assert.throws(() => parseKunavo(data), /Invalid/);
+});
