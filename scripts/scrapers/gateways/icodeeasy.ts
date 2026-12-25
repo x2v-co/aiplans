@@ -31,7 +31,7 @@ function solLongBand(html: string) {
   }), sourceUrl: solUrl };
 }
 
-export function parseIce(payload: unknown, html: string, solHtml = '') {
+export function parseIce(payload: unknown, html: string, solHtml: string | Error = '') {
   const text = html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
     .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
   if (!text.includes('人民币 / 百万 Token')) throw new Error('I Code Easy unit changed');
@@ -41,12 +41,20 @@ export function parseIce(payload: unknown, html: string, solHtml = '') {
     cache_read_rmb: z.number().nullish(), cache_write_rmb: z.number().nullish(),
   })) }).parse(payload).pricing;
   const variants = [];
+  const warnings: string[] = [];
   for (const row of rows) {
     const id = models.get(row.model_display ?? '');
     if (!id) continue;
     if (id === 'gpt-6.1-sol') {
       if (!row.model_id) continue;
-      variants.push(solLongBand(solHtml));
+      try {
+        if (solHtml instanceof Error) throw solHtml;
+        variants.push(solLongBand(solHtml));
+      } catch (error) {
+        // Keep both bands at their previous observation if the detail page fails.
+        warnings.push(`Skipping ${id}: ${String(error)}`);
+        continue;
+      }
     }
     const slug = id.replaceAll('.', '-');
     const section = html.split('href="/models/' + slug + '/"')[1]?.split('href="/models/')[0];
@@ -65,5 +73,5 @@ export function parseIce(payload: unknown, html: string, solHtml = '') {
       read: row.cache_read_rmb, write: row.cache_write_rmb, limit, constraints: { model_id: id },
     }));
   }
-  return catalog('icodeeasy', variants, 6);
+  return { ...catalog('icodeeasy', variants, 6), warnings };
 }

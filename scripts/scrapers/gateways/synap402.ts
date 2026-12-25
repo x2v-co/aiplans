@@ -27,13 +27,17 @@ const quote = z.object({
 export function parseSynap402(payload: unknown) {
   const rows = z.object({ data: z.array(z.object({ id: z.string() }).passthrough()) }).parse(payload);
   const variants = [];
+  const unavailableModelSlugs: string[] = [];
   const seen = new Set<string>();
   for (const row of rows.data) {
     const slug = routes.get(row.id);
     if (!slug) continue;
     if (seen.has(row.id)) throw new Error('Duplicate Synap402 ID ' + row.id);
     seen.add(row.id);
-    if (!z.boolean().parse(row.available)) continue;
+    if (!z.boolean().parse(row.available)) {
+      unavailableModelSlugs.push(slug);
+      continue;
+    }
     const { route, pricing } = quote.parse(row);
     variants.push(variant('synap402', row.id, {
       group: route, headline: true, input: pricing.prompt_per_million,
@@ -41,5 +45,7 @@ export function parseSynap402(payload: unknown) {
       constraints: { model_id: row.id, basis: pricing.basis },
     }, slug));
   }
-  return catalog('synap402', variants, 6);
+  // Unavailable models still count towards feed coverage even when rates are absent.
+  if (seen.size < 6) throw new Error('Incomplete Synap402 catalog');
+  return { ...catalog('synap402', variants, 0), unavailableModelSlugs };
 }

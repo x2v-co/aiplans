@@ -542,13 +542,16 @@ other prices. Check stale entries separately when upstream lists change.
 
 - Synap402 uses available fleet and upstream text models with reviewed IDs.
   Use USD per million tokens from /v1/models. Skip routers, aliases, batch
-  prices, plan credits and embeddings.
+  prices, plan credits and embeddings. An explicit `available: false` disables
+  the matching token quote and variants. Omission alone preserves existing rows.
 - Poixe AI intersects the public model IDs with default routes in the pricing
   page feed. Apply the platform multiplier once. Separate long input and omit
   free quotas, time-of-day, Fast, Flex and Ultrafast pricing.
 - I Code Easy publishes CNY rates. Check each amount against the matching
   text card. GPT-6.1 Sol requires a model ID. Its detail page supplies the
-  whole-request rate above 500K input tokens. Skip peak-hour and media rates. Do not multiply by rate.
+  whole-request rate above 500K input tokens. If that page fails, preserve
+  both Sol bands and refresh the other models with a warning. Skip peak-hour
+  and media rates. Do not multiply by rate.
 - Modelflare uses public stable groups. Use the named stable route for the
   headline and preserve premium/enterprise and long-context bands separately.
   Promotional groups, request rules and non-token units are excluded.

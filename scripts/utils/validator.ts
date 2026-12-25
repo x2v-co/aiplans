@@ -91,6 +91,8 @@ export interface ScraperResult {
    * not soft-retire that channel as "absent from scrape".
    */
   mentionedModelSlugs?: string[];
+  /** Explicit vendor delistings only. Omitted rows in partial feeds are unknown. */
+  unavailableModelSlugs?: string[];
   /**
    * Item-level problems (e.g. one model with a malformed price) that did not
    * invalidate the rest of the result. Logged and recorded in scrape_logs, and

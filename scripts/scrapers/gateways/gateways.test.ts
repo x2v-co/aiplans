@@ -71,7 +71,10 @@ test('I Code Easy checks the exact CNY row and excludes ambiguous and image pric
   const long = updated.variants!.find(v => v.constraints?.prompt_tokens_gt === 500000)!;
   assert.equal(long.outputPricePer1M, 4.5);
   assert.equal(long.constraints?.applies_to, 'entire_request');
-  assert.throws(() => parseIce(feed, html + card, details.replace('500K', '600K')));
+  const partial = parseIce(feed, html + card, details.replace('500K', '600K'));
+  assert.equal(partial.prices.length, 6);
+  assert.equal(partial.variants!.length, 6);
+  assert.match(partial.warnings[0], /gpt-6.1-sol/);
   assert.equal(result.prices[0].currency, 'CNY');
   assert.equal(result.prices[0].inputPricePer1M, 6);
   assert.equal(result.variants!.at(-1)?.constraints?.prompt_tokens_lte, 500000);
@@ -119,7 +122,32 @@ test('Synap402 uses active text quotes in USD, excluding aliases, plan credits a
   assert.equal(result.prices[0].inputPricePer1M, 0.14);
   assert.equal(result.prices[0].cachedInputPricePer1M, 0.07);
   assert.throws(() => parseSynap402({ data: [...data, data[0]] }));
-  assert.throws(() => parseSynap402({ data: data.slice(1) }));
+  assert.deepEqual(result.unavailableModelSlugs, ['minimax-m3.1-flash']);
+  assert.throws(() => parseSynap402({ data: data.slice(2) }));
+  const withdrawn = parseSynap402({ data: data.slice(1).map(({ id }) => ({ id, available: false })) });
+  assert.equal(withdrawn.prices.length, 0);
+  assert.equal(withdrawn.unavailableModelSlugs.length, 6);
+  assert.ok(!withdrawn.unavailableModelSlugs.includes('qwen-qwen3-vl-30b-a3b-instruct'));
   data[0].pricing.currency = 'CNY';
   assert.throws(() => parseSynap402({ data }));
+});
+
+test('I Code Easy still refreshes other models when the Sol detail page returns 503', async t => {
+  const names = ['Claude Opus 5.5', 'Grok 4.7', 'Gemini 3.8 Flash', 'GLM-5.3', 'GLM-5.3-Flash', 'GPT-6.2 Sol', 'GPT-6.1 Sol'];
+  const pricing = names.map(model_display => ({
+    model_display, model_id: model_display === 'GPT-6.1 Sol' ? 'gpt-6.1-sol' : null,
+    input_rmb: 1, output_rmb: 5,
+  }));
+  const html = '人民币 / 百万 Token ' + names.map(name =>
+    '<a href="/models/' + name.toLowerCase().replace(/[ .]/g, '-') + '/"></a>' +
+    (name.startsWith('GPT') ? '输入 ≤500K ' : '') + '输入 ¥1 输出 ¥5').join('');
+  t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url.includes('/models/')) return new Response(null, { status: 503 });
+    return url.includes('/api/') ? Response.json({ pricing }) : new Response(html);
+  });
+  const result = await gatewayScrapers.find(s => s.name === 'I Code Easy')!.fn();
+  assert.equal(result.success, true);
+  assert.equal(result.prices.length, 6);
+  assert.equal(result.variants!.length, 6);
+  assert.match(result.warnings![0], /gpt-6.1-sol.*503/);
 });

@@ -18,7 +18,13 @@ async function scrape(key: Gateway): Promise<ScraperResult> {
     switch (key) {
       case 'synap402': return parseSynap402(await load(feed));
       case 'poixe': return parsePoixe(await load(feed), await load('https://api.poixe.com/v1/models'));
-      case 'icodeeasy': return parseIce(...await Promise.all([load(feed), load(pricing, true), load(solUrl, true)]));
+      case 'icodeeasy': {
+        const [rates, cards, details] = await Promise.all([
+          load(feed), load(pricing, true),
+          load(solUrl, true).catch(error => error instanceof Error ? error : new Error(String(error))),
+        ]);
+        return parseIce(rates, cards, details);
+      }
       case 'modelflare': return parseModelflare(await load(feed));
       case 'tokendesk': return parseTokenDesk(await load(feed, true));
     }

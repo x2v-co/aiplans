@@ -714,6 +714,25 @@ async function processAPIScraper(
     }
   }
 
+  // A partial catalog can explicitly withdraw a model without publishing a
+  // replacement price. Keep the last observed amounts and verification time.
+  if (result.unavailableModelSlugs?.length) {
+    const slugs = result.unavailableModelSlugs.map(canonicalizeModelSlug);
+    const { databaseSql: sql } = await import('./db/postgres-admin');
+    await sql`
+      WITH withdrawn AS (
+        SELECT id FROM models WHERE slug IN ${sql(slugs)}
+      ), disabled_variants AS (
+        UPDATE api_channel_price_variants SET is_available = false, is_headline = false, updated_at = now()
+        WHERE provider_id = ${channelProviderId} AND model_id IN (SELECT id FROM withdrawn)
+          AND price_unit = 'per_1m_tokens' AND is_available
+      )
+      UPDATE api_channel_prices SET is_available = false, updated_at = now()
+      WHERE provider_id = ${channelProviderId} AND model_id IN (SELECT id FROM withdrawn)
+        AND price_unit = 'per_1m_tokens' AND is_available
+    `;
+  }
+
   // A model skipped for a malformed price is absent from seenModelIds; retiring
   // it would turn one bad listing into a soft-deleted price. Wait for a clean run.
   if (result.mentionedModelSlugs?.length) {
