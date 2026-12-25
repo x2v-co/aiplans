@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTokenDesk } from './tokendesk';
 import { parsePoixe } from './poixe';
+import { parseSynap402 } from './synap402';
 import { parseIce } from './icodeeasy';
 import { parseModelflare } from './modelflare';
 import { gatewayScrapers } from './index';
@@ -59,6 +60,18 @@ test('I Code Easy checks the exact CNY row and excludes ambiguous and image pric
     (name.startsWith('GPT') ? '输入 ≤500K ' : '') + '输入 ¥6 输出 ¥30').join('');
   const result = parseIce({ pricing, image_seedream_pricing: [{ model: 'test' }] }, html);
   assert.equal(result.prices.length, 6);
+  const sol = { model_id: 'gpt-6.1-sol', model_display: 'GPT-6.1 Sol', input_rmb: 0.6, output_rmb: 3 };
+  const card = '<a href="/models/gpt-6-1-sol/">输入 ≤500K 输入 ¥0.6 输出 ¥3</a>';
+  const details = 'GPT-6.1 Sol 长输入档 站内报价 · 人民币 / 百万 Token · 单次请求的输入超过 500K Token 时，整次请求按长输入档计费。' +
+    ' 输入 ¥1.2 输出 ¥4.5 缓存读取 ¥0.15 缓存写入 ¥0 查看官方价目';
+  const feed = { pricing: [...pricing, sol] };
+  const updated = parseIce(feed, html + card, details);
+  assert.equal(updated.prices.length, 7);
+  assert.equal(updated.prices.at(-1)?.inputPricePer1M, 0.6);
+  const long = updated.variants!.find(v => v.constraints?.prompt_tokens_gt === 500000)!;
+  assert.equal(long.outputPricePer1M, 4.5);
+  assert.equal(long.constraints?.applies_to, 'entire_request');
+  assert.throws(() => parseIce(feed, html + card, details.replace('500K', '600K')));
   assert.equal(result.prices[0].currency, 'CNY');
   assert.equal(result.prices[0].inputPricePer1M, 6);
   assert.equal(result.variants!.at(-1)?.constraints?.prompt_tokens_lte, 500000);
@@ -87,4 +100,26 @@ test('upstream failures cannot create products or retire other rates', async t =
     assert.equal(result.success, false);
     assert.deepEqual(result.prices, []);
   }
+});
+
+test('Synap402 uses active text quotes in USD, excluding aliases, plan credits and batch rates', () => {
+  const ids = ['qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3', 'z-ai/glm-5.3-flash',
+    'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-flash-0731',
+    'minimax/minimax-m3.1-flash', 'team-worker', 'synap-v1', 'qwen3-embedding-0.6b'];
+  const data = ids.map((id, i) => ({
+    id, available: i !== 6, route: i ? 'upstream' : 'fleet',
+    architecture: { output_modalities: ['text'] },
+    pricing: { currency: 'USD', basis: i ? 'brokered' : 'engine', prompt_per_million: 0.14,
+      completion_per_million: 0.55, cached_prompt_per_million: 0.07,
+      batch_prompt_per_million: 0.04, plan_credit_prompt_per_million: 1 },
+  }));
+  const result = parseSynap402({ data });
+  assert.equal(result.prices.length, 6);
+  assert.equal(result.prices[0].modelSlug, 'qwen-qwen3-vl-30b-a3b-instruct');
+  assert.equal(result.prices[0].inputPricePer1M, 0.14);
+  assert.equal(result.prices[0].cachedInputPricePer1M, 0.07);
+  assert.throws(() => parseSynap402({ data: [...data, data[0]] }));
+  assert.throws(() => parseSynap402({ data: data.slice(1) }));
+  data[0].pricing.currency = 'CNY';
+  assert.throws(() => parseSynap402({ data }));
 });

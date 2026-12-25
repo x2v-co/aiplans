@@ -533,19 +533,22 @@ tsx scripts/index-dynamic.ts
 - Scrapers return `isRealTime`, `confidence`, and `lastVerified` metadata for data traceability
 - **March 2026 Updates**: Major new model releases from OpenAI (GPT-5), Anthropic (Claude 4.6), Google (Gemini 2.0/2.5/3.x), xAI (Grok 4), Zhipu (GLM-5), and others
 
-#### Poixe AI, I Code Easy, Modelflare and TokenDesk
+#### Synap402, Poixe AI, I Code Easy, Modelflare and TokenDesk
 
 Use `npx tsx scripts/scrapers/gateways/index.ts` for a read-only feed check.
 The dynamic runner registers each provider independently. These are partial
 text catalogs for existing model slugs only. Missing entries do not retire
 other prices. Check stale entries separately when upstream lists change.
 
+- Synap402 uses available fleet and upstream text models with reviewed IDs.
+  Use USD per million tokens from /v1/models. Skip routers, aliases, batch
+  prices, plan credits and embeddings.
 - Poixe AI intersects the public model IDs with default routes in the pricing
   page feed. Apply the platform multiplier once. Separate long input and omit
   free quotas, time-of-day, Fast, Flex and Ultrafast pricing.
 - I Code Easy publishes CNY rates. Check each amount against the matching
-  text card. Exclude GPT-6.1 Sol until the second rate is identified, plus
-  peak-hour, media, and ambiguous duplicate rows. Do not multiply by rate.
+  text card. GPT-6.1 Sol requires a model ID. Its detail page supplies the
+  whole-request rate above 500K input tokens. Skip peak-hour and media rates. Do not multiply by rate.
 - Modelflare uses public stable groups. Use the named stable route for the
   headline and preserve premium/enterprise and long-context bands separately.
   Promotional groups, request rules and non-token units are excluded.
