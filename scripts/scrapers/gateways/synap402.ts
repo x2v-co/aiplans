@@ -39,11 +39,13 @@ export function parseSynap402(payload: unknown) {
       continue;
     }
     const { route, pricing } = quote.parse(row);
-    variants.push(variant('synap402', row.id, {
+    const current = variant('synap402', row.id, {
       group: route, headline: true, input: pricing.prompt_per_million,
       output: pricing.completion_per_million, read: pricing.cached_prompt_per_million,
       constraints: { model_id: row.id, basis: pricing.basis },
-    }, slug));
+    }, slug);
+    // Each model has one offer. A route change must update the same database row.
+    variants.push({ ...current, variantKey: 'default' });
   }
   // Unavailable models still count towards feed coverage even when rates are absent.
   if (seen.size < 6) throw new Error('Incomplete Synap402 catalog');

@@ -121,6 +121,18 @@ test('Synap402 uses active text quotes in USD, excluding aliases, plan credits a
   assert.equal(result.prices[0].modelSlug, 'qwen-qwen3-vl-30b-a3b-instruct');
   assert.equal(result.prices[0].inputPricePer1M, 0.14);
   assert.equal(result.prices[0].cachedInputPricePer1M, 0.07);
+  const switched = structuredClone(data);
+  switched[1].route = 'fleet';
+  switched[1].pricing.basis = 'engine';
+  switched[1].pricing.prompt_per_million = 0.3;
+  const before = result.variants![1];
+  const after = parseSynap402({ data: switched }).variants![1];
+  assert.equal(before.variantName, 'upstream');
+  assert.equal(after.variantKey, before.variantKey);
+  assert.equal(after.variantName, 'fleet');
+  assert.equal(after.sourceGroupKey, 'fleet');
+  assert.equal(after.constraints?.basis, 'engine');
+  assert.equal(after.inputPricePer1M, 0.3);
   assert.throws(() => parseSynap402({ data: [...data, data[0]] }));
   assert.deepEqual(result.unavailableModelSlugs, ['minimax-m3.1-flash']);
   assert.throws(() => parseSynap402({ data: data.slice(2) }));
