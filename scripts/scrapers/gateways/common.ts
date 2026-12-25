@@ -1,6 +1,11 @@
 import { validatePrice, type ScrapedPriceVariant, type ScraperResult } from '../../utils/validator';
 
 export const gateways = {
+  synap402: {
+    name: 'Synap402', website: 'https://synap402.com', docs: 'https://synap402.com/docs',
+    pricing: 'https://synap402.com/pricing', feed: 'https://synap402.com/v1/models',
+    notes: 'USD per million tokens on the named fleet or upstream route. Excludes free quotas, batch and plan credits.',
+  },
   poixe: {
     name: 'Poixe AI', website: 'https://poixe.com', docs: 'https://docs.poixe.com/',
     pricing: 'https://poixe.com/pricing', feed: 'https://backend.poixe.com/api/tool/price_v2',
@@ -53,8 +58,7 @@ type Rate = {
   constraints?: Record<string, unknown>;
 };
 
-export function variant(key: Gateway, id: string, rate: Rate): ScrapedPriceVariant {
-  const modelSlug = slugs.get(id);
+export function variant(key: Gateway, id: string, rate: Rate, modelSlug = slugs.get(id)): ScrapedPriceVariant {
   const provider = gateways[key];
   if (!modelSlug || ![rate.input, rate.output, rate.read ?? 0, rate.write ?? 0].every(validatePrice)
       || rate.input <= 0 || rate.output <= 0 || (rate.read ?? 0) > rate.input) {
