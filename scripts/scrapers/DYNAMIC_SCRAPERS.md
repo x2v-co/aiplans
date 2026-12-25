@@ -107,6 +107,13 @@ Use a separate channel only when a customer explicitly selects a different API m
 
 **Ofox Hosted** — Run `npx tsx scripts/scrapers/ofox-hosted.ts` for a read-only check. The daily job creates `ofox-hosted` separately from `ofox`. The [live Hosted catalog](https://ofox.ai/hosted) and each Hosted model's API routes section must agree on uncached input and output. Only the detail page supplies cache reads. The generic models API supplies availability and context, never a discount or fallback price. Display current listed rates. Billing uses the account rate when the request runs. Campaign titles and deadlines do not establish a Hosted rate expiry. Explicitly deprecated IDs are omitted from a successful nonempty import so normal retirement can run. Missing or ambiguous rows and empty imports fail before writes. Hosted uses its own optional `AFFILIATE_OFOX_HOSTED_URL` and otherwise links to the public catalog. Review the public source and update or retire the affected mapping before resuming.
 
+#### AIGROW and SpicyGate
+
+- AIGROW (#520) uses the `usd` fields from [the pricing feed](https://aigrow.gg/v1/pricing). The import requires explicit availability for every reviewed ID. Check for renamed or removed IDs if the catalog check fails. Video, image and unmatched aliases stay out of token comparisons.
+- SpicyGate (#475) reports a modified checkpoint. Only its dedicated model slug can receive this [chat quote](https://spicygate.cc/api/pricing.json). No producer attribution or standard DeepSeek price is inferred.
+- Run `npx tsx scripts/index-dynamic.ts --provider=AIGROW` or `--provider=SpicyGate` to import. Both write to the configured database.
+- Separate storefront snapshots (#533 and #444) can be previewed with `npx tsx scripts/seed-reseller-listings.ts`. Recheck the single-item total and stock before applying with `--apply`, especially AI创星's temporary discount. Reruns leave existing plans and verification dates untouched.
+
 #### Impact Relay notes
 
 - Public endpoint `GET https://api.impact-relay.com/v1/models` (no auth). Prices are already USD per 1M tokens (`pricing.unit = usd_per_1m_tokens`).

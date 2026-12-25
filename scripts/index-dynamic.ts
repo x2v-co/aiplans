@@ -51,6 +51,7 @@ import { gateways } from './scrapers/gateways/common';
 import { scrapeKunavoDynamic } from './scrapers/kunavo-dynamic';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
+import { scrapeAigrow, scrapeSpicyGate, spicyName, spicyNote, spicySlug } from './scrapers/reseller-feeds';
 import { scrapeImpactRelayDynamic } from './scrapers/impact-relay-dynamic';
 import { scrapeQianliuDynamic } from './scrapers/qianliu-dynamic';
 import { scrapeBeiluoDynamic } from './scrapers/beiluo-dynamic';
@@ -152,6 +153,8 @@ const API_SCRAPERS: ScraperConfig[] = [
   { name: 'Kunavo', fn: scrapeKunavoDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Ofox', fn: scrapeOfoxDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: FLASH_AI, fn: scrapeFlashAi, priority: 2, fullCatalog: false, createProducts: false },
+  { name: 'AIGROW', fn: scrapeAigrow, priority: 2, fullCatalog: true, createProducts: false },
+  { name: 'SpicyGate', fn: scrapeSpicyGate, priority: 2, createProducts: false },
   { name: 'Impact Relay', fn: scrapeImpactRelayDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Qianliu', fn: scrapeQianliuDynamic, priority: 2, fullCatalog: true, createProducts: false },
   { name: 'Beiluo', fn: scrapeBeiluoDynamic, priority: 2, fullCatalog: true, createProducts: false },
@@ -374,6 +377,18 @@ async function processAPIScraper(
     const providerId = inferProviderId(price.modelName, channelName);
     const normalizedName = normalizeModelName(price.modelName);
     const normalizedSlug = canonicalizeModelSlug(price.modelSlug || normalizeSlug(price.modelName));
+    // #475 is a separate checkpoint. Never follow a redirect or fuzzy name match.
+    if (result.source === 'SpicyGate') {
+      if (price.modelSlug !== spicySlug || normalizedSlug !== spicySlug) throw new Error('Unexpected SpicyGate slug');
+      // Only this reviewed identity may be inserted. The upstream producer is unknown.
+      const { databaseSql: sql } = await import('./db/postgres-admin');
+      await sql`INSERT INTO models (name, slug, type, model_category, description, provider_ids)
+        VALUES (${spicyName}, ${spicySlug}, 'llm', 'text', ${spicyNote}, '{}')
+        ON CONFLICT (slug) DO NOTHING`;
+      const [model] = await sql`SELECT id, slug FROM models WHERE slug = ${spicySlug} AND name = ${spicyName}`;
+      if (!model) throw new Error('SpicyGate model identity conflict');
+      return model;
+    }
     if (existing) {
       const row = existing.products.get(normalizedSlug);
       return row ? { id: row.model_id, slug: row.slug } : null;
@@ -854,6 +869,18 @@ const DYNAMIC_CHANNEL_PROVIDERS: Record<string, DynamicProviderMetadata> = {
     name: FLASH_AI, slug: 'flash-ai', website_url: FLASH_URL,
     region: 'global', type: 'reseller', access_from_china: null,
     pricing_url: FLASH_URL, api_docs_url: FLASH_URL, notes: FLASH_TERMS,
+  },
+  AIGROW: {
+    name: 'AIGROW', slug: 'aigrow', website_url: 'https://aigrow.gg',
+    region: 'global', type: 'reseller', access_from_china: null,
+    pricing_url: 'https://aigrow.gg/ai-api', api_docs_url: 'https://aigrow.gg/ai-api/guide',
+    notes: 'Independent prepaid reseller. Public USD rates already reflect the credit conversion.',
+  },
+  SpicyGate: {
+    name: 'SpicyGate', slug: 'spicygate', website_url: 'https://spicygate.cc',
+    region: 'global', type: 'reseller', access_from_china: null,
+    pricing_url: 'https://spicygate.cc/pricing', api_docs_url: 'https://spicygate.cc/docs',
+    notes: spicyNote,
   },
   'Impact Relay': {
     name: 'Impact Relay',
