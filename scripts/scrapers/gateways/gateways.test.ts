@@ -163,3 +163,20 @@ test('I Code Easy still refreshes other models when the Sol detail page returns 
   assert.equal(result.variants!.length, 6);
   assert.match(result.warnings![0], /gpt-6.1-sol.*503/);
 });
+
+test('Synap402 accepts the six current routes including Qwen4 but rejects partial catalogs', () => {
+  const data = ['qwen/qwen4-35b-a3b', 'qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3',
+    'z-ai/glm-5.3-flash', 'deepseek/deepseek-v4-pro', 'minimax/minimax-m3.1-flash'].map(id => ({
+    id, available: true, route: 'fleet', architecture: { output_modalities: ['text'] },
+    pricing: { currency: 'USD', basis: 'engine', prompt_per_million: 0.022,
+      completion_per_million: 0.13, cached_prompt_per_million: 0.011, plan_credit_prompt_per_million: 0.098516 },
+  }));
+  const { prices } = parseSynap402({ data });
+  assert.equal(prices.length, 6);
+  assert.equal(prices[0].modelSlug, 'qwen-qwen4-35b-a3b');
+  assert.equal(prices[0].inputPricePer1M, 0.022);
+  assert.equal(prices[0].outputPricePer1M, 0.13);
+  assert.equal(prices[0].cachedInputPricePer1M, 0.011);
+  data[0].id += '-batch';
+  assert.throws(() => parseSynap402({ data }), /Incomplete Synap402/);
+});
