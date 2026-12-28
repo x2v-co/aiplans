@@ -89,7 +89,7 @@ export async function insertListing(sql: Sql) {
           ${entry.annual_price}, ${entry.price_yearly_monthly}, ${entry.price_unit}, ${entry.currency}, ${entry.region},
           ${entry.is_official}, ${entry.source}, ${entry.plan_kind}, ${entry.plan_category},
           ${entry.plan_line}, ${entry.included_usage_unit}, ${entry.included_usage_amount},
-          ${JSON.stringify(entry.quotas)}::jsonb, ${entry.last_verified}::timestamp, ${entry.notes}
+          ${tx.json(entry.quotas)}, ${entry.last_verified}::timestamp, ${entry.notes}
         WHERE NOT EXISTS (SELECT 1 FROM plans WHERE provider_id = ${provider.id} AND slug = ${entry.slug})
         ON CONFLICT DO NOTHING`;
     }

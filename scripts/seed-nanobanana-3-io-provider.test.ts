@@ -157,6 +157,10 @@ function fakeDatabase(existingProvider: Record<string, unknown> | null = null) {
         state.provider ??= { id: 42, ...row };
       } else {
         assert.match(query, /WHERE NOT EXISTS \(SELECT 1 FROM plans WHERE provider_id = \? AND slug = \?\)/);
+        assert.ok(row.quotas && typeof row.quotas === 'object' && '__json' in row.quotas,
+          'quotas must be a sql.json parameter');
+        row.quotas = row.quotas.__json;
+        assert.ok(Array.isArray(row.quotas), 'quotas must contain an array, not a JSON string');
         if (!state.plans.some(plan => plan.slug === row.slug)) state.plans.push(row);
       }
       return [];
@@ -169,6 +173,8 @@ function fakeDatabase(existingProvider: Record<string, unknown> | null = null) {
     throw new Error(`Unexpected query: ${query}`);
   };
   const sql = Object.assign(execute, {
+    // begin passes this same client as tx, so both sql.json and tx.json are available.
+    json: (value: unknown) => ({ __json: value }),
     begin: async (work: (tx: Sql) => Promise<unknown>) => {
       const snapshot = structuredClone({ provider: state.provider, plans: state.plans });
       try { return await work(sql as unknown as Sql); }
@@ -186,7 +192,8 @@ test('insert-only reruns preserve existing provider, prices, notes and verificat
   for (const [index, row] of state.plans.entries()) {
     const { provider_slug: providerSlug, ...expected } = PLANS[index];
     assert.equal(providerSlug, PROVIDER.slug);
-    assert.deepEqual(row, { provider_id: 42, ...expected, quotas: JSON.stringify(expected.quotas) });
+    assert.ok(Array.isArray(row.quotas));
+    assert.deepEqual(row, { provider_id: 42, ...expected });
   }
   Object.assign(state.provider!, { description: 'Existing description' });
   Object.assign(state.plans[0], { price: 123, notes: 'Existing notes', last_verified: '2026-12-01' });
