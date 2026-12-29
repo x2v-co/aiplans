@@ -533,13 +533,16 @@ tsx scripts/index-dynamic.ts
 - Scrapers return `isRealTime`, `confidence`, and `lastVerified` metadata for data traceability
 - **March 2026 Updates**: Major new model releases from OpenAI (GPT-5), Anthropic (Claude 4.6), Google (Gemini 2.0/2.5/3.x), xAI (Grok 4), Zhipu (GLM-5), and others
 
-#### Synap402, Poixe AI, I Code Easy, Modelflare and TokenDesk
+#### DropRouter, Synap402, Poixe AI, I Code Easy, Modelflare and TokenDesk
 
 Use `npx tsx scripts/scrapers/gateways/index.ts` for a read-only feed check.
 The dynamic runner registers each provider independently. These are partial
 text catalogs for existing model slugs only. Missing entries do not retire
 other prices. Check stale entries separately when upstream lists change.
 
+- DropRouter uses live text IDs from /v1/models. Read USD per million from
+  pricing only. Preserve an explicit zero cache rate and leave missing rates
+  unknown. Exclude fallback and list prices, aliases and referral credits.
 - Synap402 uses available fleet and upstream text models with reviewed IDs.
   Use USD per million tokens from /v1/models. Skip routers, aliases, batch
   prices, plan credits and embeddings. An explicit `available: false` disables

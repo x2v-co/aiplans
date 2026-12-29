@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTokenDesk } from './tokendesk';
 import { parsePoixe } from './poixe';
+import { parseDropRouter } from './droprouter';
 import { parseSynap402 } from './synap402';
 import { parseIce } from './icodeeasy';
 import { parseModelflare } from './modelflare';
@@ -168,4 +169,23 @@ test('I Code Easy still refreshes other models when the Sol detail page returns 
   assert.equal(result.prices.length, 6);
   assert.equal(result.variants!.length, 6);
   assert.match(result.warnings![0], /gpt-6.1-sol.*503/);
+});
+
+test('DropRouter keeps live primary text quotes and distinguishes free cache from unknown', () => {
+  const data = [...ids, 'glm-5.3', 'glm-5.3-flash', 'kimi-k3', 'qwen4-max', 'grok-4.7'].map((id, i) => ({
+    id, kind: i === 25 ? 'embedding' : 'text', status: i === 24 ? 'offline' : 'live',
+    pricing: { input_per_million: 1, output_per_million: 5, cached_input_per_million: i ? undefined : 0 },
+    fallback_pricing: { input_per_million: 4, output_per_million: 20 },
+  }));
+  const feed = { object: 'list', data };
+  const result = parseDropRouter(feed);
+  assert.equal(result.prices.length, 24);
+  assert.equal(result.prices[0].inputPricePer1M, 1);
+  assert.equal(result.prices[0].outputPricePer1M, 5);
+  assert.equal(result.prices[0].cachedInputPricePer1M, 0);
+  assert.equal(result.prices[1].cachedInputPricePer1M, null);
+  assert.deepEqual(result.unavailableModelSlugs, ['qwen-qwen4-max']);
+  assert.throws(() => parseDropRouter({ ...feed, data: [...data, data[0]] }));
+  assert.throws(() => parseDropRouter({ ...feed, data: data.slice(1) }));
+  assert.throws(() => parseDropRouter({ ...feed, data: [{ ...data[0], pricing: null }, ...data.slice(1)] }));
 });

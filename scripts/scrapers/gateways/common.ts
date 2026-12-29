@@ -1,6 +1,11 @@
 import { validatePrice, type ScrapedPriceVariant, type ScraperResult } from '../../utils/validator';
 
 export const gateways = {
+  droprouter: {
+    name: 'DropRouter', website: 'https://droprouter.com', docs: 'https://droprouter.com/docs',
+    pricing: 'https://droprouter.com/v1/models', feed: 'https://droprouter.com/v1/models',
+    notes: 'Prepaid primary route, USD per million text tokens. Fallback rates and referral credits excluded.',
+  },
   synap402: {
     name: 'Synap402', website: 'https://synap402.com', docs: 'https://synap402.com/docs',
     pricing: 'https://synap402.com/pricing', feed: 'https://synap402.com/v1/models',
@@ -50,6 +55,7 @@ const slugs = new Map<string, string>([
   ['minimax-m4', 'minimax-minimax-m4'],
 ]);
 
+export function reviewedSlug(id: string) { return slugs.get(id); }
 export function reviewed(id: string) { return slugs.has(id); }
 
 type Rate = {
