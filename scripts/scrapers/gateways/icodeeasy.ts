@@ -60,7 +60,7 @@ export function parseIce(payload: unknown, html: string, solHtml: string | Error
     const section = html.split('href="/models/' + slug + '/"')[1]?.split('href="/models/')[0];
     const visible = section?.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     const input = visible?.match(/输入 ¥([\d.]+)/);
-    const output = visible?.match(/输出 ¥([\d.]+)/);
+    const output = visible?.match(/输出(?:（含推理）)? ¥([\d.]+)/);
     const limit = id.startsWith('gpt-') ? 500000 : undefined;
     if ((row.model_id && row.model_id !== id) || !visible || !input || !output ||
         !row.input_rmb || !row.output_rmb || Number(input[1]) !== row.input_rmb ||

@@ -60,6 +60,12 @@ test('I Code Easy checks the exact CNY row and excludes ambiguous and image pric
     (name.startsWith('GPT') ? '输入 ≤500K ' : '') + '输入 ¥6 输出 ¥30').join('');
   const result = parseIce({ pricing, image_seedream_pricing: [{ model: 'test' }] }, html);
   assert.equal(result.prices.length, 6);
+  const reasoningCards = html.replaceAll('输出 ¥30', '输出（含推理） ¥30');
+  assert.equal(parseIce({ pricing }, reasoningCards).prices.length, 6);
+  for (const changed of ['输出（含推理） ¥31', '输出（仅推理） ¥30', '输出（含推理） 官方价 ¥30']) {
+    assert.throws(() => parseIce({ pricing }, reasoningCards.replace('输出（含推理） ¥30', changed)),
+      /Unverified I Code Easy row claude-opus-5-5/);
+  }
   const sol = { model_id: 'gpt-6.1-sol', model_display: 'GPT-6.1 Sol', input_rmb: 0.6, output_rmb: 3 };
   const card = '<a href="/models/gpt-6-1-sol/">输入 ≤500K 输入 ¥0.6 输出 ¥3</a>';
   const details = 'GPT-6.1 Sol 长输入档 站内报价 · 人民币 / 百万 Token · 单次请求的输入超过 500K Token 时，整次请求按长输入档计费。' +
