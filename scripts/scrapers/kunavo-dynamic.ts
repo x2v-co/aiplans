@@ -102,10 +102,14 @@ export function parseKunavo(payload: unknown): ScraperResult {
       });
     }
   }
-  // This channel only covers reviewed IDs. Never retire a model after a truncated download.
-  if (seen.size !== kunavoSlugs.size) {
-    throw new Error('Missing Kunavo models: ' + [...kunavoSlugs.values()].filter(slug => !seen.has(slug)).join(', '));
+  const missing = [...kunavoSlugs.values()].filter(slug => !seen.has(slug));
+  // 2026-12-25: pricing.json omitted Luna alone. A warning prevents retirement
+  // of unseen prices and variants. Never mark the absent quote as verified.
+  if (missing.length === 1 && missing[0] === 'openai-gpt-6-luna') {
+    return { source: 'Kunavo', success: true, prices, variants,
+      warnings: ['Kunavo omitted gpt-6-luna. Preserve the previous quote for review.'] };
   }
+  if (missing.length) throw new Error('Missing Kunavo models: ' + missing.join(', '));
   return { source: 'Kunavo', success: true, prices, variants };
 }
 

@@ -1,5 +1,6 @@
 import type { ScraperResult } from '../../utils/validator';
 import { gateways, type Gateway } from './common';
+import { parseDropRouter } from './droprouter';
 import { parseSynap402 } from './synap402';
 import { parseIce, solUrl } from './icodeeasy';
 import { parseModelflare } from './modelflare';
@@ -16,6 +17,7 @@ async function scrape(key: Gateway): Promise<ScraperResult> {
   const { name, feed, pricing } = gateways[key];
   try {
     switch (key) {
+      case 'droprouter': return parseDropRouter(await load(feed));
       case 'synap402': return parseSynap402(await load(feed));
       case 'poixe': return parsePoixe(await load(feed), await load('https://api.poixe.com/v1/models'));
       case 'icodeeasy': {

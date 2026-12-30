@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseTokenDesk } from './tokendesk';
 import { parsePoixe } from './poixe';
+import { parseDropRouter } from './droprouter';
 import { parseSynap402 } from './synap402';
 import { parseIce } from './icodeeasy';
 import { parseModelflare } from './modelflare';
@@ -60,6 +61,12 @@ test('I Code Easy checks the exact CNY row and excludes ambiguous and image pric
     (name.startsWith('GPT') ? '输入 ≤500K ' : '') + '输入 ¥6 输出 ¥30').join('');
   const result = parseIce({ pricing, image_seedream_pricing: [{ model: 'test' }] }, html);
   assert.equal(result.prices.length, 6);
+  const reasoningCards = html.replaceAll('输出 ¥30', '输出（含推理） ¥30');
+  assert.equal(parseIce({ pricing }, reasoningCards).prices.length, 6);
+  for (const changed of ['输出（含推理） ¥31', '输出（仅推理） ¥30', '输出（含推理） 官方价 ¥30']) {
+    assert.throws(() => parseIce({ pricing }, reasoningCards.replace('输出（含推理） ¥30', changed)),
+      /Unverified I Code Easy row claude-opus-5-5/);
+  }
   const sol = { model_id: 'gpt-6.1-sol', model_display: 'GPT-6.1 Sol', input_rmb: 0.6, output_rmb: 3 };
   const card = '<a href="/models/gpt-6-1-sol/">输入 ≤500K 输入 ¥0.6 输出 ¥3</a>';
   const details = 'GPT-6.1 Sol 长输入档 站内报价 · 人民币 / 百万 Token · 单次请求的输入超过 500K Token 时，整次请求按长输入档计费。' +
@@ -162,6 +169,25 @@ test('I Code Easy still refreshes other models when the Sol detail page returns 
   assert.equal(result.prices.length, 6);
   assert.equal(result.variants!.length, 6);
   assert.match(result.warnings![0], /gpt-6.1-sol.*503/);
+});
+
+test('DropRouter keeps live primary text quotes and distinguishes free cache from unknown', () => {
+  const data = [...ids, 'glm-5.3', 'glm-5.3-flash', 'kimi-k3', 'qwen4-max', 'grok-4.7'].map((id, i) => ({
+    id, kind: i === 25 ? 'embedding' : 'text', status: i === 24 ? 'offline' : 'live',
+    pricing: { input_per_million: 1, output_per_million: 5, cached_input_per_million: i ? undefined : 0 },
+    fallback_pricing: { input_per_million: 4, output_per_million: 20 },
+  }));
+  const feed = { object: 'list', data };
+  const result = parseDropRouter(feed);
+  assert.equal(result.prices.length, 24);
+  assert.equal(result.prices[0].inputPricePer1M, 1);
+  assert.equal(result.prices[0].outputPricePer1M, 5);
+  assert.equal(result.prices[0].cachedInputPricePer1M, 0);
+  assert.equal(result.prices[1].cachedInputPricePer1M, null);
+  assert.deepEqual(result.unavailableModelSlugs, ['qwen-qwen4-max']);
+  assert.throws(() => parseDropRouter({ ...feed, data: [...data, data[0]] }));
+  assert.throws(() => parseDropRouter({ ...feed, data: data.slice(1) }));
+  assert.throws(() => parseDropRouter({ ...feed, data: [{ ...data[0], pricing: null }, ...data.slice(1)] }));
 });
 
 test('Synap402 accepts the six current routes including Qwen4 but rejects partial catalogs', () => {
