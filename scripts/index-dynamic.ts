@@ -48,6 +48,7 @@ import { scrapeOfoxHosted } from './scrapers/ofox-hosted';
 import { PROVIDER_CONFIGS } from './utils/provider-config';
 import { gatewayScrapers } from './scrapers/gateways';
 import { gateways } from './scrapers/gateways/common';
+import { synapQwenSlug, synapQwenName, synapQwenNote, synapQwenContext } from './scrapers/gateways/synap402';
 import { scrapeKunavoDynamic } from './scrapers/kunavo-dynamic';
 import { scrapeOfoxDynamic } from './scrapers/ofox-dynamic';
 import { FLASH_AI, FLASH_URL, FLASH_TERMS, scrapeFlashAi } from './scrapers/flash-ai';
@@ -387,6 +388,18 @@ async function processAPIScraper(
         ON CONFLICT (slug) DO NOTHING`;
       const [model] = await sql`SELECT id, slug FROM models WHERE slug = ${spicySlug} AND name = ${spicyName}`;
       if (!model) throw new Error('SpicyGate model identity conflict');
+      return model;
+    }
+    // Like SpicyGate, this modified checkpoint needs its own model page.
+    // Resolve only the exact reviewed slug; never follow standard-model redirects.
+    if (result.source === 'Synap402' && price.modelSlug === synapQwenSlug) {
+      if (normalizedSlug !== synapQwenSlug) throw new Error('Unexpected Synap402 modified-model slug');
+      const { databaseSql: sql } = await import('./db/postgres-admin');
+      await sql`INSERT INTO models (name, slug, type, model_category, description, context_window, provider_ids)
+        VALUES (${synapQwenName}, ${synapQwenSlug}, 'llm', 'text', ${synapQwenNote}, ${synapQwenContext}, '{}')
+        ON CONFLICT (slug) DO NOTHING`;
+      const [model] = await sql`SELECT id, slug FROM models WHERE slug = ${synapQwenSlug} AND name = ${synapQwenName}`;
+      if (!model) throw new Error('Synap402 modified-model identity conflict');
       return model;
     }
     if (existing) {

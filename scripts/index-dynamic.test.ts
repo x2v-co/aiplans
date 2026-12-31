@@ -8,6 +8,7 @@ import * as history from './utils/price-history';
 import * as normalizer from './utils/model-normalizer';
 import { hasScrapeAbsenceNote, stripScrapeAbsenceNote } from './utils/manual-unavailable';
 import type { ScraperResult } from './utils/validator';
+import { parseSynap402, synapQwenSlug, synapQwenName, synapQwenNote, synapQwenContext } from './scrapers/gateways/synap402';
 
 type Row = Record<string, unknown> & { id: number };
 
@@ -131,6 +132,124 @@ test('processAPIScraper records original per-model error without throwing Refere
   assert.equal(exported.runErrors![0].scraper, 'SiliconFlow');
   assert.match(exported.runErrors![0].message, /^Qwen3-ASR-1\.7B: upsertChannelPrice: output \(\$1\.7\) < input \(\$3\)/);
   assert.ok(loggedErrors.some(line => line.includes('Qwen3-ASR-1.7B') && !line.includes('ReferenceError')));
+});
+
+test('Synap402 partial import creates a separate 128K page and withdraws legacy token prices and every variant', async () => {
+  const providerId = 54;
+  const tables: Record<string, Row[]> = {
+    models: [
+      { id: 1, slug: 'qwen-qwen4-35b-a3b', name: 'Qwen4 35B A3B', context_window: 1048576 },
+      { id: 2, slug: 'minimax-m3.1-flash' },
+    ],
+    api_channel_prices: [
+      { id: 1, model_id: 1, provider_id: providerId, price_unit: 'per_1m_tokens', is_available: true, input_price_per_1m: 0.022 },
+      { id: 2, model_id: 1, provider_id: 99, price_unit: 'per_1m_tokens', is_available: true },
+      { id: 3, model_id: 1, provider_id: providerId, price_unit: 'per_request', is_available: true },
+      { id: 4, model_id: 2, provider_id: providerId, price_unit: 'per_1m_tokens', is_available: true },
+    ],
+    api_channel_price_variants: ['default', 'fleet', 'upstream'].map((variant_key, i) => ({
+      id: i + 1, model_id: 1, provider_id: providerId, variant_key,
+      price_unit: 'per_1m_tokens', is_available: true, is_headline: true,
+    })),
+  };
+  const queries: string[] = [];
+  const sql = (strings: TemplateStringsArray | string[], ...values: unknown[]): unknown => {
+    if (!('raw' in strings)) return strings;
+    const query = strings.join('?');
+    queries.push(query);
+    if (query.includes('INSERT INTO models')) {
+      assert.match(query, /description, context_window, provider_ids/);
+      assert.match(query, /ON CONFLICT \(slug\) DO NOTHING/);
+      assert.deepEqual(values, [synapQwenName, synapQwenSlug, synapQwenNote, synapQwenContext]);
+      if (!tables.models.some(m => m.slug === synapQwenSlug)) tables.models.push({
+        id: 3, slug: values[1], name: values[0], description: values[2], context_window: values[3], provider_ids: [],
+      });
+      return [];
+    }
+    if (query.includes('SELECT id, slug FROM models WHERE slug')) {
+      assert.match(query, /AND name =/);
+      return tables.models.filter(m => m.slug === values[0] && m.name === values[1]);
+    }
+    assert.match(query, /WITH withdrawn AS/);
+    assert.match(query, /UPDATE api_channel_price_variants SET is_available = false, is_headline = false/);
+    assert.match(query, /UPDATE api_channel_prices SET is_available = false/);
+    assert.equal(query.match(/price_unit = 'per_1m_tokens' AND is_available/g)?.length, 2);
+    assert.equal(query.match(/WHERE provider_id =/g)?.length, 2);
+    const [slugs, variantProvider, priceProvider] = values;
+    assert.equal(variantProvider, providerId);
+    assert.equal(priceProvider, providerId);
+    const ids = tables.models.filter(m => (slugs as string[]).includes(String(m.slug))).map(m => m.id);
+    for (const table of ['api_channel_prices', 'api_channel_price_variants']) {
+      for (const row of tables[table]) {
+        if (ids.includes(Number(row.model_id)) && row.provider_id === providerId && row.price_unit === 'per_1m_tokens') {
+          row.is_available = false;
+          if (table.endsWith('_variants')) row.is_headline = false;
+        }
+      }
+    }
+    return [];
+  };
+  const db = {
+    from(table: string) {
+      assert.ok(tables[table]);
+      const filters: Array<(row: Row) => boolean> = [];
+      const query = {
+        select() { return query; },
+        eq(key: string, value: unknown) { filters.push(row => row[key] === value); return query; },
+        async single() { return { data: tables[table].find(row => filters.every(f => f(row))) ?? null, error: null }; },
+      };
+      return query;
+    },
+  };
+  const compiled = ts.transpileModule(
+    extractSlice('const runErrors:', 'async function processAPIScraper(') +
+    extractSlice('async function processAPIScraper(', '// Map scraper source names') +
+    '\nexports.run = processAPIScraper;',
+    { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } },
+  ).outputText;
+  const exported: { run?: (result: ScraperResult, name: string, full: boolean, create: boolean) => Promise<{ errors: number }> } = {};
+  runInNewContext(compiled, {
+    exports: exported, ...pricing, ...history, ...normalizer, db,
+    synapQwenSlug, synapQwenName, synapQwenNote, synapQwenContext,
+    hasScrapeAbsenceNote, stripScrapeAbsenceNote,
+    require: (path: string) => {
+      assert.equal(path, './db/postgres-admin');
+      return { databaseSql: sql };
+    },
+    inferProviderId: () => -1, inferRegion: () => 'global', getChannelProviderId: async () => providerId,
+    upsertChannelPrice: async (row: Record<string, unknown>) => {
+      const saved = { id: 5, ...row };
+      tables.api_channel_prices.push(saved);
+      return saved;
+    },
+    batchUpsertChannelPriceVariants: async (rows: Row[]) => {
+      tables.api_channel_price_variants.push(...rows);
+      return rows.length;
+    },
+    console: { log() {}, warn() {}, error(...args: unknown[]) { assert.fail(String(args)); } },
+  });
+  const result = parseSynap402({ data: [
+    { id: 'qwen/qwen4-35b-a3b', available: true, route: 'fleet', context_length: 131072,
+      runtime_variant: { fleet: 'Abliterated: refusal tuning removed.', fallback: 'May serve standard upstream weights.' },
+      architecture: { output_modalities: ['text'] },
+      pricing: { currency: 'USD', basis: 'engine', prompt_per_million: 0.022, completion_per_million: 0.13, cached_prompt_per_million: 0.011 } },
+    ...['qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3', 'z-ai/glm-5.3-flash',
+      'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash'].map(id => ({ id, available: false })),
+  ] });
+  const summary = await exported.run!(result, 'Synap402', false, false);
+  assert.equal(summary.errors, 0);
+  assert.equal(tables.models[0].context_window, 1048576);
+  assert.equal(tables.models[2].context_window, 131072);
+  assert.match(String(tables.models[2].description), /nonstandard.*modified Qwen4 weights/);
+  assert.equal(tables.api_channel_prices[0].is_available, false);
+  assert.equal(tables.api_channel_prices[0].input_price_per_1m, 0.022);
+  assert.ok(tables.api_channel_prices.slice(1).every(row => row.is_available));
+  assert.ok(tables.api_channel_price_variants.slice(0, 3).every(row => !row.is_available && !row.is_headline));
+  assert.equal(tables.api_channel_price_variants[3].model_id, 3);
+  assert.equal(tables.api_channel_price_variants[3].is_available, true);
+  assert.equal(tables.api_channel_prices[4].model_id, 3);
+  assert.equal(tables.api_channel_prices[4].input_price_per_1m, 0.022);
+  assert.equal(queries.length, 3);
 });
 
 test('processUsageScraper inserts new rows with NOT NULL price_kind/unit and updates existing rows', async () => {

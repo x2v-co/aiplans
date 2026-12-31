@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseTokenDesk } from './tokendesk';
 import { parsePoixe } from './poixe';
 import { parseDropRouter } from './droprouter';
-import { parseSynap402 } from './synap402';
+import { parseSynap402, synapQwenSlug, synapQwenName, synapQwenContext } from './synap402';
 import { parseIce } from './icodeeasy';
 import { parseModelflare } from './modelflare';
 import { gatewayScrapers } from './index';
@@ -162,6 +162,78 @@ test('Synap402 uses active text quotes in USD, excluding aliases, plan credits a
   assert.throws(() => parseSynap402({ data }));
 });
 
+const synapQwen = {
+  id: 'qwen/qwen4-35b-a3b', available: true, route: 'fleet',
+  runtime_variant: {
+    fleet: 'Abliterated: refusal tuning removed from the Qwen4 weights served by the Synap fleet.',
+    fallback: 'When fleet capacity is unavailable, a zero-retention upstream provider may answer with the standard upstream Qwen4 weights, so refusal behavior can differ.',
+  },
+  context_length: 131072,
+  architecture: { output_modalities: ['text'] },
+  pricing: { currency: 'USD', basis: 'engine', prompt_per_million: 0.022,
+    completion_per_million: 0.13, cached_prompt_per_million: 0.011 },
+};
+const synapOtherIds = ['qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3', 'z-ai/glm-5.3-flash',
+  'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4-flash-0731',
+  'deepseek/deepseek-v4.1-flash-1017', 'minimax/minimax-m3.1-flash'];
+const synapOtherRows = synapOtherIds.map(id => {
+  const { runtime_variant, ...row } = synapQwen;
+  return { ...row, id };
+});
+
+test('Synap402 separates disclosed modified Qwen weights and explicitly retires the old standard quote', () => {
+  const result = parseSynap402({ data: [synapQwen, ...synapOtherRows] });
+  assert.deepEqual(result.unavailableModelSlugs, ['qwen-qwen4-35b-a3b']);
+  assert.deepEqual(result.warnings, []);
+  assert.ok(result.prices.every(p => p.modelSlug !== 'qwen-qwen4-35b-a3b'));
+  assert.ok(result.variants!.every(p => p.modelSlug !== 'qwen-qwen4-35b-a3b'));
+  const p = result.prices[0];
+  assert.equal(p.modelSlug, synapQwenSlug);
+  assert.equal(p.modelSlug, 'synap402-qwen4-35b-a3b-abliterated');
+  assert.equal(p.modelName, synapQwenName);
+  assert.equal(p.inputPricePer1M, 0.022);
+  assert.equal(p.outputPricePer1M, 0.13);
+  assert.equal(p.cachedInputPricePer1M, 0.011);
+  assert.match(p.notes!, /modified Qwen4 weights/);
+  assert.match(p.notes!, /128K/);
+  assert.match(p.notes!, /fall back to standard upstream/);
+  assert.equal(result.variants![0].variantKey, 'default');
+  assert.equal(result.variants![0].constraints?.context_length, synapQwenContext);
+  assert.deepEqual(result.variants![0].constraints?.runtime_variant, synapQwen.runtime_variant);
+  assert.deepEqual(result.prices.slice(1), parseSynap402({ data: synapOtherRows }).prices);
+  assert.equal(parseSynap402({ data: [synapQwen, ...synapOtherRows.slice(0, 5)] }).prices.length, 6);
+  assert.throws(() => parseSynap402({ data: [synapQwen, ...synapOtherRows.slice(0, 4)] }), /Incomplete/);
+  assert.throws(() => parseSynap402({ data: [synapQwen, ...synapOtherRows, synapQwen] }), /Duplicate/);
+  const withdrawn = parseSynap402({ data: [{ ...synapQwen, available: false, pricing: null }, ...synapOtherRows] });
+  assert.deepEqual(withdrawn.unavailableModelSlugs, ['qwen-qwen4-35b-a3b', synapQwenSlug]);
+  assert.deepEqual(withdrawn.prices, result.prices.slice(1));
+});
+
+test('Synap402 restores standard routing only without runtime_variant and withdraws unreviewed modifications', () => {
+  const { runtime_variant, ...standard } = synapQwen;
+  for (const row of [standard, { ...standard, runtime_variant: null }]) {
+    const result = parseSynap402({ data: [row, ...synapOtherRows] });
+    assert.equal(result.prices[0].modelSlug, 'qwen-qwen4-35b-a3b');
+    assert.deepEqual(result.unavailableModelSlugs, [synapQwenSlug]);
+  }
+  for (const row of [
+    { ...synapQwen, runtime_variant: {} },
+    { ...synapQwen, runtime_variant: { fleet: 'Different modified checkpoint', fallback: 'standard' } },
+    { ...synapQwen, context_length: 1048576 },
+  ]) {
+    const result = parseSynap402({ data: [row, ...synapOtherRows] });
+    assert.deepEqual(result.prices, parseSynap402({ data: synapOtherRows }).prices);
+    assert.deepEqual(result.unavailableModelSlugs, ['qwen-qwen4-35b-a3b', synapQwenSlug]);
+    assert.match(result.warnings[0], /Unreviewed Synap402 runtime_variant or context/);
+  }
+  const result = parseSynap402({ data: [...synapOtherRows, { ...synapQwen, id: 'z-ai/glm-5.3' }]
+    .filter((row, i) => i !== 1) });
+  assert.ok(!result.prices.some(p => p.modelSlug === 'glm-5.3' || p.modelSlug === synapQwenSlug));
+  assert.deepEqual(result.unavailableModelSlugs, ['glm-5.3']);
+  const omitted = parseSynap402({ data: synapOtherRows });
+  assert.deepEqual(omitted.unavailableModelSlugs, []);
+});
+
 test('I Code Easy still refreshes other models when the Sol detail page returns 503', async t => {
   const names = ['Claude Opus 5.5', 'Grok 4.7', 'Gemini 3.8 Flash', 'GLM-5.3', 'GLM-5.3-Flash', 'GPT-6.2 Sol', 'GPT-6.1 Sol'];
   const pricing = names.map(model_display => ({
@@ -201,16 +273,18 @@ test('DropRouter keeps live primary text quotes and distinguishes free cache fro
   assert.throws(() => parseDropRouter({ ...feed, data: [{ ...data[0], pricing: null }, ...data.slice(1)] }));
 });
 
-test('Synap402 accepts the six current routes including Qwen4 but rejects partial catalogs', () => {
+test('Synap402 accepts the six current routes including modified Qwen4 but rejects partial catalogs', () => {
   const data = ['qwen/qwen4-35b-a3b', 'qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3',
     'z-ai/glm-5.3-flash', 'deepseek/deepseek-v4-pro', 'minimax/minimax-m3.1-flash'].map(id => ({
     id, available: true, route: 'fleet', architecture: { output_modalities: ['text'] },
     pricing: { currency: 'USD', basis: 'engine', prompt_per_million: 0.022,
       completion_per_million: 0.13, cached_prompt_per_million: 0.011, plan_credit_prompt_per_million: 0.098516 },
+    ...(id === synapQwen.id ? { runtime_variant: synapQwen.runtime_variant, context_length: synapQwen.context_length } : {}),
   }));
-  const { prices } = parseSynap402({ data });
+  const { prices, unavailableModelSlugs } = parseSynap402({ data });
   assert.equal(prices.length, 6);
-  assert.equal(prices[0].modelSlug, 'qwen-qwen4-35b-a3b');
+  assert.equal(prices[0].modelSlug, synapQwenSlug);
+  assert.deepEqual(unavailableModelSlugs, ['qwen-qwen4-35b-a3b']);
   assert.equal(prices[0].inputPricePer1M, 0.022);
   assert.equal(prices[0].outputPricePer1M, 0.13);
   assert.equal(prices[0].cachedInputPricePer1M, 0.011);
