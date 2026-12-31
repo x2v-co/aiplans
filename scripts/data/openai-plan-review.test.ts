@@ -137,3 +137,12 @@ test('weekly usage cells stay separate from tier names, prices and Ultrafast',()
   assert.throws(()=>parse(table.replace('USD','EUR')),/USD/);
   assert.throws(()=>parse(table.replace('Four models','')),/weekly/);
 });
+
+test('Plus accepts sentence-case subscription details before the price and still requires benefits',()=>{
+  const plus = fixture.plus.replace('Subscription Details', 'Subscription details');
+  assert.deepEqual(parseOpenAIReview({...fixture,plus}), parseOpenAIReview(fixture));
+  for (const invalid of [plus.replace('Subscription details',''), plus.replace('Higher limits.',''),
+    plus.replace('$20','unknown'), plus.replace('not support annual billing','support annual billing')]) {
+    assert.throws(()=>parseOpenAIReview({...fixture,plus:invalid}));
+  }
+});

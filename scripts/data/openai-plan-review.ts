@@ -43,7 +43,8 @@ export function parseOpenAIReview(input: Record<OpenAIReviewSource, string>): Re
   requireMatch(source.free,/unlimited everyday text (?:chats|messages)/i,'Free usage policy');
   add('free','chatgpt-free','ChatGPT Free',0,['Everyday text chats are unlimited, subject to abuse-prevention safeguards.','Uploads, image generation, voice and other tools have separate limits.'], 'No fixed daily message allowance is published. Model availability changes over time.');
   const plusPrice = money(requireMatch(source.plus,/Price:\s*\$([\d.]+)\s*\/month\s*\(billed monthly\)/i,'Plus monthly price')[1]);
-  const plusFeatures = excerpt(source.plus,'Benefits of ChatGPT Plus','Subscription Details');
+  const plusFeatures = excerpt(source.plus.replace(/Subscription details(?= Price:)/g, 'Subscription Details'),'Benefits of ChatGPT Plus','Subscription Details');
+  if (!plusFeatures) throw new Error('Empty Plus benefits');
   requireMatch(source.plus,/not support annual billing/i,'Plus monthly-only billing');
   add('plus','chatgpt-plus','ChatGPT Plus',plusPrice,[plusFeatures], 'Monthly billing; API usage is separate. Limits and model availability vary.');
   requireMatch(source.pro,/Monthly price \(USD\)/i,'Pro USD price table');
