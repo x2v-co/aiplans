@@ -537,8 +537,9 @@ tsx scripts/index-dynamic.ts
 
 Use `npx tsx scripts/scrapers/gateways/index.ts` for a read-only feed check.
 The dynamic runner registers each provider independently. These are partial
-text catalogs for existing model slugs only. Missing entries do not retire
-other prices. Check stale entries separately when upstream lists change.
+text catalogs for existing model slugs, except for explicitly reviewed modified
+checkpoints described below. Missing entries do not retire other prices.
+Check stale entries separately when upstream lists change.
 
 - DropRouter uses live text IDs from /v1/models. Read USD per million from
   pricing only. Preserve an explicit zero cache rate and leave missing rates
@@ -547,6 +548,19 @@ other prices. Check stale entries separately when upstream lists change.
   Use USD per million tokens from /v1/models. Skip routers, aliases, batch
   prices, plan credits and embeddings. An explicit `available: false` disables
   the matching token quote and variants. Omission alone preserves existing rows.
+  A non-null `runtime_variant` must never price the standard model. The reviewed
+  Qwen4 35B A3B abliteration disclosure with `context_length: 131072` maps only to
+  `synap402-qwen4-35b-a3b-abliterated`. Like SpicyGate's modified checkpoint,
+  the daily runner creates this exact independent model page (128K context,
+  modified fleet weights with possible standard upstream fallback), without
+  redirects or producer attribution. The parser explicitly withdraws
+  `qwen-qwen4-35b-a3b` via `unavailableModelSlugs`, disabling Synap402's existing
+  token quote and all its variants on the next successful scrape, even though
+  `fullCatalog` is false. Other unreviewed runtime variants or changed context
+  are withdrawn with a warning, rather than priced as standard models. If the
+  Qwen4 `runtime_variant` disappears or is null, resume the standard mapping and
+  explicitly withdraw the dedicated route. Missing IDs still preserve rows;
+  unavailable or modified reviewed IDs still count toward the six-ID feed check.
 - Poixe AI intersects the public model IDs with default routes in the pricing
   page feed. Apply the platform multiplier once. Separate long input and omit
   free quotas, time-of-day, Fast, Flex and Ultrafast pricing.
