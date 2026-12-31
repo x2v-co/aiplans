@@ -27,9 +27,13 @@ export function parseModelflare(payload: unknown) {
     data: z.array(z.object({ model_name: z.string(), enable_groups: z.array(z.string()) }).passthrough()),
   }).parse(payload);
   const variants = [];
+  const warnings: string[] = [];
+  const seen = new Set<string>();
   for (const row of feed.data) {
     const id = row.model_name;
     if (!reviewed(id) || id.startsWith('deepseek-')) continue;
+    if (seen.has(id)) throw new Error('Duplicate Modelflare model ' + id);
+    seen.add(id);
     const m = listing.parse(row);
     const tiers = m.pricing_rules?.tiers;
     const limit = tiers?.[0].conditions?.[0].value;
@@ -41,6 +45,13 @@ export function parseModelflare(payload: unknown) {
       cache_read: m.cache_ratio == null ? undefined : m.input_price * m.cache_ratio,
       cache_write: m.create_cache_ratio == null ? undefined : m.input_price * m.create_cache_ratio,
     }];
+    // Premium and enterprise offers cannot stand in for the missing standard rate.
+    if (id === 'gpt-5.6-luna' && !row.enable_groups.includes('openai-stable') &&
+        row.enable_groups.includes('openai-premium') && row.enable_groups.includes('openai-enterprise') &&
+        row.enable_groups.every(group => ['openai-premium', 'openai-enterprise', 'openai-award', 'openai-first-topup'].includes(group))) {
+      warnings.push('Skipping gpt-5.6-luna without openai-stable. Preserve previous quotes for review.');
+      continue;
+    }
     for (const group of row.enable_groups) {
       const definition = feed.group_definitions.find(d => d.id === group);
       if (!definition?.public || definition.kind !== 'stable') continue;
@@ -57,5 +68,5 @@ export function parseModelflare(payload: unknown) {
       }
     }
   }
-  return catalog('modelflare', variants, 20);
+  return { ...catalog('modelflare', variants, 20), warnings };
 }

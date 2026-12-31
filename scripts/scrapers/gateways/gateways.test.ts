@@ -49,6 +49,17 @@ test('Modelflare only includes public stable groups, with a single headline and 
   assert.equal(result.variants!.length, 4 * ids.length);
   assert.equal(result.prices[0].inputPricePer1M, 0.64);
   assert.equal(result.variants![1].outputPricePer1M, 4.8);
+  const noStandard = structuredClone(feed);
+  const luna = noStandard.data.find(model => model.model_name === 'gpt-5.6-luna')!;
+  luna.enable_groups = ['openai-premium', 'openai-enterprise', 'openai-award', 'openai-first-topup'];
+  const partial = parseModelflare(noStandard);
+  assert.equal(partial.prices.length, 20);
+  assert.ok(partial.variants!.every(v => v.modelSlug !== 'gpt-5.6-luna'));
+  assert.match(partial.warnings[0], /gpt-5.6-luna.*openai-stable/);
+  assert.throws(() => parseModelflare({ ...noStandard, data: noStandard.data.slice(1) }));
+  assert.throws(() => parseModelflare({ ...noStandard, data: [...noStandard.data, luna] }));
+  noStandard.data[0].enable_groups = luna.enable_groups;
+  assert.throws(() => parseModelflare(noStandard));
   row.pricing_rules.complete = false;
   assert.throws(() => parseModelflare(feed));
 });
