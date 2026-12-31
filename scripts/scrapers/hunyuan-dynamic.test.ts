@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  guangzhouFlash,
+  scrapeHunyuanDynamic,
   extractListPriceRows,
   extractTokenHubHyEntries,
   extractTokenHubTableRows,
@@ -103,4 +105,31 @@ test('hy-* canonical names are attributed to Tencent (hy-vision-1.5 was skipped 
   assert.equal(isTencentModelName('Tencent HY 2.0 Think'), true);
   assert.equal(isTencentModelName('why-not-model'), false);
   assert.equal(isTencentModelName('gpt-6'), false);
+});
+
+test('Guangzhou Hy4.1 Flash requires the explicit version and unambiguous flat CNY rates', () => {
+  const table = '按 Token 计费（后付费） 广州 新加坡 ' + tokenHubHtml.replace('Hy4 flash', 'Hy4.1 flash');
+  const quote = guangzhouFlash(table)!;
+  assert.equal(quote.modelSlug, 'tencent-hy4-1-flash');
+  assert.deepEqual([quote.currency, quote.inputPricePer1M, quote.outputPricePer1M, quote.cachedInputPricePer1M],
+    ['CNY', 0.5, 2, 0.02]);
+  for (const invalid of [
+    table.replace('Hy4.1 flash', 'Hy4 flash'), table.replace('hy4-flash', 'hy4'),
+    table.replace('广州 新加坡', '新加坡 广州'), table.replace('元/百万', '美元/百万'),
+    table.replace('0.02', 'unknown'), table.replace(cell('-'), cell('高峰时段')),
+    table.replace('</table>', row(['Other', 'hy4-flash']) + '</table>'), '<html>blocked</html>',
+  ]) assert.equal(guangzhouFlash(invalid), undefined);
+});
+
+test('TokenHub without legacy rows warns and only reports the verified Flash rate', async t => {
+  const table = '按 Token 计费（后付费） 广州 新加坡 ' + tokenHubHtml
+    .replace('Hy4 flash', 'Hy4.1 flash').replaceAll('hy-role', 'removed').replaceAll('hunyuan-role-latest', 'removed');
+  let html = table;
+  t.mock.method(globalThis, 'fetch', async () => new Response(html));
+  const result = await scrapeHunyuanDynamic();
+  assert.equal(result.success, true);
+  assert.deepEqual(result.prices.map(p => p.modelSlug), ['tencent-hy4-1-flash']);
+  assert.match(result.warnings![0], /legacy Hunyuan/);
+  html = table.replace('Hy4.1 flash', 'Hy4 flash');
+  assert.equal((await scrapeHunyuanDynamic()).success, false);
 });
