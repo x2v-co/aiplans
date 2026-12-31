@@ -49,6 +49,17 @@ test('Modelflare only includes public stable groups, with a single headline and 
   assert.equal(result.variants!.length, 4 * ids.length);
   assert.equal(result.prices[0].inputPricePer1M, 0.64);
   assert.equal(result.variants![1].outputPricePer1M, 4.8);
+  const noStandard = structuredClone(feed);
+  const luna = noStandard.data.find(model => model.model_name === 'gpt-5.6-luna')!;
+  luna.enable_groups = ['openai-premium', 'openai-enterprise', 'openai-award', 'openai-first-topup'];
+  const partial = parseModelflare(noStandard);
+  assert.equal(partial.prices.length, 20);
+  assert.ok(partial.variants!.every(v => v.modelSlug !== 'gpt-5.6-luna'));
+  assert.match(partial.warnings[0], /gpt-5.6-luna.*openai-stable/);
+  assert.throws(() => parseModelflare({ ...noStandard, data: noStandard.data.slice(1) }));
+  assert.throws(() => parseModelflare({ ...noStandard, data: [...noStandard.data, luna] }));
+  noStandard.data[0].enable_groups = luna.enable_groups;
+  assert.throws(() => parseModelflare(noStandard));
   row.pricing_rules.complete = false;
   assert.throws(() => parseModelflare(feed));
 });
@@ -188,4 +199,21 @@ test('DropRouter keeps live primary text quotes and distinguishes free cache fro
   assert.throws(() => parseDropRouter({ ...feed, data: [...data, data[0]] }));
   assert.throws(() => parseDropRouter({ ...feed, data: data.slice(1) }));
   assert.throws(() => parseDropRouter({ ...feed, data: [{ ...data[0], pricing: null }, ...data.slice(1)] }));
+});
+
+test('Synap402 accepts the six current routes including Qwen4 but rejects partial catalogs', () => {
+  const data = ['qwen/qwen4-35b-a3b', 'qwen/qwen3-vl-30b-a3b-instruct', 'z-ai/glm-5.3',
+    'z-ai/glm-5.3-flash', 'deepseek/deepseek-v4-pro', 'minimax/minimax-m3.1-flash'].map(id => ({
+    id, available: true, route: 'fleet', architecture: { output_modalities: ['text'] },
+    pricing: { currency: 'USD', basis: 'engine', prompt_per_million: 0.022,
+      completion_per_million: 0.13, cached_prompt_per_million: 0.011, plan_credit_prompt_per_million: 0.098516 },
+  }));
+  const { prices } = parseSynap402({ data });
+  assert.equal(prices.length, 6);
+  assert.equal(prices[0].modelSlug, 'qwen-qwen4-35b-a3b');
+  assert.equal(prices[0].inputPricePer1M, 0.022);
+  assert.equal(prices[0].outputPricePer1M, 0.13);
+  assert.equal(prices[0].cachedInputPricePer1M, 0.011);
+  data[0].id += '-batch';
+  assert.throws(() => parseSynap402({ data }), /Incomplete Synap402/);
 });

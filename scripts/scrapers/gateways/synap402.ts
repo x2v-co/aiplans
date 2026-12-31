@@ -4,6 +4,7 @@ import { catalog, variant } from './common';
 // Match exact catalog identities only. Routers, team aliases, embeddings,
 // modified weights and unconfirmed release aliases have no comparable rate.
 const routes = new Map([
+  ['qwen/qwen4-35b-a3b', 'qwen-qwen4-35b-a3b'],
   ['qwen/qwen3-vl-30b-a3b-instruct', 'qwen-qwen3-vl-30b-a3b-instruct'],
   ['z-ai/glm-5.3', 'glm-5.3'],
   ['z-ai/glm-5.3-flash', 'glm-5.3-flash'],
