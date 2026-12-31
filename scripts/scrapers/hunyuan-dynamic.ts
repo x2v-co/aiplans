@@ -10,13 +10,13 @@
  * as SSR HTML via fetch with a normal browser UA.
  *
  * Safety: The TokenHub table lists new Hy4/Hy3/Hy-MT3 models (Hy4 has a
- * limited-time 50% discount until 2026-12-31, and international Hy4 lives
+ * limited-time discount, and international Hy4 lives
  * under provider `tencent`) plus third-party vendors, while most legacy
  * `hunyuan` DB rows (hunyuan-a13b, hunyuan-t1-vision, hunyuan-translation,
  * hunyuan-translation-lite, hunyuan-turbos-vision, hy-vision-1.5) are absent.
  * This scraper therefore runs refresh-only (not fullCatalog, createProducts:
- * false in scripts/index-dynamic.ts) and only emits prices for legacy hunyuan
- * slugs that map unambiguously to the current table.
+ * false in scripts/index-dynamic.ts) and only maps existing models. Hy4.1 Flash uses
+ * the older request ID hy4-flash, so the displayed version is essential.
  */
 import type { ScrapedPrice, ScraperResult } from '../utils/validator';
 
@@ -242,6 +242,29 @@ export function parseListPriceRows(rows: string[]): ScrapedPrice[] {
   return prices;
 }
 
+// TokenHub reuses hy4-flash for two versions. Only the explicitly named
+// Guangzhou Hy4.1 Flash row can update the existing 4.1 model.
+export function guangzhouFlash(html: string): ScrapedPrice | undefined {
+  const first = html.match(/<table[\s\S]*?<\/table>/i);
+  if (!first || !cleanCell(html.slice(0, first.index)).endsWith('按 Token 计费（后付费） 广州 新加坡')) return;
+  const [headers, ...rows] = extractTokenHubTableRows(first[0]);
+  if (!headers || headers.slice(0, 7).join('|') !==
+      '模型名称|model（调用参数）|条件 （token）|峰谷计费|推理输入 （元/百万 tokens）|推理输出 （元/百万 tokens）|缓存命中 （元/百万 tokens）') return;
+  const matches = rows.filter(r => r[1] === 'hy4-flash' || r[0] === 'Hy4.1 flash');
+  if (matches.length !== 1) return;
+  const [name, id, condition, schedule, input, output, cache, ...extra] = matches[0];
+  if (name !== 'Hy4.1 flash' || id !== 'hy4-flash' || condition !== '-' || schedule !== '-' ||
+      extra.some(value => value !== '-')) return;
+  const [i, o, c] = [input, output, cache].map(parseNumeric);
+  if (!i || !o || !c || !Number.isFinite(i + o + c) || o < i || c > i) return;
+  return {
+    modelName: 'Tencent Hy4.1 Flash', modelSlug: 'tencent-hy4-1-flash',
+    inputPricePer1M: i, outputPricePer1M: o, cachedInputPricePer1M: c,
+    currency: 'CNY', isAvailable: true,
+    notes: `Tencent TokenHub Guangzhou, Hy4.1 flash (hy4-flash), CNY per million tokens. ${HUNYUAN_PRICING_URL}`,
+  };
+}
+
 export async function scrapeHunyuanDynamic(): Promise<ScraperResult> {
   try {
     const res = await fetch(HUNYUAN_PRICING_URL, {
@@ -260,8 +283,14 @@ export async function scrapeHunyuanDynamic(): Promise<ScraperResult> {
     const html = await res.text();
     const tokenHubRows = extractTokenHubTableRows(html);
     let prices: ScrapedPrice[] = [];
+    const warnings: string[] = [];
     if (tokenHubRows.length > 0) {
       prices = parseTokenHubRows(tokenHubRows);
+      const flash = guangzhouFlash(html);
+      if (flash) {
+        if (!prices.length) warnings.push('No matching legacy Hunyuan quotes. Their rates and verification dates are unchanged.');
+        prices.push(flash);
+      }
     } else {
       // Legacy fallback only when the old 刊例价 table is present.
       const legacyRows = extractListPriceRows(html);
@@ -275,11 +304,11 @@ export async function scrapeHunyuanDynamic(): Promise<ScraperResult> {
         source: HUNYUAN_SOURCE,
         success: false,
         prices: [],
-        errors: [`No matching legacy Hunyuan prices found in ${HUNYUAN_PRICING_URL}`],
+        errors: [`No matching Hunyuan prices found in ${HUNYUAN_PRICING_URL}`],
       };
     }
 
-    return { source: HUNYUAN_SOURCE, success: true, prices };
+    return { source: HUNYUAN_SOURCE, success: true, prices, warnings };
   } catch (error) {
     return {
       source: HUNYUAN_SOURCE,
